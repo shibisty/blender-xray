@@ -1,9 +1,18 @@
 # Хост X-Ray 1.0 (ТЧ): R1 и R2 на DX9
 
-Исходники: `github.com/OpenXRay/xray` (X-Ray 1.0, лицензия GSC — некоммерческая), коммит
-`d7b23596a70374d8a7ffda0e98852f93ce985182` (10.06.2019). Решение `trunk/xr_3da/XR_3DA.sln` — **VS2005**
-(формат 9.00, проекты `.vcproj` 8.00), x86, STLport из `SDK/stlport`, вывод в `x:\binaries`, `x:\libraries`,
-`x:\intermediate` (у GSC диск `X:` — `subst`).
+Исходники: `github.com/OpenXRay/xray` — **не путать с `OpenXRay/xray-16`** (ЗП 1.6 с R1–R4 и GL). Это
+отдельный репозиторий: дерево GSC **X-Ray 1.0, «Patch 1.0007rc1»** (коммит `ff6e880`, 24.03.2019) — неизданный
+кандидат патча после последнего официального 1.0006. Рендеров два: `xr_3da/xrRender_R1` и `xr_3da/xrRender_R2`
+(+ общий `xr_3da/xrRender`), только DX9 (`d3d9.h`); `CEngineAPI::Initialize` грузит `xrRender_R1.dll` или
+`xrRender_R2.dll`. R3/R4 в дереве нет.
+
+Поверх 1.0007rc1 в репозитории три правки сообщества (июнь 2019): нет вылета при отсутствии звука
+(`xrSound`), при отсутствии текстуры (`xrRender/Texture.cpp`: `Debug.fatal` → `Msg`), исправление
+контролёра в `xrGame`. Для музея берём **`ff6e880` без них** — рендер ровно как у GSC. Отличие 1.0007rc1 от
+релиза 1.0006 сверяется снимками (план, риски).
+
+Решение `trunk/xr_3da/XR_3DA.sln` — **VS2005** (формат 9.00, проекты `.vcproj` 8.00), x86, STLport из
+`SDK/stlport`, вывод в `x:\binaries`, `x:\libraries`, `x:\intermediate` (у GSC диск `X:` — `subst`).
 
 ## Как устроен хост: ни строчки в коде движка
 
