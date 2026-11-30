@@ -48,7 +48,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.2.6"
+ADDON_VERSION = "0.2.7"
 _log_path = None
 
 
@@ -115,16 +115,39 @@ def current_session():
     return _session
 
 
+_dirty_full = True      # перепроверить геометрию всех объектов
+_dirty_geom = set()     # имена объектов, у которых поменялась геометрия
+
+
+def mark_updates(depsgraph):
+    """Что поменялось по depsgraph.updates: перемещение — только матрицы, правка меша — только этот объект."""
+    global _dirty_full, _sync_dirty
+    _sync_dirty = True
+    for u in depsgraph.updates:
+        idt = u.id
+        if isinstance(idt, bpy.types.Object):
+            if u.is_updated_geometry and idt.type != "LIGHT":
+                _dirty_geom.add(idt.name)
+        elif isinstance(idt, bpy.types.Mesh):
+            orig = idt.original
+            _dirty_geom.update(o.name for o in depsgraph.objects if o.type == "MESH" and o.data.original == orig)
+        elif isinstance(idt, (bpy.types.Material, bpy.types.Image, bpy.types.NodeTree)):
+            _dirty_full = True                                   # материалы: перепроверить всё
+
+
 def sync_scene(depsgraph, force=False):
-    """Отправить сцену хосту (меши, лампы). Только когда хост готов."""
-    global _sync_dirty
+    """Отправить сцену хосту (меши, лампы). Только когда хост готов. force — полная перепроверка (F12)."""
+    global _sync_dirty, _dirty_full
     sess = _session
     if sess is None or sess.state != Session.READY or _sync is None or not sess.cli:
         return False
     if not (force or _sync_dirty):
         return False
-    _sync.sync(sess.cli, depsgraph)
+    dirty = None if (force or _dirty_full or not _sync.objects) else set(_dirty_geom)
+    _sync.sync(sess.cli, depsgraph, dirty=dirty)
     _sync_dirty = False
+    _dirty_full = False
+    _dirty_geom.clear()
     return True
 
 
@@ -239,7 +262,7 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
     def view_update(self, context, depsgraph):
         global _sync_dirty
         session(context)
-        _sync_dirty = True
+        mark_updates(depsgraph)
         try:
             sync_scene(depsgraph)
         except Exception as e:    # noqa: BLE001

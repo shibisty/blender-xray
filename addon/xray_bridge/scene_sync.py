@@ -145,8 +145,12 @@ class SceneSync:
 
     # --- синхронизация ------------------------------------------------------------------------
 
-    def sync(self, cli, depsgraph):
+    def sync(self, cli, depsgraph, dirty=None):
         """Отправить изменившееся. Возвращает число отправленных объектов.
+
+        dirty: None — перепроверить геометрию всех объектов (F12, первый проход); иначе множество имён объектов,
+        у которых Blender сообщил изменение геометрии/материала. Остальным известным объектам шлётся только
+        матрица, если она поменялась (перемещение лампы или объекта не пересобирает меши).
 
         Сначала собирается всё (меши -> OGF, текстуры -> DDS), потом object.put уходят пачкой без ожидания
         ответа на каждый: хост разбирает очередь раз в кадр, и запрос-ответ на объект стоил бы кадр движка."""
@@ -173,6 +177,12 @@ class SceneSync:
             oid = _oid(key)
             seen.add(oid)
             xform = coords.matrix(inst.matrix_world)
+            old = self.objects.get(oid)
+            if dirty is not None and old is not None and ob.name not in dirty:
+                if old[1] != xform:
+                    cli.send("object.xform", oid=oid, xform=xform)
+                    self.objects[oid] = (old[0], xform)
+                continue
             # одинаковые меши (связанные копии, инстансы) собираем один раз за проход
             mkey = ob.data.as_pointer() if ob.type == "MESH" and not ob.modifiers else None
             if mkey is not None and mkey in by_mesh:
@@ -191,7 +201,6 @@ class SceneSync:
                     by_mesh[mkey] = (ogf, h)
             if ogf is None:
                 continue
-            old = self.objects.get(oid)
             if old is None or old[0] != h:
                 puts.append((oid, ogf, xform))
                 self.objects[oid] = (h, xform)
