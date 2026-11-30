@@ -8,6 +8,7 @@
 #include "../IGame_Persistent.h"
 #include "../IGame_Level.h"
 #include "../XR_IOConsole.h"
+#include "../xr_ioc_cmd.h"
 #include "../HW.h"
 #include "../xr_effgamma.h"
 
