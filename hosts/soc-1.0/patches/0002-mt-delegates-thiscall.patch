@@ -1,0 +1,52 @@
+diff --git a/Sources/xrEngine/xrRender/DetailManager.cpp b/Sources/xrEngine/xrRender/DetailManager.cpp
+index e7902f9..ed20e6d 100644
+--- a/Sources/xrEngine/xrRender/DetailManager.cpp
++++ b/Sources/xrEngine/xrRender/DetailManager.cpp
+@@ -291,7 +291,7 @@ void CDetailManager::Render	()
+ 	m_frame_rendered		= Device.dwFrame;
+ }
+ 
+-void __stdcall	CDetailManager::MT_CALC		()
++void			CDetailManager::MT_CALC		()
+ {
+ #ifndef _EDITOR
+ 	if (0==RImplementation.Details)		return;	// possibly deleted
+diff --git a/Sources/xrEngine/xrRender/DetailManager.h b/Sources/xrEngine/xrRender/DetailManager.h
+index 3b35151..fb51b4d 100644
+--- a/Sources/xrEngine/xrRender/DetailManager.h
++++ b/Sources/xrEngine/xrRender/DetailManager.h
+@@ -169,7 +169,7 @@ public:
+ 	volatile u32					m_frame_calc;
+ 	volatile u32					m_frame_rendered;
+ 
+-	void	__stdcall				MT_CALC			() ;
++	void						MT_CALC			() ;
+ 	ICF	void						MT_SYNC			() {
+ 		if (m_frame_calc == Device.dwFrame)
+ 			return;
+diff --git a/Sources/xrEngine/xrRender/HOM.cpp b/Sources/xrEngine/xrRender/HOM.cpp
+index 6a5ab42..09fe718 100644
+--- a/Sources/xrEngine/xrRender/HOM.cpp
++++ b/Sources/xrEngine/xrRender/HOM.cpp
+@@ -9,7 +9,7 @@
+  
+ float	psOSSR		= .001f;
+ 
+-void __stdcall	CHOM::MT_RENDER()
++void			CHOM::MT_RENDER()
+ {
+ 	MT.Enter					();
+ 	bool b_main_menu_is_active = (g_pGamePersistent->m_pMainMenu && g_pGamePersistent->m_pMainMenu->IsActive() );
+diff --git a/Sources/xrEngine/xrRender/HOM.h b/Sources/xrEngine/xrRender/HOM.h
+index 6101fb0..6ef049e 100644
+--- a/Sources/xrEngine/xrRender/HOM.h
++++ b/Sources/xrEngine/xrRender/HOM.h
+@@ -39,7 +39,7 @@ public:
+ 	void					Disable		();
+ 	void					Enable		();
+ 
+-	void	__stdcall		MT_RENDER	();
++	void				MT_RENDER	();
+ 	ICF	void				MT_SYNC		()			{ 
+ 		if (g_pGamePersistent->m_pMainMenu && g_pGamePersistent->m_pMainMenu->IsActive())
+ 			return;

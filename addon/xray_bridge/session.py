@@ -48,7 +48,8 @@ snd_volume_music 0
 # Команды консоли после старта: команды рендера регистрируются при создании устройства — из user.ltx их не задать.
 # r2_mt off: в сборке VS2022+ вызов CDetailManager::MT_CALC (__stdcall) через FastDelegate из второго потока
 # падает (неверный this) — тот же расчёт травы и HOM идут в основном потоке (штатная ветка R2, r2_R_render.cpp).
-SOC_START_CONSOLE = {"r2": ["r2_mt off"], "r2a": ["r2_mt off"], "r1": []}
+# (r2_mt есть только в DEBUG-сборке рендера; MT-вызовы деталей/HOM чиним патчем 0002)
+SOC_START_CONSOLE = {"r2": [], "r2a": [], "r1": []}
 
 
 def _free_port(start):
