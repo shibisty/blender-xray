@@ -65,6 +65,14 @@ Step 'Проверка окружения'
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail 'нет git в PATH (https://git-scm.com)' }
 Ok "git: $((git --version) -join ' ')"
+# «dubious ownership»: владелец папок подмодулей может отличаться от текущего пользователя (например, Администраторы)
+# — доверяем только своему репозиторию и подмодулям, только для git внутри этого скрипта
+$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc')) | ForEach-Object { $_ -replace '\\', '/' }
+$env:GIT_CONFIG_COUNT = "$($safe.Count)"
+for ($i = 0; $i -lt $safe.Count; $i++) {
+    Set-Item "env:GIT_CONFIG_KEY_$i" 'safe.directory'
+    Set-Item "env:GIT_CONFIG_VALUE_$i" $safe[$i]
+}
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 if (-not (Test-Path $vswhere)) { Fail 'не найден vswhere.exe — установи Visual Studio 2022 с «Разработка классических приложений на C++»' }
