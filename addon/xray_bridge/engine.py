@@ -48,7 +48,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.2.7"
+ADDON_VERSION = "0.2.8"
 _log_path = None
 
 
@@ -264,7 +264,10 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         session(context)
         mark_updates(depsgraph)
         try:
-            sync_scene(depsgraph)
+            if sync_scene(depsgraph):
+                current = _session
+                if current is not None:
+                    current.invalidate()                         # лампа/объект сдвинулись — кадр заново
         except Exception as e:    # noqa: BLE001
             print("X-Ray: отправка сцены:", e)
 

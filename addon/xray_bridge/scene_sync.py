@@ -4,6 +4,7 @@
 """
 import hashlib
 import math
+import threading
 import time
 import os
 import zlib
@@ -29,6 +30,7 @@ def _oid(name):
 class SceneSync:
     def __init__(self, gamedata):
         self.gamedata = gamedata
+        self.lock = threading.Lock()    # F12 (поток рендера) и вьюпорт (главный поток) не синхронизируют вместе
         self.image_names = {}           # (имя, путь, размер) -> имя текстуры: не конвертировать повторно
         self.t_tex = 0.0
         self.objects = {}          # oid -> (geom_hash, xform)
@@ -146,6 +148,10 @@ class SceneSync:
     # --- синхронизация ------------------------------------------------------------------------
 
     def sync(self, cli, depsgraph, dirty=None):
+        with self.lock:
+            return self._sync(cli, depsgraph, dirty)
+
+    def _sync(self, cli, depsgraph, dirty=None):
         """Отправить изменившееся. Возвращает число отправленных объектов.
 
         dirty: None — перепроверить геометрию всех объектов (F12, первый проход); иначе множество имён объектов,
