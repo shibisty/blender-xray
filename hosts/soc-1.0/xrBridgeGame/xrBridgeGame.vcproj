@@ -68,11 +68,7 @@
 			<Tool Name="VCFxCopTool" />
 			<Tool Name="VCAppVerifierTool" />
 			<Tool Name="VCWebDeploymentTool" />
-			<Tool
-				Name="VCPostBuildEventTool"
-				Description="xrb: копирую движок и рендеры в binaries_xrb"
-				CommandLine="call &quot;$(ProjectDir)post_build.bat&quot;"
-			/>
+			<Tool Name="VCPostBuildEventTool" />
 		</Configuration>
 		<Configuration
 			Name="Mixed|Win32"
@@ -129,11 +125,7 @@
 			<Tool Name="VCFxCopTool" />
 			<Tool Name="VCAppVerifierTool" />
 			<Tool Name="VCWebDeploymentTool" />
-			<Tool
-				Name="VCPostBuildEventTool"
-				Description="xrb: копирую движок и рендеры в binaries_xrb"
-				CommandLine="call &quot;$(ProjectDir)post_build.bat&quot;"
-			/>
+			<Tool Name="VCPostBuildEventTool" />
 		</Configuration>
 		<Configuration
 			Name="Release|Win32"
@@ -190,11 +182,7 @@
 			<Tool Name="VCFxCopTool" />
 			<Tool Name="VCAppVerifierTool" />
 			<Tool Name="VCWebDeploymentTool" />
-			<Tool
-				Name="VCPostBuildEventTool"
-				Description="xrb: копирую движок и рендеры в binaries_xrb"
-				CommandLine="call &quot;$(ProjectDir)post_build.bat&quot;"
-			/>
+			<Tool Name="VCPostBuildEventTool" />
 		</Configuration>
 	</Configurations>
 	<References>

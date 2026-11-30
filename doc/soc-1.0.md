@@ -52,29 +52,58 @@
 ревизии своё имя `xrb\o<oid>_r<rev>`, старая удаляется `model_Delete(V, TRUE)`. Объект — `ISpatial + IRenderable`
 в `g_SpatialSpace`, рендер сам находит его в секторах и освещает (`ROS`, hemi по CForm).
 
+## Сборка: `build.bat`
+
+Одна команда в корне репозитория (`build.bat` → `build.ps1`, PowerShell 5.1):
+
+1. **Проверка:** git; Visual Studio 2005 (или 2008) с `vcbuild.exe` — по `VS80COMNTOOLS`/`VS90COMNTOOLS` и
+   реестру, полная или Express; `windows.h` (для Express нужен Platform SDK); DirectX SDK с `d3d9.h`, `d3dx9.h`,
+   `dinput.h`, `dsound.h`, `dplay8.h` и `d3dx9.lib` (`-DxSdk <путь>`, `DXSDK_DIR` или `Program Files`).
+   Современная VS этот код без правок не соберёт: STLport 5.1, VS2005-эпоха.
+2. **Исходники:** клон `OpenXRay/xray` в `museum\soc-1.0`, `checkout -f ff6e880` + `clean` при каждом запуске —
+   дерево всегда чистое.
+3. **Без диска X::** `x:\` в 14 нужных `.vcproj` заменяется на `build\soc-1.0\`. Кроме файлов проектов в дереве
+   ничего не меняется.
+4. **Сборка:** своё решение `XR_3DA_xrb.sln` только из нужного — `XR_3DA`, `xrCore`, `xrCDB`, `xrSound`, `xrLUA`,
+   `xrCPU_Pipe`, `xrParticles`, `xrRender_R1`, `xrRender_R2`, `BugTrap`, `openal32`, `zlib`, `minizip` + `xrBridgeGame`
+   (замыкание зависимостей по `XR_3DA.sln`). `vcbuild /useenv`: include — STLport первым, затем VS, DX SDK, boost
+   1.30, luabind, OpenAL, Xiph, EAX, FreeImage, `xrLua\src`. Лог — `build\soc-1.0\build_<конфиг>.log`.
+5. **Раскладка** `runtime\soc-1.0`: `bin\` (движок, рендеры, мост как `xrGame.dll`, D3DX из SDK),
+   `gamedata\shaders` и `gamedata\config` из `trunk\resources` исходников, свой `fsgame.ltx`, `appdata\`.
+
+Ключи: `-Config Release|Mixed|Debug`, `-Toolchain auto|vs2005|vs2008`, `-DxSdk`, `-NoFetch`, `-Clean`.
+
 ## Запуск (это делает аддон)
 
+- **Без игры:** cwd = `runtime\soc-1.0` (её `fsgame.ltx`, `$app_data_root$ = appdata\`).
+- **С игрой ТЧ** (необязательно — её текстуры и уровни): cwd = каталог игры, `-overlaypath <appdata>`
+  (штатный ключ `CLocatorAPI`; путь без пробелов).
+
 ```
-cd <игра ТЧ>            (там fsgame.ltx; $fs_root$ = текущий каталог)
-x:\binaries_xrb\xr_3da.exe -xrb_port 47001 -overlaypath x:\binaries_xrb\xrb_appdata\ -nosound -noprefetch [-r2|-r2a]
+bin\xr_3da.exe -xrb_port 47001 -nosound -noprefetch [-r2|-r2a] [-overlaypath <appdata>\]
 ```
 
-`-overlaypath` — штатный ключ `CLocatorAPI`: свой `$app_data_root$` и `$logs$` (user.ltx и логи хоста не
-трогают настройки игры). Путь без пробелов (`sscanf %[^ ]`). Рендер выбирается ключом `-r2`/`-r2a`, без
-ключа — `renderer` из user.ltx (аддон пишет `renderer_r1`).
+Рендер — ключ `-r2`/`-r2a`, без ключа — `renderer` из user.ltx (аддон пишет `renderer_r1`).
 
-## Сборка
+## Без игры: чего не хватает (набор `xrb_kit`)
 
-1. Исходники: `tools\fetch_museum.bat` (клон в `museum\soc-1.0`, закреплённый коммит).
-2. Тулчейн оригинала: VS2005 SP1, DirectX SDK того времени (`d3dx9.h`, `dxguid`, `dinput8`), VC++ Directories:
-   `SDK\stlport` первым в include, затем DX SDK; `subst X: <каталог для вывода>`.
-   Сначала собирается **оригинальное** решение `XR_3DA.sln` (Release) — это и есть экспонат.
-3. `python hosts\soc-1.0\install.py` — кладёт `xrBridgeGame` в `trunk\xr_3da\` и пишет `XR_3DA_xrb.sln`.
-4. Собрать `xrBridgeGame` в `XR_3DA_xrb.sln` (та же конфигурация, что движок: макросы `DEBUG`/`MIXED` меняют
-   раскладку классов движка). После сборки `post_build.bat` копирует движок в `x:\binaries_xrb`.
+Шейдеры R1/R2 (`*.ps`, `*.vs`, `*.s`) и конфиги (`system.ltx`, погода) лежат в исходниках GSC. Нет трёх вещей:
+
+- **`shaders.xr`** — библиотека «блендеров» (имя шейдера → класс + параметры). `Device::Create` без неё падает
+  (`R_ASSERT`), а `CApplication` сразу берёт шрифтовой шейдер `font`. Движок умеет их сохранять сам:
+  `Render->blender_create(CLSID)` + `IBlender::Save`. План: режим хоста `-xrb_genlib` — в `DllMain` моста
+  (до `Device.Create`, FS уже поднята) собрать библиотеку классами самого рендера и записать в gamedata. Нужные
+  движку имена: `font`, `hud\default`, `effects\screen_set`, `effects\glow`, `effects\wallmark`,
+  `details\set`, `editor\wire` и т. п.; часть (`clouds`, `portal`, `postprocess`, `distort`…) уже есть как `*.s`
+  — Lua-скрипты имеют приоритет (`_lua_HasShader`).
+- **Текстуры, которые движок берёт по имени** (небо и облака из погоды, `fx\fx_sun`, шрифты, `ui\ui_load`…):
+  без файла оригинал падает (`Debug.fatal` в `CRender::texture_load`) — набор кладёт нейтральные DDS.
+- **Уровень-подставка:** рендерам нужен уровень (сектор, CForm). Набор пишет минимальный `levels\xrb_stage`
+  (один сектор, плоскость) прямо в формате уровня ТЧ.
 
 ## Дальше
 
 - DX8: история X-Ray 1.0 (`github.com/ugozapad/gitxray`, 2002–2007) — до 10.05.2004 рендер на DX8, затем DX9
   (R1, потом R2). Тот же хост подходит к сборкам, у которых уже есть фабрика `xrGame.dll` и `IGame_Level`.
 - Экспорт OGF ТЧ из Blender (`object.put`) — по коду blender-xray.
+- Шейдеры X-Ray как ноды Blender — `doc/materials.md`.

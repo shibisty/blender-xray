@@ -42,21 +42,28 @@ snd_volume_music 0
 
 
 def _launch_soc(cfg):
-    for name, path in (("exe", cfg.exe), ("game_root", cfg.game_root)):
-        if not path:
-            raise client.XrbError("не задан путь: %s" % name)
-    if not os.path.isfile(cfg.exe):
-        raise client.XrbError("нет файла хоста: %s" % cfg.exe)
-    if not os.path.isfile(os.path.join(cfg.game_root, "fsgame.ltx")):
-        raise client.XrbError("в каталоге игры нет fsgame.ltx: %s" % cfg.game_root)
-    appdata = os.path.abspath(cfg.appdata)
-    if " " in appdata:
-        raise client.XrbError("путь к appdata хоста не должен содержать пробелов (ключ -overlaypath): %s" % appdata)
+    """Два режима: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) и с игрой ТЧ."""
+    if not cfg.exe or not os.path.isfile(cfg.exe):
+        raise client.XrbError("нет файла хоста: %s (собери build.bat)" % (cfg.exe or "путь не задан"))
+    args = [cfg.exe, "-xrb_port", str(cfg.port), "-nosound", "-noprefetch"]
+    if cfg.game_root:
+        # игра ТЧ: её fsgame.ltx и ресурсы, свой $app_data_root$ (-overlaypath, путь без пробелов)
+        cwd = cfg.game_root
+        if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
+            raise client.XrbError("в каталоге игры нет fsgame.ltx: %s" % cwd)
+        appdata = os.path.abspath(cfg.appdata)
+        if " " in appdata:
+            raise client.XrbError("путь к appdata хоста не должен содержать пробелов (-overlaypath): %s" % appdata)
+        args += ["-overlaypath", appdata.rstrip("\\/") + "\\"]
+    else:
+        # без игры: runtime\soc-1.0\bin\xr_3da.exe -> runtime\soc-1.0\fsgame.ltx, appdata\
+        cwd = os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe)))
+        if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
+            raise client.XrbError("нет %s — хост не из build.ps1? Укажи каталог игры" % os.path.join(cwd, "fsgame.ltx"))
+        appdata = os.path.join(cwd, "appdata")
     os.makedirs(appdata, exist_ok=True)
     with open(os.path.join(appdata, "user.ltx"), "w", encoding="cp1251") as f:
         f.write(SOC_USER_LTX.format(renderer=cfg.renderer))
-
-    args = [cfg.exe, "-xrb_port", str(cfg.port), "-overlaypath", appdata.rstrip("\\/") + "\\", "-nosound", "-noprefetch"]
     if cfg.renderer == "r2":
         args.append("-r2")
     elif cfg.renderer == "r2a":
@@ -66,7 +73,7 @@ def _launch_soc(cfg):
     if cfg.extra_args.strip():
         args += cfg.extra_args.split()
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    return subprocess.Popen(args, cwd=cfg.game_root, creationflags=flags)
+    return subprocess.Popen(args, cwd=cwd, creationflags=flags)
 
 
 class Session:

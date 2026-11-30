@@ -12,15 +12,15 @@ class XRB_Preferences(bpy.types.AddonPreferences):
 
     soc_exe: StringProperty(
         name="Хост ТЧ 1.0",
-        description="xr_3da.exe из binaries_xrb (рядом — xrGame.dll моста и оригинальные рендеры R1/R2)",
+        description="runtime\\soc-1.0\\bin\\xr_3da.exe из build.bat (рядом — xrGame.dll моста и рендеры R1/R2)",
         subtype="FILE_PATH")
     soc_game_root: StringProperty(
-        name="Игра ТЧ",
-        description="Каталог игры S.T.A.L.K.E.R.: Тень Чернобыля — тот, где fsgame.ltx",
+        name="Игра ТЧ (необязательно)",
+        description="Каталог игры ТЧ с fsgame.ltx — взять её текстуры и уровни. Пусто — только ресурсы из исходников",
         subtype="DIR_PATH")
     soc_appdata: StringProperty(
         name="Данные хоста",
-        description="Отдельный $app_data_root$ хоста (user.ltx, логи). Путь без пробелов. "
+        description="Только с игрой: свой $app_data_root$ хоста (user.ltx, логи), путь без пробелов. "
                     "Пусто — каталог xrb_appdata рядом с xr_3da.exe",
         subtype="DIR_PATH")
     mode: EnumProperty(

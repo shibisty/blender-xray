@@ -1,6 +1,7 @@
 museum/
+build/
+runtime/
 __pycache__/
 *.pyc
 *.zip
-/build/
 *.log
