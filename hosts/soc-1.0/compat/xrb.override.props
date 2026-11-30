@@ -1,19 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Подключается ко всем проектам дерева через /p:ForceImportAfterCppTargets (build.ps1). Файлы проектов не меняем.
-     Только настройки сборки, не влияющие на код:
-     - AssemblerOutput=NoListing: в Release дерево просит листинги .asm (/FA), а с /GL их пишет компоновщик —
-       на новых MSVC это падает (C1083 "...\FTimer.asm: Invalid argument", LNK1257). -->
+     Только настройки сборки, без изменения исходного кода:
+     - без листингов .asm (/FA);
+     - без оптимизации всей программы (/GL + /LTCG): на новых MSVC кодогенерация при компоновке падает на файлах
+       xrCore с ассемблерными вставками (C1083 "...\xrMemory_pso_Copy.asm: Invalid argument", LNK1257).
+       Обычная оптимизация (/O2) остаётся. -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemDefinitionGroup>
     <ClCompile>
       <AssemblerOutput>NoListing</AssemblerOutput>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
     </ClCompile>
+    <Link>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+    </Link>
+    <Lib>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
   </ItemDefinitionGroup>
-  <!-- у части файлов (xrCore: xrMemory_pso_*) листинг задан на самом файле — снимаем и там, перед компиляцией -->
-  <Target Name="XrbNoAsmListing" BeforeTargets="ClCompile">
+  <!-- настройки, заданные на отдельных файлах (xrCore: xrMemory_pso_*), — снимаем перед компиляцией -->
+  <Target Name="XrbCompileOverrides" BeforeTargets="ClCompile">
     <ItemGroup>
       <ClCompile>
         <AssemblerOutput>NoListing</AssemblerOutput>
+        <WholeProgramOptimization>false</WholeProgramOptimization>
       </ClCompile>
     </ItemGroup>
   </Target>
