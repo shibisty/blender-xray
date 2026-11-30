@@ -1,6 +1,8 @@
 // Мост XRB: команды из Blender -> движок, кадр -> разделяемая память.
 #pragma once
 
+#include "../Render.h"		// ref_light
+
 class CXrbObject;
 
 class CXrbBridge : public pureFrame, public pureRender
