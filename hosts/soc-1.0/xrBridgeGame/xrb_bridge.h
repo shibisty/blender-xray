@@ -54,6 +54,8 @@ private:
 	// объекты
 	typedef xr_map<u32, CXrbObject*>	objects_t;
 	objects_t			m_objects;
+	typedef xr_map<u32, ref_light>		lights_t;
+	lights_t			m_lights;
 	u32					m_rev;
 
 	void				dispatch			(xrb_server::message* m);

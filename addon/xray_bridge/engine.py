@@ -8,15 +8,20 @@ import gpu
 import numpy as np
 from gpu_extras.presets import draw_texture_2d
 
-from . import coords, prefs, props
+import os
+
+from . import coords, prefs, props, scene_sync, xray_formats
 from .session import HostConfig, Session
 
 ENGINE_ID = "XRAY_BRIDGE"
+STAGE_LEVEL = "xrb_scene"            # пустой уровень-подставка для сцены Blender (пишет аддон)
 
 _session = None
 _texture = None          # (rev, GPUTexture)
 _tex_rev = 0
 _new_frame = False
+_sync = None             # SceneSync текущей сессии
+_sync_dirty = True
 
 
 # --- сессия ------------------------------------------------------------------------------------
@@ -35,10 +40,20 @@ def build_config_for(scene, p):
     cfg.appdata = p.appdata()
     cfg.port = p.port
     cfg.renderer = s.renderer
-    cfg.level = s.level
+    cfg.level = STAGE_LEVEL if s.stage == "SCENE" else s.level
+    cfg.ground = scene_sync.scene_ground(scene) if s.stage == "SCENE" else 0.0
     cfg.show_window = p.show_window
     cfg.extra_args = p.extra_args
+    cfg.gamedata = gamedata_dir(p)
     return cfg
+
+
+def gamedata_dir(p):
+    """gamedata хоста: каталог игры (если указан) или runtime\\soc-1.0\\gamedata рядом с bin\\xrEngine.exe."""
+    if p.soc_game_root:
+        return os.path.join(bpy.path.abspath(p.soc_game_root), "gamedata")
+    exe = bpy.path.abspath(p.soc_exe)
+    return os.path.join(os.path.dirname(os.path.dirname(exe)), "gamedata") if exe else ""
 
 
 def _frame_ready():
@@ -53,20 +68,42 @@ def session(context, start=True):
 
 def session_for(cfg, start=True):
     """Сессия под настройки cfg; при смене движка/рендера — перезапуск хоста."""
-    global _session
+    global _session, _sync, _sync_dirty
     if _session is not None and _session.cfg.key() != cfg.key():
         stop_session()
     if _session is None and start:
+        gd = cfg.gamedata
+        if cfg.level == STAGE_LEVEL:
+            if not gd or not os.path.isdir(gd):
+                raise RuntimeError("нет gamedata хоста: %s" % gd)
+            # уровень пишется до запуска: движок читает список файлов один раз при старте
+            xray_formats.write_stage(os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground)
+        _sync = scene_sync.SceneSync(gd)
+        _sync_dirty = True
         _session = Session(cfg)
         _session.on_frame = _frame_ready
         _session.start()
     elif _session is not None and cfg.level and cfg.level != _session.cfg.level:
         _session.set_level(cfg.level)
+        _sync_dirty = True
     return _session
 
 
 def current_session():
     return _session
+
+
+def sync_scene(depsgraph, force=False):
+    """Отправить сцену хосту (меши, лампы). Только когда хост готов."""
+    global _sync_dirty
+    sess = _session
+    if sess is None or sess.state != Session.READY or _sync is None or not sess.cli:
+        return False
+    if not (force or _sync_dirty):
+        return False
+    _sync.sync(sess.cli, depsgraph)
+    _sync_dirty = False
+    return True
 
 
 def stop_session():
@@ -124,7 +161,7 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         if cam_ob is None:
             self.report({"ERROR"}, "В сцене нет камеры")
             return
-        if not s.level:
+        if s.stage == "LEVEL" and not s.level:
             self.report({"ERROR"}, "X-Ray: не выбран уровень (Render → X-Ray → Уровень)")
             return
         # хост запускается сам (если ещё не запущен вьюпортом) и грузит уровень; ждём с отменой по Esc
@@ -133,7 +170,11 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         except (AttributeError, KeyError):
             self.report({"ERROR"}, "X-Ray: нет настроек аддона")
             return
-        sess = session_for(build_config_for(scene, p))
+        try:
+            sess = session_for(build_config_for(scene, p))
+        except Exception as e:    # noqa: BLE001
+            self.report({"ERROR"}, "X-Ray: %s" % e)
+            return
         while sess.state not in (Session.READY, Session.ERROR, Session.STOPPED):
             if self.test_break():
                 return
@@ -147,6 +188,12 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
                                       cam_ob.data.clip_start, cam_ob.data.clip_end)
         if cam is None:
             self.report({"ERROR"}, "Ортографическая камера: у X-Ray только перспектива")
+            return
+        self.update_stats("", "X-Ray: сцена…")
+        try:
+            sync_scene(depsgraph, force=True)
+        except Exception as e:    # noqa: BLE001
+            self.report({"ERROR"}, "X-Ray: отправка сцены: %s" % e)
             return
         self.update_stats("", "X-Ray: рендер %dx%d, %d кадров…" % (w, h, s.settle_final))
         try:
@@ -162,7 +209,13 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         self.end_result(result)
 
     def view_update(self, context, depsgraph):
+        global _sync_dirty
         session(context)
+        _sync_dirty = True
+        try:
+            sync_scene(depsgraph)
+        except Exception as e:    # noqa: BLE001
+            print("X-Ray: отправка сцены:", e)
 
     def view_draw(self, context, depsgraph):
         global _texture, _tex_rev
@@ -175,6 +228,11 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
             cd = context.scene.camera.data
             cam = cam and dict(cam, near=cd.clip_start, far=cd.clip_end)
         if sess.state == Session.READY:
+            try:
+                if sync_scene(depsgraph):
+                    sess.invalidate()                            # сцена изменилась — кадр заново
+            except Exception as e:    # noqa: BLE001
+                print("X-Ray: отправка сцены:", e)
             if cam is not None:
                 w = max(16, int(region.width * s.viewport_scale))
                 h = max(16, int(region.height * s.viewport_scale))

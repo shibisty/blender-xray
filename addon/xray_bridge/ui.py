@@ -9,12 +9,7 @@ from .session import Session
 
 
 def _gamedata(context):
-    """gamedata хоста: игра (если указана) или runtime\\soc-1.0\\gamedata рядом с bin\\xrEngine.exe."""
-    p = prefs.get(context)
-    if p.soc_game_root:
-        return os.path.join(bpy.path.abspath(p.soc_game_root), "gamedata")
-    exe = bpy.path.abspath(p.soc_exe)
-    return os.path.join(os.path.dirname(os.path.dirname(exe)), "gamedata") if exe else ""
+    return engine.gamedata_dir(prefs.get(context))
 
 
 def local_list(context, what):
@@ -172,9 +167,11 @@ class XRB_PT_render(bpy.types.Panel):
         col = lay.column()
         col.prop(s, "profile")
         col.prop(s, "renderer")
-        row = col.row(align=True)
-        row.prop(s, "level")
-        row.operator("xrb.pick", text="", icon="VIEWZOOM").what = "level"
+        col.prop(s, "stage")
+        if s.stage == "LEVEL":
+            row = col.row(align=True)
+            row.prop(s, "level")
+            row.operator("xrb.pick", text="", icon="VIEWZOOM").what = "level"
         row = col.row(align=True)
         row.prop(s, "weather")
         row.operator("xrb.pick", text="", icon="VIEWZOOM").what = "weather"
@@ -202,7 +199,8 @@ class XRB_PT_render(bpy.types.Panel):
             if sess.info:
                 box.label(text="движок %s, рендер %s, уровень %s" % (
                     sess.info.get("engine", "?"), sess.info.get("renderer", "?"), sess.info.get("level") or "—"))
-            box.operator("xrb.camera_to_level", icon="CAMERA_DATA")
+            if s.stage == "LEVEL":
+                box.operator("xrb.camera_to_level", icon="CAMERA_DATA")
             row = box.row(align=True)
             row.operator("xrb.restart", icon="FILE_REFRESH")
             row.operator("xrb.stop", icon="CANCEL")

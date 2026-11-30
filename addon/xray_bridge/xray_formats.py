@@ -1,0 +1,140 @@
+"""Форматы X-Ray 1.0 (ТЧ), которые аддон пишет сам: уровень-подставка, OGF модели, DDS.
+
+Без bpy. Структуры — по исходникам GSC 1.0007rc1:
+  xrLevel.h (hdrLEVEL, hdrCFORM, fsL_*), xrCDB.h (CDB::TRI), _d3d_extensions.h (Flight),
+  Fmesh.h (ogf_header, OGF_*), editors/ECore/Editor/ExportObjectOGF.cpp (OGF модели SDK).
+Координаты — уже X-Ray (Y вверх, левая система).
+"""
+import os
+import struct
+
+# --- чанки X-Ray: u32 id, u32 size, данные
+
+
+def chunk(cid, data):
+    return struct.pack("<II", cid, len(data)) + bytes(data)
+
+
+# --- уровень --------------------------------------------------------------------------------------
+
+fsL_HEADER, fsL_SHADERS, fsL_VISUALS, fsL_PORTALS = 1, 2, 3, 4
+fsL_LIGHT_DYNAMIC, fsL_GLOWS, fsL_SECTORS, fsL_VB, fsL_IB = 6, 7, 8, 9, 10
+fsP_Portals, fsP_Root = 1, 2
+XRCL_PRODUCTION_VERSION = 14
+CFORM_CURRENT_VERSION = 4
+D3DLIGHT_DIRECTIONAL = 3
+
+OGF_HEADER, OGF_TEXTURE, OGF_VERTICES, OGF_INDICES = 1, 2, 3, 4
+OGF_CHILDREN, OGF_CHILDREN_L = 9, 10
+MT_NORMAL, MT_HIERRARHY = 0, 1
+OGF_FORMAT_VERSION = 4
+D3DFVF_XYZ_NORMAL_TEX1 = 0x002 | 0x010 | (1 << 8)      # 32 байта на вершину
+
+
+def ogf_header(mtype, bmin, bmax):
+    c = [(bmin[i] + bmax[i]) * 0.5 for i in range(3)]
+    r = max(((bmax[0] - bmin[0]) ** 2 + (bmax[1] - bmin[1]) ** 2 + (bmax[2] - bmin[2]) ** 2) ** 0.5 * 0.5, 0.001)
+    # u8 format, u8 type, u16 shader_id, bbox (6f), bsphere (4f) — 44 байта
+    return struct.pack("<BBH6f4f", OGF_FORMAT_VERSION, mtype, 0, *bmin, *bmax, *c, r)
+
+
+def write_stage(level_dir, ground_y, extent=10000.0):
+    """Пустой уровень для сцены Blender: один сектор без геометрии, CForm — плоскость под сценой (нужна движку
+    для поиска сектора объектов и hemi), солнце (R2 требует его в списке света), один невидимый блик (R1)."""
+    os.makedirs(level_dir, exist_ok=True)
+    e = float(extent)
+    y = float(ground_y)
+    bmin, bmax = (-e, y - 1.0, -e), (e, y + 1.0, e)
+
+    # level
+    shaders = struct.pack("<I", 1) + b"\0"                              # [0] — «зарезервированный» пустой
+    root = chunk(OGF_HEADER, ogf_header(MT_HIERRARHY, bmin, bmax)) + chunk(OGF_CHILDREN_L, struct.pack("<I", 0))
+    visuals = chunk(0, root)
+    # солнце: Flight = u32 type, 3x Fcolor, position, direction, range, falloff, att0..2, theta, phi (104 байта)
+    sun = struct.pack("<I", 0) + struct.pack("<I12f3f3f7f", D3DLIGHT_DIRECTIONAL,
+                                              1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0,
+                                              0, 0, 0, -0.3, -0.8, -0.5,
+                                              1000, 0, 1, 0, 0, 0, 0)
+    glow = struct.pack("<4fH", 0.0, -100000.0, 0.0, 0.01, 0)          # R1: «Can't find glows» без него
+    sector = chunk(fsP_Portals, b"") + chunk(fsP_Root, struct.pack("<I", 0))
+    level = (chunk(fsL_HEADER, struct.pack("<HH", XRCL_PRODUCTION_VERSION, 0)) +
+             chunk(fsL_SHADERS, shaders) +
+             chunk(fsL_VISUALS, visuals) +
+             chunk(fsL_PORTALS, b"") +
+             chunk(fsL_LIGHT_DYNAMIC, sun) +
+             chunk(fsL_GLOWS, glow) +
+             chunk(fsL_SECTORS, chunk(0, sector)))
+    geom = chunk(fsL_VB, struct.pack("<I", 0)) + chunk(fsL_IB, struct.pack("<I", 0))
+
+    # level.cform: hdrCFORM (36 байт) + вершины + CDB::TRI (3x u32 + u32: material:14, shadows:1, wm:1, sector:16)
+    verts = [(-e, y, -e), (e, y, -e), (e, y, e), (-e, y, e)]
+    tris = [(0, 2, 1), (0, 3, 2)]
+    cform = struct.pack("<III6f", CFORM_CURRENT_VERSION, len(verts), len(tris), *bmin, *bmax)
+    for v in verts:
+        cform += struct.pack("<3f", *v)
+    for t in tris:
+        cform += struct.pack("<4I", t[0], t[1], t[2], 0)
+
+    files = {"level": level, "level.geom": geom, "level.geomx": geom, "level.cform": cform, "level.ltx": b""}
+    for name, data in files.items():
+        with open(os.path.join(level_dir, name), "wb") as f:
+            f.write(data)
+
+
+# --- OGF модели -----------------------------------------------------------------------------------
+
+def ogf_mesh_part(texture, shader, verts, indices):
+    """verts: список (px,py,pz, nx,ny,nz, u,v) в X-Ray; indices: u16, уже в порядке обхода X-Ray."""
+    xs, ys, zs = [v[0] for v in verts], [v[1] for v in verts], [v[2] for v in verts]
+    bmin, bmax = (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+    vb = struct.pack("<II", D3DFVF_XYZ_NORMAL_TEX1, len(verts)) + b"".join(struct.pack("<8f", *v) for v in verts)
+    ib = struct.pack("<I", len(indices)) + struct.pack("<%dH" % len(indices), *indices)
+    return (chunk(OGF_HEADER, ogf_header(MT_NORMAL, bmin, bmax)) +
+            chunk(OGF_TEXTURE, texture.encode("cp1251") + b"\0" + shader.encode("cp1251") + b"\0") +
+            chunk(OGF_VERTICES, vb) +
+            chunk(OGF_INDICES, ib)), bmin, bmax
+
+
+def ogf_model(parts):
+    """parts: [(texture, shader, verts, indices)]. Одна часть — MT_NORMAL, несколько — MT_HIERRARHY (как SDK)."""
+    built = [ogf_mesh_part(*p) for p in parts if p[3]]
+    if not built:
+        return None
+    if len(built) == 1:
+        return built[0][0]
+    bmin = tuple(min(b[1][i] for b in built) for i in range(3))
+    bmax = tuple(max(b[2][i] for b in built) for i in range(3))
+    children = b"".join(chunk(i, b[0]) for i, b in enumerate(built))
+    return chunk(OGF_HEADER, ogf_header(MT_HIERRARHY, bmin, bmax)) + chunk(OGF_CHILDREN, children)
+
+
+def split_u16(verts, indices):
+    """OGF индексирует u16: части больше 65535 вершин режутся по треугольникам."""
+    if len(verts) <= 65535:
+        return [(verts, indices)]
+    out, remap, cv, ci = [], {}, [], []
+    for t in range(0, len(indices), 3):
+        tri = indices[t:t + 3]
+        need = sum(1 for i in tri if i not in remap)
+        if len(cv) + need > 65535:
+            out.append((cv, ci))
+            remap, cv, ci = {}, [], []
+        for i in tri:
+            if i not in remap:
+                remap[i] = len(cv)
+                cv.append(verts[i])
+            ci.append(remap[i])
+    if ci:
+        out.append((cv, ci))
+    return out
+
+
+# --- DDS (A8R8G8B8 без мипов) ---------------------------------------------------------------------
+
+def write_dds_bgra(path, w, h, bgra_top_down):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    hdr = struct.pack("<4sIIIIIII11I", b"DDS ", 124, 0x100F, h, w, w * 4, 0, 1, *([0] * 11))
+    pf = struct.pack("<IIIIIIII", 32, 0x41, 0, 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000)
+    caps = struct.pack("<IIII", 0x1000, 0, 0, 0) + struct.pack("<I", 0)
+    with open(path, "wb") as f:
+        f.write(hdr + pf + caps + bytes(bgra_top_down))

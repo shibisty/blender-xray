@@ -76,6 +76,7 @@ void CXrbBridge::on_level_unload()
 
 void CXrbBridge::objects_clear()
 {
+	m_lights.clear();
 	for (objects_t::iterator it = m_objects.begin(); it != m_objects.end(); ++it)
 		xr_delete(it->second);
 	m_objects.clear();
@@ -248,6 +249,12 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		objects_t::iterator it = m_objects.find(oid);
 		if (it != m_objects.end()) { xr_delete(it->second); m_objects.erase(it); }
 
+		// аддон только что записал текстуры в gamedata — файловая система движка кэширует список файлов
+		if (j.num("rescan", 0) != 0)
+		{
+			FS_Path* P = FS.get_path("$game_textures$");
+			if (P) { P->m_Flags.set(FS_Path::flNeedRescan, TRUE); FS.rescan_pathes(); }
+		}
 		CXrbObject* O = xr_new<CXrbObject>(oid);
 		float xf[16];
 		Fmatrix M; M.identity();
@@ -279,6 +286,38 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 	{
 		objects_t::iterator it = m_objects.find(u32(j.num("oid")));
 		if (it != m_objects.end()) { xr_delete(it->second); m_objects.erase(it); }
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "light.put"))
+	{
+		if (!level_ready()) { reply_error(id, "no level"); return; }
+		u32 lid = u32(j.num("lid"));
+		ref_light& L = m_lights[lid];
+		if (!L) L = ::Render->light_create();
+		LPCSTR t = j.str("type", "point");
+		L->set_type		(!xr_strcmp(t, "spot") ? IRender_Light::SPOT : IRender_Light::POINT);
+		float v[3];
+		Fvector P, D; P.set(0, 0, 0); D.set(0, -1, 0);
+		if (j.arr("pos", v, 3) == 3) P.set(v[0], v[1], v[2]);
+		if (j.arr("dir", v, 3) == 3) D.set(v[0], v[1], v[2]);
+		D.normalize_safe();
+		Fvector R; R.set(1, 0, 0);
+		if (_abs(D.dotproduct(R)) > 0.99f) R.set(0, 0, 1);
+		Fvector U; U.crossproduct(D, R).normalize_safe(); R.crossproduct(U, D).normalize_safe();
+		Fcolor C; C.set(1, 1, 1, 1);
+		if (j.arr("color", v, 3) == 3) C.set(v[0], v[1], v[2], 1);
+		L->set_position	(P);
+		L->set_rotation	(D, R);
+		L->set_color	(C);
+		L->set_range	(float(j.num("range", 10)));
+		L->set_cone		(float(j.num("cone", PI_DIV_3)));
+		L->set_shadow	(j.num("shadow", 1) != 0);
+		L->set_active	(true);
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "light.remove"))
+	{
+		m_lights.erase(u32(j.num("lid")));
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
 	}
 	else if (!xr_strcmp(cmd, "scene.clear"))

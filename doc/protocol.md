@@ -59,9 +59,11 @@ struct xrb_frame_header          // 64 байта, little-endian
 | `camera` | `pos[3]`, `dir[3]`, `up[3]`, `fov` (верт., град.), `near`, `far` | без ответа, если нет `id` |
 | `env` | `weather` (секция погоды), `time` (часы 0..24), `time_factor` (по умолчанию 0 — время стоит) | `ok` |
 | `frame` | `w`, `h`, `settle` (кадров дождаться, по умолчанию 1), `gamma` (0/1, по умолчанию 1), `linear` (0/1, по умолчанию 0) | `shm`, `buf`, `w`, `h`, `seq`, `ms` |
-| `object.put` | `oid` (u32), `xform[16]`, `bytes` + OGF | `ok` |
+| `object.put` | `oid` (u32), `xform[16]`, `rescan` (1 — аддон записал новые текстуры), `bytes` + OGF | `ok` |
 | `object.xform` | `oid`, `xform[16]` | без ответа, если нет `id` |
 | `object.remove` | `oid` | `ok` |
+| `light.put` | `lid`, `type` (point/spot), `pos[3]`, `dir[3]`, `color[3]`, `range`, `cone` (рад), `shadow` | `ok` |
+| `light.remove` | `lid` | `ok` |
 | `scene.clear` | — | `ok` |
 | `console` | `cmd` — строка консоли движка | `ok` |
 | `quit` | — | `ok`, затем выход |

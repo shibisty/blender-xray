@@ -25,6 +25,8 @@ class HostConfig:
         self.level = ""
         self.show_window = False
         self.extra_args = ""
+        self.gamedata = ""            # gamedata хоста (уровень-подставка и текстуры сцены)
+        self.ground = 0.0             # высота плоскости CForm подставки (Blender Z)
 
     def key(self):
         return (self.profile, self.mode, self.exe, self.game_root, self.appdata, self.port,
@@ -149,6 +151,13 @@ class Session:
                 self._want = want
                 self._want_rev += 1
                 self._busy_until = time.time() + 1.5
+        self._wake.set()
+
+    def invalidate(self):
+        """Сцена изменилась (не камера): запросить новые кадры."""
+        with self._lock:
+            self._want_rev += 1
+            self._busy_until = time.time() + 1.5
         self._wake.set()
 
     def poll_frame(self):
