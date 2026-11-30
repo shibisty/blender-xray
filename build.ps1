@@ -48,7 +48,8 @@ function Fail($text) { Write-Host ''; Write-Host "ОШИБКА: $text" -Foregrou
 function Run($exe, [string[]] $argv) {
     # PowerShell 5.1: stderr утилит при Stop превращается в исключение — здесь важен только код возврата
     $ErrorActionPreference = 'Continue'
-    & $exe @argv 2>&1 | Out-Host
+    # строки stderr (git пишет туда и обычный ход работы) печатаем как текст, а не как красные ErrorRecord
+    & $exe @argv 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { $_ } } | Out-Host
     return $LASTEXITCODE
 }
 
