@@ -287,6 +287,8 @@ _COMPAT_PANELS = ("RENDER_PT_format", "RENDER_PT_frame_range", "RENDER_PT_output
 
 
 def register():
+    import atexit
+    atexit.register(stop_session)          # закрыть хост вместе с Blender
     bpy.utils.register_class(XRB_RenderEngine)
     for name in _COMPAT_PANELS:
         cls = getattr(bpy.types, name, None)

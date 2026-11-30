@@ -21,6 +21,7 @@ class HostConfig:
         self.game_root = ""           # каталог с fsgame.ltx (игра ТЧ)
         self.appdata = ""             # отдельный $app_data_root$ хоста: user.ltx, логи
         self.port = 47001
+        self.run_port = 0             # фактический порт запущенного хоста (не входит в key)
         self.renderer = "r2"          # r1 | r2a | r2
         self.level = ""
         self.show_window = False
@@ -45,11 +46,27 @@ snd_volume_music 0
 """
 
 
+def _free_port(start):
+    """Первый свободный порт от start: не подключиться по ошибке к хосту, оставшемуся от прошлого запуска."""
+    import socket
+    for port in range(start, start + 200):
+        s = socket.socket()
+        try:
+            s.bind(("127.0.0.1", port))
+            return port
+        except OSError:
+            continue
+        finally:
+            s.close()
+    raise client.XrbError("нет свободного порта от %d" % start)
+
+
 def _launch_soc(cfg):
     """Два режима: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) и с игрой ТЧ."""
     if not cfg.exe or not os.path.isfile(cfg.exe):
         raise client.XrbError("нет файла хоста: %s (собери build.bat)" % (cfg.exe or "путь не задан"))
-    args = [cfg.exe, "-xrb_port", str(cfg.port), "-nosound", "-noprefetch"]
+    cfg.run_port = _free_port(cfg.port)
+    args = [cfg.exe, "-xrb_port", str(cfg.run_port), "-nosound", "-noprefetch"]
     if cfg.game_root:
         # игра ТЧ: её fsgame.ltx и ресурсы, свой $app_data_root$ (-overlaypath, путь без пробелов)
         cwd = cfg.game_root
@@ -198,7 +215,7 @@ class Session:
                     raise client.XrbError("профиль %s пока не поддерживается" % self.cfg.profile)
                 self.process = _launch_soc(self.cfg)
             self._set(self.STARTING, "подключение…")
-            self.cli = client.connect(self.cfg.port, wait=120.0, process=self.process)
+            self.cli = client.connect(self.cfg.run_port or self.cfg.port, wait=120.0, process=self.process)
             self.info = self.cli.hello()
             if self.cfg.level and self.info.get("level") != self.cfg.level:
                 self._load_level(self.cfg.level)
