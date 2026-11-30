@@ -327,7 +327,7 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 	}
 	else if (!xr_strcmp(cmd, "console"))
 	{
-		Console->Execute(j.str("cmd"));
+		Console->Execute(j.str("line"));
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
 	}
 	else if (!xr_strcmp(cmd, "quit"))

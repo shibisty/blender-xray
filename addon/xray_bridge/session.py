@@ -223,7 +223,7 @@ class Session:
             self.cli = client.connect(self.cfg.run_port or self.cfg.port, wait=120.0, process=self.process)
             self.info = self.cli.hello()
             for cmd in SOC_START_CONSOLE.get(self.cfg.renderer, []):
-                self.cli.request("console", cmd=cmd)
+                self.cli.request("console", line=cmd)
             if self.cfg.level and self.info.get("level") != self.cfg.level:
                 self._load_level(self.cfg.level)
             else:

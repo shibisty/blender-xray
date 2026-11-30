@@ -65,7 +65,7 @@ struct xrb_frame_header          // 64 байта, little-endian
 | `light.put` | `lid`, `type` (point/spot), `pos[3]`, `dir[3]`, `color[3]`, `range`, `cone` (рад), `shadow` | `ok` |
 | `light.remove` | `lid` | `ok` |
 | `scene.clear` | — | `ok` |
-| `console` | `cmd` — строка консоли движка | `ok` |
+| `console` | `line` — строка консоли движка | `ok` |
 | `quit` | — | `ok`, затем выход |
 
 `settle` нужен рендерам с накоплением во времени: адаптация яркости R2, HOM по прошлому кадру. Для вьюпорта — 1,
