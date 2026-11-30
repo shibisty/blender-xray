@@ -36,6 +36,8 @@ class HostConfig:
                 self.renderer, self.show_window, self.extra_args, stage)
 
 
+# r2_mt off: в сборке VS2022+ вызов CDetailManager::MT_CALC (__stdcall) через FastDelegate из второго потока
+# падает (неверный this) — тот же расчёт травы идёт в основном потоке (штатная ветка R2, r2_R_render.cpp)
 SOC_USER_LTX = """\
 rs_fullscreen off
 rs_v_sync off
@@ -43,6 +45,7 @@ rs_stats off
 renderer renderer_{renderer}
 snd_volume_eff 0
 snd_volume_music 0
+r2_mt off
 """
 
 
