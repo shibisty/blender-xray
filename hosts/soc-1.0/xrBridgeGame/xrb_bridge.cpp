@@ -327,8 +327,16 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 	}
 	else if (!xr_strcmp(cmd, "console"))
 	{
-		Console->Execute(j.str("line"));
-		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+		LPCSTR line = j.str("line");
+		Console->Execute(line);
+		// эхо: имя команды и её состояние после выполнения
+		string256 name; name[0] = 0; sscanf(line, "%255s", name);
+		IConsole_Command::TStatus st; strcpy_s(st, sizeof(st), "?");
+		CConsole::vecCMD_IT it = Console->Commands.find(name);
+		bool known = (it != Console->Commands.end());
+		if (known) it->second->Status(st);
+		Msg("* [xrb] console '%s' -> %s", line, known ? st : "unknown command");
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known).s("status", st); reply(w); }
 	}
 	else if (!xr_strcmp(cmd, "quit"))
 	{

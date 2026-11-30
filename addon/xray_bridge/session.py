@@ -222,8 +222,7 @@ class Session:
             self._set(self.STARTING, "подключение…")
             self.cli = client.connect(self.cfg.run_port or self.cfg.port, wait=120.0, process=self.process)
             self.info = self.cli.hello()
-            for cmd in SOC_START_CONSOLE.get(self.cfg.renderer, []):
-                self.cli.request("console", line=cmd)
+            self._start_console(SOC_START_CONSOLE.get(self.cfg.renderer, []))
             if self.cfg.level and self.info.get("level") != self.cfg.level:
                 self._load_level(self.cfg.level)
             else:
@@ -239,6 +238,23 @@ class Session:
                     log("хост: ошибка: %s" % e)
                 except Exception:   # noqa: BLE001
                     pass
+
+    def _start_console(self, lines):
+        """Команды рендера появляются в консоли только после создания рендера (позже hello):
+        повторяем, пока хост не ответит known=true."""
+        from .engine import log
+        for line in lines:
+            t_end = time.time() + 60
+            while True:
+                r = self.cli.request("console", line=line)
+                if r.get("known", True):
+                    log("консоль: %s -> %s" % (line, r.get("status", "?")))
+                    break
+                if time.time() > t_end:
+                    raise client.XrbError("движок не знает команду '%s'" % line)
+                if self.process is not None and self.process.poll() is not None:
+                    raise client.XrbError("хост завершился (код %s) — см. лог в appdata" % self.process.returncode)
+                time.sleep(0.25)
 
     def _load_level(self, level):
         self._set(self.LOADING, "загрузка уровня %s…" % level)
