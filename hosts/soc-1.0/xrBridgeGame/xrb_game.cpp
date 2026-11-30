@@ -25,6 +25,12 @@ void CXrbPersistent::LoadTitle(LPCSTR str)
 	Msg("* [xrb] %s", str);
 }
 
+void CXrbPersistent::OnFrame()
+{
+	IGame_Persistent::OnFrame();			// Environment().OnFrame(): CurrentEnv из погоды
+	if (g_xrb) g_xrb->env_override();		// солнце/амбиент из Blender поверх погоды, до рендера кадра
+}
+
 // ---------------------------------------------------------------------------------------------
 // CXrbLevel
 

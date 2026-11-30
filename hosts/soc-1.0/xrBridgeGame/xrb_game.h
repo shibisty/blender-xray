@@ -21,6 +21,7 @@ public:
 	virtual void		RegisterModel		(IRender_Visual* V)	{}			// игра: материалы костей — для физики, рендеру не нужны
 	virtual float		MtlTransparent		(u32 mtl_idx)		{ return 0.f; }	// только окклюзия бликов (xr_efflensflare): без gamemtl — непрозрачно
 	virtual void		Statistics			(CGameFont* F)		{}
+	virtual void		OnFrame				();		// погода смешивается здесь; после неё — солнце из Blender
 };
 
 // --- уровень: геометрия, CForm, секторы и свет уровня грузит базовый IGame_Level::Load

@@ -64,6 +64,7 @@ struct xrb_frame_header          // 64 байта, little-endian
 | `object.remove` | `oid` | `ok` |
 | `light.put` | `lid`, `type` (point/spot), `pos[3]`, `dir[3]`, `color[3]`, `range`, `cone` (рад), `shadow` | `ok` |
 | `light.remove` | `lid` | `ok` |
+| `sun` | `dir` [3] (куда светит, X-Ray), `color` [3]; или `off`: 1 — солнце снова из погоды | `ok` |
 | `scene.clear` | — | `ok` |
 | `console` | `line` — строка консоли движка | `ok` |
 | `quit` | — | `ok`, затем выход |

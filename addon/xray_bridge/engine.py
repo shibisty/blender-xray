@@ -48,7 +48,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.2.8"
+ADDON_VERSION = "0.2.9"
 _log_path = None
 
 
@@ -335,7 +335,10 @@ def _draw_text(text, region):
 # --- панели Blender, которые нужны и нашему движку
 
 _COMPAT_PANELS = ("RENDER_PT_format", "RENDER_PT_frame_range", "RENDER_PT_output", "RENDER_PT_color_management",
-                  "DATA_PT_camera", "DATA_PT_lens", "DATA_PT_camera_display")
+                  "DATA_PT_camera", "DATA_PT_lens", "DATA_PT_camera_display",
+                  # лампы: тип, цвет, мощность, дальность, конус прожектора, тень
+                  "DATA_PT_context_light", "DATA_PT_EEVEE_light", "DATA_PT_EEVEE_light_distance",
+                  "DATA_PT_EEVEE_light_shadow", "DATA_PT_spot", "DATA_PT_custom_props_light")
 
 
 def register():

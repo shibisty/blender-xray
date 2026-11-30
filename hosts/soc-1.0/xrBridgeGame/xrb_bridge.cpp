@@ -337,6 +337,24 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		L->set_active	(true);
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
 	}
+	else if (!xr_strcmp(cmd, "sun"))
+	{
+		// {"dir":[x,y,z], "color":[r,g,b]} — солнце из Blender; {"off":1} — снова из погоды
+		float v[3];
+		if (j.num("off", 0) != 0) m_sun_set = false;
+		else
+		{
+			Fvector D; D.set(0, -1, 0);
+			if (j.arr("dir", v, 3) == 3) D.set(v[0], v[1], v[2]);
+			D.normalize_safe();
+			if (D.y > -0.01f) { D.y = -0.01f; D.normalize_safe(); }	// R2: солнце не может светить снизу (VERIFY в Light_DB)
+			m_sun_dir.set(D);
+			m_sun_color.set(1, 1, 1);
+			if (j.arr("color", v, 3) == 3) m_sun_color.set(v[0], v[1], v[2]);
+			m_sun_set = true;
+		}
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
 	else if (!xr_strcmp(cmd, "light.remove"))
 	{
 		m_lights.erase(u32(j.num("lid")));
@@ -391,6 +409,15 @@ void CXrbBridge::apply_camera()
 	Device.fFOV		= m_cam_fov;
 	Device.fASPECT	= aspect;
 	Device.mProject.build_projection(deg2rad(m_cam_fov), aspect, m_cam_near, m_cam_far);
+}
+
+// после CEnvironment::OnFrame (из CXrbPersistent::OnFrame) и до рендера: CLight_DB::Update берёт солнце из CurrentEnv
+void CXrbBridge::env_override()
+{
+	if (!m_sun_set || !g_pGamePersistent) return;
+	CEnvDescriptor& E = g_pGamePersistent->Environment().CurrentEnv;
+	E.sun_dir.set(m_sun_dir);
+	E.sun_color.set(m_sun_color);
 }
 
 void CXrbBridge::apply_env()

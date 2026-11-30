@@ -30,6 +30,8 @@ def _oid(name):
 class SceneSync:
     def __init__(self, gamedata):
         self.gamedata = gamedata
+        self.sun = None                 # отправленное солнце (None — из погоды)
+        self._sun_frame = None
         self.lock = threading.Lock()    # F12 (поток рендера) и вьюпорт (главный поток) не синхронизируют вместе
         self.image_names = {}           # (имя, путь, размер) -> имя текстуры: не конвертировать повторно
         self.t_tex = 0.0
@@ -165,6 +167,7 @@ class SceneSync:
         self.t_tex = 0.0
         t_mesh = t_ogf = 0.0
         seen, seen_l = set(), set()
+        self._sun_frame = None
         puts, by_mesh = [], {}
         tris = 0
         for inst in depsgraph.object_instances:
@@ -229,6 +232,12 @@ class SceneSync:
         for lid in [l for l in self.lights if l not in seen_l]:
             cli.send("light.remove", lid=lid)
             del self.lights[lid]
+        if self._sun_frame != self.sun:
+            if self._sun_frame is None:
+                cli.request("sun", off=1)
+            else:
+                cli.request("sun", **self._sun_frame)
+            self.sun = self._sun_frame
         t_end = time.perf_counter()
         if puts or t_end - t_all > 1.0:
             log("sync: объектов %d (отправлено %d, уникальных мешей %d, треугольников %d, %.1f МБ); "
@@ -239,8 +248,16 @@ class SceneSync:
 
     def _sync_light(self, cli, lid, ob, mw):
         L = ob.data
+        if L.type == "SUN":
+            if self._sun_frame is None:                              # первое видимое солнце сцены
+                k = min(float(L.energy) / 3.0, 4.0)                  # грубо: Strength 3 -> цвет 1.0 (как погода ТЧ)
+                self._sun_frame = {
+                    "dir": coords.vec((mw.to_3x3() @ mathutils.Vector((0, 0, -1))).normalized()),
+                    "color": [float(c) * k for c in L.color],
+                }
+            return
         if L.type not in ("POINT", "SPOT"):
-            return                                                   # солнце — из погоды игры
+            return
         energy = float(L.energy)
         k = min(energy / 1000.0, 8.0)
         rng = float(L.cutoff_distance) if getattr(L, "use_custom_distance", False) else 4.0 * math.sqrt(max(energy, 1.0) / 100.0)

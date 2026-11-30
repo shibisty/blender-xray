@@ -36,6 +36,12 @@ private:
 	// окружение
 	bool				m_env_time_set;
 	float				m_env_time_sec, m_env_time_factor;
+	// солнце из Blender (поверх погоды): направление света (куда светит, Y вниз < 0) и цвет
+	bool				m_sun_set = false;
+	Fvector				m_sun_dir, m_sun_color;
+public:
+	void				env_override		();
+private:
 	shared_str			m_env_weather;
 
 	// запрос кадра
