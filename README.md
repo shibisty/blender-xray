@@ -1,59 +1,96 @@
-# X-Ray Bridge — музей рендеров X-Ray во вьюпорте Blender
+# X-Ray Bridge: the X-Ray renderer museum in Blender
 
-Blender отдаёт камеру (а дальше — модели и уровень) внешнему процессу с **оригинальным** движком X-Ray и показывает
-кадр, который нарисовал настоящий рендер игры. Каждая версия движка — свой хост; код рендеров не меняется.
+*[Русская версия](README.ru.md)*
 
-План: проект `xray-1.7`, `claude/blender_link_plan.md`. Протокол: [doc/protocol.md](doc/protocol.md).
+Blender sends its scene (camera, meshes, materials, lights) to an external process that runs the **original**
+X-Ray engine (S.T.A.L.K.E.R.) and shows the frame rendered by the game's real renderer, in the viewport and on
+**Render → Render Image (F12)**. Each engine version is its own host; renderer code is never modified.
 
-| Экспонат | Рендеры | Хост | Состояние |
+![Amazon Lumberyard Bistro in the Blender viewport, rendered by the original X-Ray 1.0 R2 renderer](doc/images/bistro_r2_viewport.jpg)
+
+*Amazon Lumberyard Bistro in the Blender viewport, drawn by the original R2 of Shadow of Chernobyl: Blender Sun as the engine's sun, real-time R2 shadows.*
+
+Full Blender window with the X-Ray panel (Render properties): [doc/images/bistro_r2_blender.jpg](doc/images/bistro_r2_blender.jpg).
+
+Protocol: [doc/protocol.md](doc/protocol.md).
+
+| Exhibit | Renderers | Host | Status |
 |---|---|---|---|
-| X-Ray 1.0 — Тень Чернобыля (GSC 1.0007rc1, сборка VS2022) | R1, R2a, R2 (DX9) | `hosts/soc-1.0` ([заметки](doc/soc-1.0.md)) | код хоста и аддона, `build.bat`; ждёт первой сборки |
-| X-Ray 1.0, сборки 2002–2004 | R1 (DX8) | — | по истории gitxray |
-| ЧН 1.5.10, ЗП 1.6.02, Lost Alpha, OLR 3.0 | … | — | дальше |
+| X-Ray 1.0, Shadow of Chernobyl (GSC 1.0007rc1, VS2022+ build) | R1, R2a, R2 (DX9) | `hosts/soc-1.0` ([notes](doc/soc-1.0.md)) | **works**: viewport and F12 on R2; R1 not checked yet |
+| Clear Sky 1.5 (`OpenXRay/xray-15`) | R1, R2, R2.5, R3 (DX10) | — | next |
+| Call of Pripyat 1.6.02 (early history of `OpenXRay/xray-16`) | R1, R2, R2.5, R3, R4 (DX11) | — | planned |
+| OpenXRay (`OpenXRay/xray-16` `dev`, x64) | R2, R4, OpenGL | — | planned |
+| Lost Alpha, OLR 3.0, X-Ray 1.0 builds 2002–2004 (DX8, gitxray) | … | — | later |
 
-## Состав
+## What works
+
+- The add-on is a Blender 4.2+ extension with the render engine **X-Ray (museum)**: the viewport in Rendered
+  mode and F12 both show frames from the engine.
+- Scene: meshes become OGF models (sent from memory), material base colour or image becomes a DDS texture,
+  point and spot lights become X-Ray lights, the Blender **Sun** drives the engine's sun (direction and colour)
+  instead of the weather. A game texture or shader can be set per material with the custom properties
+  `xray_texture` and `xray_shader`.
+- Stage: an empty generated level under the Blender scene, or any level from the game's gamedata.
+- Updates are incremental: moving an object sends only its matrix, editing a mesh rebuilds only that object,
+  changing a light sends only lights. A big scene (Amazon Lumberyard Bistro, 1297 objects, 2.8 M triangles)
+  is sent in under a minute on the first F12; most of that is texture conversion.
+- The UI follows Blender's interface language: English, Russian, Ukrainian, German, French, Spanish,
+  Japanese, Simplified Chinese ([`i18n.py`](addon/xray_bridge/i18n.py)).
+
+There is no Cycles/EEVEE-style global illumination in X-Ray. Ambient light in the game is *hemi*, baked into
+static geometry by the level compiler xrLC; baking it for Blender scenes is planned.
+
+## Layout
 
 ```
-addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (музей)»)
-hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
-hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll, VS2022) и patches/ для дерева X-Ray 1.0
-build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-tools/fake_host.py   хост без движка (сетка и небо по камере) — проверка аддона
-tools/test_client.py проверка протокола без Blender
-museum/              исходники движков — подмодули git (xrmodder/x-ray, OpenXRay/xray @ GSC ff6e880)
-runtime/, deps/      готовый хост, скачанные DLL (не в репозитории)
+addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
+hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
+hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
+build.bat, build.ps1 environment check, sources, build and runtime layout in one command
+test.bat, test.ps1   add-on tests (unit and inside Blender)
+tests/               the tests
+tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests
+tools/test_client.py protocol check without Blender
+museum/              engine sources as git submodules (xrmodder/x-ray, OpenXRay/xray @ GSC ff6e880)
+runtime/, deps/      built host and downloaded DLLs (not in the repository)
+doc/                 protocol, per-exhibit notes, X-Ray shaders as Blender nodes (design)
 ```
 
-## Быстрая проверка без движка
+## Quick check without the engine
 
-1. Установить аддон: Blender → Edit → Preferences → Get Extensions → Install from Disk… → zip каталога
-   `addon/xray_bridge` (или ссылка на каталог в `%APPDATA%\Blender Foundation\Blender\<версия>\extensions\user_default`).
+1. Install the add-on: Blender → Edit → Preferences → Get Extensions → Install from Disk… → a zip of
+   `addon/xray_bridge` (`build.bat` makes `runtime\xray_bridge.zip`).
 2. `python tools\fake_host.py`
-3. В настройках аддона: Хост = «Подключаться», порт 47001. Render Engine = «X-Ray (музей)», вьюпорт → Rendered.
-   Должна появиться сетка пола с осями X (красная) и Y (зелёная), совпадающая с сеткой Blender.
+3. In the add-on preferences: Host = Attach, port 47001. Render Engine = X-Ray (museum), viewport → Rendered.
+   A floor grid with red X and green Y axes appears, matching Blender's grid.
 
-## Тесты
+## With the Shadow of Chernobyl engine
 
-`test.bat` — все тесты аддона в Blender (ищется сам в Program Files\Blender Foundation или PATH;
-свой путь: `test.bat -Blender "D:\Blender 5.1\blender.exe"`). Без Blender: `test.bat -Python python` —
-только модульные (нужен numpy). Код выхода 0 — всё прошло.
+1. Requirements: git and Visual Studio 2022 or newer with C++ for Win32 (the newest toolset is picked:
+   v143, or v145 on VS 2026). The DirectX SDKs and other dependencies are in the source tree; no `X:` drive.
+2. `git clone --recursive <this repository>`, then `build.bat`. It checks the environment, updates the
+   submodules, applies the compatibility patches, builds the engine, renderers and bridge, and lays out
+   `runtime\soc-1.0` ([details](doc/soc-1.0.md)). Game data (textures, levels, configs) is copied from the
+   game folder given by `-Game "C:\...\Shadow of Chernobyl"` or `runtime\soc-1.0\game_path.txt`.
+3. Install `runtime\xray_bridge.zip`. In the add-on preferences set **SoC 1.0 host** to
+   `runtime\soc-1.0\bin\xrEngine.exe`. Choose the render engine **X-Ray (museum)** and press F12.
 
-- `tests/unit` — без Blender: форматы OGF/DDS/подставки (разбор записанного), оси, клиент протокола
-  (пачки, ошибки, команды во время ожидания кадра), сессия с поддельным хостом, полнота и согласованность
-  переводов (все строки интерфейса в коде — английские msgid из `i18n.T`), версия манифеста.
-- `tests/blender` — в Blender: сцена → команды хосту (первый проход, перемещение — только матрица, правка
-  меша, удаление, связанные копии, обход треугольников, UV, текстуры цвета/картинки, лампы, солнце),
-  выбор прохода по `depsgraph.updates`, регистрация движка, панелей и переводов.
-- Хост в тестах — `tools/fake_host.py` в потоке того же процесса (`fake_host.start()`), журнал команд в
-  `state["log"]`.
+Logs: `runtime\soc-1.0\appdata\xrb_addon.log` (add-on) and `runtime\soc-1.0\appdata\logs\` (engine).
 
-## С движком ТЧ
+## Tests
 
-1. Нужны только git и Visual Studio 2022 (или новее) с C++ и набором v143 для Win32. DirectX SDK и остальные
-   зависимости лежат в дереве исходников; диск `X:` и ресурсы игры не нужны.
-2. `git clone --recursive <этот репозиторий>` (исходники движков — подмодули в `museum\`); `build.bat` —
-   проверит окружение, подтянет подмодули, соберёт и разложит хост в `runtime\soc-1.0`
-   (подробно — [doc/soc-1.0.md](doc/soc-1.0.md)).
-3. В настройках аддона: «Хост ТЧ 1.0» = `runtime\soc-1.0\bin\xrEngine.exe`. Каталог игры — необязательно.
+`test.bat` runs all add-on tests inside Blender (found in Program Files\Blender Foundation or on PATH; or
+`test.bat -Blender "D:\Blender 5.1\blender.exe"`). Without Blender, `test.bat -Python python` runs the unit
+tests only (numpy required). Exit code 0 means everything passed.
 
-Шейдеры X-Ray как ноды материалов Blender — [doc/materials.md](doc/materials.md).
+- `tests/unit`, no Blender: OGF/DDS/stage formats (parsing what was written), axis conversion, protocol
+  client (batches, errors, commands while a frame is pending), session against the fake host, translations
+  (complete and consistent; every UI string in the code is an English msgid present in `i18n.T`), manifest
+  version.
+- `tests/blender`, inside Blender: scene → host commands (first pass, move sends only a matrix, mesh edit,
+  deletion, linked duplicates, triangle winding, UV, colour and image textures, lights, sun), choosing the
+  sync pass from `depsgraph.updates`, registration of the engine, panels and translations.
+- The host in tests is `tools/fake_host.py` running in a thread of the same process (`fake_host.start()`),
+  with every received command in `state["log"]`.
+
+X-Ray shaders as Blender material nodes: [doc/materials.md](doc/materials.md) (design).
