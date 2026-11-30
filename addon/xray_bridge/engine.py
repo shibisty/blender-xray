@@ -36,20 +36,20 @@ def build_config_for(scene, p):
     cfg = HostConfig()
     cfg.profile = s.profile
     cfg.mode = p.mode
-    cfg.exe = bpy.path.abspath(p.soc_exe)
-    cfg.game_root = bpy.path.abspath(p.soc_game_root)
-    cfg.appdata = p.appdata()
+    cfg.exe = p.exe_for(s.profile)
+    cfg.game_root = bpy.path.abspath(p.soc_game_root) if s.profile == "soc-1.0" else ""
+    cfg.appdata = p.appdata() if s.profile == "soc-1.0" else ""
     cfg.port = p.port
     cfg.renderer = s.renderer
     cfg.level = STAGE_LEVEL if s.stage == "SCENE" else s.level
     cfg.ground = scene_sync.scene_ground(scene) if s.stage == "SCENE" else 0.0
     cfg.show_window = p.show_window
     cfg.extra_args = p.extra_args
-    cfg.gamedata = gamedata_dir(p)
+    cfg.gamedata = gamedata_dir(p, s.profile)
     return cfg
 
 
-ADDON_VERSION = "0.3.2"
+ADDON_VERSION = "0.4.0"
 _log_path = None
 
 
@@ -68,11 +68,11 @@ def log(msg):
 session_mod.log = log          # сессия пишет в тот же журнал
 
 
-def gamedata_dir(p):
-    """gamedata хоста: каталог игры (если указан) или runtime\\soc-1.0\\gamedata рядом с bin\\xrEngine.exe."""
-    if p.soc_game_root:
+def gamedata_dir(p, profile="soc-1.0"):
+    """gamedata хоста: каталог игры ТЧ (если указан) или runtime\\<профиль>\\gamedata рядом с bin\\xrEngine.exe."""
+    if profile == "soc-1.0" and p.soc_game_root:
         return os.path.join(bpy.path.abspath(p.soc_game_root), "gamedata")
-    exe = bpy.path.abspath(p.soc_exe)
+    exe = p.exe_for(profile)
     return os.path.join(os.path.dirname(os.path.dirname(exe)), "gamedata") if exe else ""
 
 

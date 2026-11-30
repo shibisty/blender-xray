@@ -24,7 +24,7 @@ UI_FILES = ("ui.py", "props.py", "prefs.py", "engine.py", "session.py", "client.
 UI_KEYWORDS = {"name", "description", "text", "heading"}
 UI_ASSIGN = {"bl_label", "bl_description"}
 UI_CALLS = {"tr", "XrbError", "_set"}
-NOT_UI = {"X-Ray", "R1", "R2", "R2a", "render", "%s", "shared memory: bad magic", "shared memory: unsupported format %d"}
+NOT_UI = {"X-Ray", "R1", "R2", "R2a", "R2.5", "R3", "render", "%s", "shared memory: bad magic", "shared memory: unsupported format %d"}
 
 
 def _str(node):
@@ -62,7 +62,8 @@ def ui_strings(path):
             for t in node.targets:
                 if isinstance(t, ast.Name) and t.id in UI_ASSIGN and _str(node.value) is not None:
                     out.add(_str(node.value))
-        elif isinstance(node, ast.Tuple) and len(node.elts) == 3 and all(_str(e) is not None for e in node.elts):
+        elif (isinstance(node, ast.Tuple) and len(node.elts) == 3 and all(_str(e) is not None for e in node.elts)
+              and (_str(node.elts[2]) == "" or " " in _str(node.elts[2]))):      # (id, имя, описание), не список имён
             out.update(s for s in (_str(node.elts[1]), _str(node.elts[2])) if s)    # (id, имя, описание)
         elif isinstance(node, ast.ClassDef) and node.name.startswith("XRB_OT_"):
             doc = ast.get_docstring(node)

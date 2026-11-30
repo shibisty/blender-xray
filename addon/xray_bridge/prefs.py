@@ -16,6 +16,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         name="SoC 1.0 host",
         description="xrEngine.exe in runtime/soc-1.0/bin made by build.bat (next to it: the bridge xrGame.dll and the R1/R2 renderers)",
         subtype="FILE_PATH")
+    cs_exe: StringProperty(
+        name="CS 1.5 host",
+        description="xrEngine.exe in runtime/cs-1.5/bin made by build.bat (resources come from the archives of the "
+                    "installed game). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     soc_game_root: StringProperty(
         name="SoC game (optional)",
         description="SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources",
@@ -34,6 +39,17 @@ class XRB_Preferences(bpy.types.AddonPreferences):
     show_window: BoolProperty(name="Show engine window", description="The -xrb_show switch, for debugging", default=False)
     extra_args: StringProperty(name="Extra arguments", description="Additional engine command-line switches")
 
+    def exe_for(self, profile):
+        """Хост экспоната; ЧН без своего пути — рядом с хостом ТЧ (runtime\\cs-1.5 рядом с runtime\\soc-1.0)."""
+        if profile == "cs-1.5":
+            if self.cs_exe:
+                return bpy.path.abspath(self.cs_exe)
+            soc = bpy.path.abspath(self.soc_exe)
+            if soc:
+                return os.path.normpath(os.path.join(os.path.dirname(soc), "..", "..", "cs-1.5", "bin", "xrEngine.exe"))
+            return ""
+        return bpy.path.abspath(self.soc_exe)
+
     def appdata(self):
         if self.soc_appdata:
             return os.path.normpath(bpy.path.abspath(self.soc_appdata))
@@ -51,6 +67,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "soc_appdata")
         r = box.row()
         r.label(text=i18n.tr("Current: %s", self.appdata()), translate=False)
+        box = col.box()
+        box.label(text="X-Ray 1.5: Clear Sky (R1, R2, R2.5, R3)")
+        box.prop(self, "cs_exe")
+        if not self.cs_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("cs-1.5")), translate=False)
         col.prop(self, "show_window")
         col.prop(self, "extra_args")
 

@@ -1,0 +1,87 @@
+"""session.host_command: как запускается хост каждого экспоната (без запуска процесса)."""
+import os
+import tempfile
+import unittest
+
+from helpers import addon_module
+
+session = addon_module("session")
+client = addon_module("client")
+
+
+def runtime(tmp, profile):
+    """runtime\\<профиль>\\bin\\xrEngine.exe + fsgame.ltx, как раскладывает build.ps1."""
+    root = os.path.join(tmp, "runtime", profile)
+    os.makedirs(os.path.join(root, "bin"))
+    exe = os.path.join(root, "bin", "xrEngine.exe")
+    open(exe, "wb").close()
+    open(os.path.join(root, "fsgame.ltx"), "w").close()
+    return root, exe
+
+
+def cfg(profile, exe, renderer):
+    c = session.HostConfig()
+    c.profile, c.exe, c.renderer = profile, exe, renderer
+    return c
+
+
+class HostCommandTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_soc_r2_switch(self):
+        root, exe = runtime(self.tmp.name, "soc-1.0")
+        args, cwd, appdata = session.host_command(cfg("soc-1.0", exe, "r2"), 47010)
+        self.assertEqual(args[:3], [exe, "-xrb_port", "47010"])
+        self.assertIn("-r2", args)
+        self.assertEqual(cwd, root)
+        self.assertEqual(appdata, os.path.join(root, "appdata"))
+
+    def test_cs_renderer_only_from_user_ltx(self):
+        root, exe = runtime(self.tmp.name, "cs-1.5")
+        for r in ("r1", "r2a", "r2", "r2.5", "r3"):
+            c = cfg("cs-1.5", exe, r)
+            args, cwd, _ = session.host_command(c, 47011)
+            self.assertFalse([a for a in args if a.startswith("-r2")], r)      # ЧН: ключей -r2 нет
+            self.assertEqual(cwd, root)
+            self.assertIn("renderer renderer_%s\n" % r, session.user_ltx(c))
+
+    def test_cs_ignores_soc_game_root(self):
+        root, exe = runtime(self.tmp.name, "cs-1.5")
+        c = cfg("cs-1.5", exe, "r3")
+        c.game_root = os.path.join(self.tmp.name, "no_such_game")
+        args, cwd, _ = session.host_command(c, 47012)
+        self.assertEqual(cwd, root)
+        self.assertNotIn("-overlaypath", args)
+
+    def test_renderer_not_in_profile(self):
+        _, exe = runtime(self.tmp.name, "soc-1.0")
+        with self.assertRaises(client.XrbError) as cm:
+            session.host_command(cfg("soc-1.0", exe, "r3"), 47013)
+        self.assertEqual(cm.exception.fmt, "renderer %s is not available in %s")
+
+    def test_unknown_profile(self):
+        with self.assertRaises(client.XrbError) as cm:
+            session.host_command(cfg("cop-1.6", "x", "r4"), 47014)
+        self.assertEqual(cm.exception.fmt, "profile %s is not supported yet")
+
+    def test_missing_exe(self):
+        with self.assertRaises(client.XrbError) as cm:
+            session.host_command(cfg("cs-1.5", os.path.join(self.tmp.name, "none.exe"), "r2"), 47015)
+        self.assertEqual(cm.exception.fmt, "host executable not found: %s (run build.bat)")
+
+    def test_profiles_match_scene_enum(self):
+        import ast
+        src = open(os.path.join(os.path.dirname(session.__file__), "props.py"), encoding="utf-8").read()
+        ids = {n.elts[0].value for n in ast.walk(ast.parse(src))
+               if isinstance(n, ast.Tuple) and len(n.elts) == 3 and isinstance(n.elts[0], ast.Constant)}
+        self.assertTrue(set(session.RENDERERS) <= ids)
+        for rs in session.RENDERERS.values():
+            self.assertTrue(set(rs) <= ids, rs)
+
+
+if __name__ == "__main__":
+    unittest.main()

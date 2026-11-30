@@ -100,6 +100,37 @@ T = {
         "Cuántos fotogramas renderizar antes de capturar: adaptación de brillo de R2",
         "キャプチャ前に描画するフレーム数：R2 の明るさ順応", "截图前渲染的帧数：R2 亮度适应"),
 
+    "X-Ray 1.5 (CS)": (
+        "X-Ray 1.5 (ЧН)", "X-Ray 1.5 (ЧН)", "X-Ray 1.5 (CS)", "X-Ray 1.5 (CS)", "X-Ray 1.5 (CS)",
+        "X-Ray 1.5（CS）", "X-Ray 1.5（CS）"),
+    "S.T.A.L.K.E.R.: Clear Sky, DX9/DX10": (
+        "S.T.A.L.K.E.R.: Чистое небо, DX9/DX10", "S.T.A.L.K.E.R.: Чисте небо, DX9/DX10",
+        "S.T.A.L.K.E.R.: Clear Sky, DX9/DX10", "S.T.A.L.K.E.R. : Clear Sky, DX9/DX10",
+        "S.T.A.L.K.E.R.: Clear Sky, DX9/DX10", "S.T.A.L.K.E.R.: Clear Sky、DX9/DX10",
+        "S.T.A.L.K.E.R.：晴空，DX9/DX10"),
+    "R2 with sun shafts, soft particles and better water (DX9); Clear Sky and later": (
+        "R2 с лучами солнца, мягкими частицами и улучшенной водой (DX9); Чистое небо и новее",
+        "R2 з променями сонця, м'якими частинками та покращеною водою (DX9); Чисте небо й новіші",
+        "R2 mit Sonnenstrahlen, weichen Partikeln und besserem Wasser (DX9); ab Clear Sky",
+        "R2 avec rayons de soleil, particules douces et eau améliorée (DX9) ; Clear Sky et suivants",
+        "R2 con rayos de sol, partículas suaves y mejor agua (DX9); Clear Sky y posteriores",
+        "サンシャフト、ソフトパーティクル、改良された水を備えた R2（DX9）。Clear Sky 以降",
+        "带有阳光光束、软粒子和更好水面的 R2（DX9）；晴空及以后"),
+    "R2.5 on Direct3D 10; Clear Sky and later": (
+        "R2.5 на Direct3D 10; Чистое небо и новее", "R2.5 на Direct3D 10; Чисте небо й новіші",
+        "R2.5 mit Direct3D 10; ab Clear Sky", "R2.5 sous Direct3D 10 ; Clear Sky et suivants",
+        "R2.5 con Direct3D 10; Clear Sky y posteriores", "Direct3D 10 版の R2.5。Clear Sky 以降",
+        "基于 Direct3D 10 的 R2.5；晴空及以后"),
+    "This renderer is not available in the selected engine": (
+        "Этого рендера нет в выбранном движке", "Цього рендера немає у вибраному рушії",
+        "Dieser Renderer ist in der gewählten Engine nicht verfügbar",
+        "Ce rendu n'existe pas dans le moteur choisi", "Este renderizador no está en el motor elegido",
+        "このレンダラーは選択したエンジンにありません", "所选引擎中没有此渲染器"),
+    "renderer %s is not available in %s": (
+        "рендера %s нет в %s", "рендера %s немає в %s", "Renderer %s ist in %s nicht verfügbar",
+        "le rendu %s n'existe pas dans %s", "el renderizador %s no está en %s", "レンダラー %s は %s にありません",
+        "%s 中没有渲染器 %s"),
+
     # настройки аддона
     "SoC 1.0 host": ("Хост ТЧ 1.0", "Хост ТЧ 1.0", "SoC-1.0-Host", "Hôte SoC 1.0", "Host de SoC 1.0",
                      "SoC 1.0 ホスト", "SoC 1.0 宿主"),
@@ -111,6 +142,21 @@ T = {
         "xrEngine.exe en runtime/soc-1.0/bin creado por build.bat (junto a él: la xrGame.dll del puente y los renderizadores R1/R2)",
         "build.bat が作る runtime/soc-1.0/bin の xrEngine.exe（隣にブリッジの xrGame.dll と R1/R2 レンダラー）",
         "build.bat 生成的 runtime/soc-1.0/bin 中的 xrEngine.exe（旁边是桥接 xrGame.dll 和 R1/R2 渲染器）"),
+    "CS 1.5 host": ("Хост ЧН 1.5", "Хост ЧН 1.5", "CS-1.5-Host", "Hôte CS 1.5", "Host de CS 1.5", "CS 1.5 ホスト",
+                    "CS 1.5 宿主"),
+    "xrEngine.exe in runtime/cs-1.5/bin made by build.bat (resources come from the archives of the installed game). Empty: next to the SoC host": (
+        "xrEngine.exe в runtime/cs-1.5/bin из build.bat (ресурсы — из архивов установленной игры). Пусто — рядом с хостом ТЧ",
+        "xrEngine.exe у runtime/cs-1.5/bin з build.bat (ресурси — з архівів встановленої гри). Порожньо — поруч з хостом ТЧ",
+        "xrEngine.exe in runtime/cs-1.5/bin aus build.bat (Ressourcen aus den Archiven des installierten Spiels). Leer: neben dem SoC-Host",
+        "xrEngine.exe dans runtime/cs-1.5/bin produit par build.bat (ressources tirées des archives du jeu installé). Vide : à côté de l'hôte SoC",
+        "xrEngine.exe en runtime/cs-1.5/bin creado por build.bat (recursos de los archivos del juego instalado). Vacío: junto al host de SoC",
+        "build.bat が作る runtime/cs-1.5/bin の xrEngine.exe（リソースはインストール済みゲームのアーカイブから）。空なら SoC ホストの隣",
+        "build.bat 生成的 runtime/cs-1.5/bin 中的 xrEngine.exe（资源来自已安装游戏的存档）。留空：SoC 宿主旁边"),
+    "X-Ray 1.5: Clear Sky (R1, R2, R2.5, R3)": (
+        "X-Ray 1.5 — Чистое небо (R1, R2, R2.5, R3)", "X-Ray 1.5 — Чисте небо (R1, R2, R2.5, R3)",
+        "X-Ray 1.5: Clear Sky (R1, R2, R2.5, R3)", "X-Ray 1.5 : Clear Sky (R1, R2, R2.5, R3)",
+        "X-Ray 1.5: Clear Sky (R1, R2, R2.5, R3)", "X-Ray 1.5：Clear Sky（R1、R2、R2.5、R3）",
+        "X-Ray 1.5：晴空（R1、R2、R2.5、R3）"),
     "SoC game (optional)": ("Игра ТЧ (необязательно)", "Гра ТЧ (необов'язково)", "SoC-Spiel (optional)",
                             "Jeu SoC (facultatif)", "Juego SoC (opcional)", "SoC ゲーム（任意）", "SoC 游戏（可选）"),
     "SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources": (

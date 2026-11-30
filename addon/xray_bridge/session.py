@@ -24,12 +24,12 @@ class HostConfig:
     def __init__(self):
         self.profile = "soc-1.0"
         self.mode = "launch"          # launch — запустить хост; attach — подключиться к уже запущенному
-        self.exe = ""                 # runtime\soc-1.0\bin\xrEngine.exe
+        self.exe = ""                 # runtime\<профиль>\bin\xrEngine.exe
         self.game_root = ""           # каталог с fsgame.ltx (игра ТЧ)
         self.appdata = ""             # отдельный $app_data_root$ хоста: user.ltx, логи
         self.port = 47001
         self.run_port = 0             # фактический порт запущенного хоста (не входит в key)
-        self.renderer = "r2"          # r1 | r2a | r2
+        self.renderer = "r2"          # r1 | r2a | r2 | r2.5 | r3 (RENDERERS[profile])
         self.level = ""
         self.show_window = False
         self.extra_args = ""
@@ -42,6 +42,12 @@ class HostConfig:
         return (self.profile, self.mode, self.exe, self.game_root, self.appdata, self.port,
                 self.renderer, self.show_window, self.extra_args, stage)
 
+
+# экспонаты музея и их рендеры (значение консольной команды renderer: renderer_<имя>)
+RENDERERS = {
+    "soc-1.0": ("r1", "r2a", "r2"),
+    "cs-1.5": ("r1", "r2a", "r2", "r2.5", "r3"),
+}
 
 SOC_USER_LTX = """\
 rs_fullscreen off
@@ -74,15 +80,22 @@ def _free_port(start):
     raise client.XrbError("no free port from %d", start)
 
 
-def _launch_soc(cfg):
-    """Два режима: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) и с игрой ТЧ."""
+def host_command(cfg, port):
+    """(аргументы, рабочий каталог, appdata) запуска хоста; проверяет файлы. Без запуска — для тестов.
+
+    ТЧ: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) или с игрой (её fsgame.ltx).
+    ЧН: только runtime/cs-1.5 (fsgame.ltx из build.ps1 указывает на архивы установленной игры)."""
+    if cfg.profile not in RENDERERS:
+        raise client.XrbError("profile %s is not supported yet", cfg.profile)
+    if cfg.renderer not in RENDERERS[cfg.profile]:
+        raise client.XrbError("renderer %s is not available in %s", cfg.renderer, cfg.profile)
     if not cfg.exe or not os.path.isfile(cfg.exe):
         raise client.XrbError("host executable not found: %s (run build.bat)", cfg.exe or "-")
-    cfg.run_port = _free_port(cfg.port)
-    args = [cfg.exe, "-xrb_port", str(cfg.run_port), "-nosound", "-noprefetch"]
-    if cfg.game_root:
+    args = [cfg.exe, "-xrb_port", str(port), "-nosound", "-noprefetch"]
+    game_root = cfg.game_root if cfg.profile == "soc-1.0" else ""
+    if game_root:
         # игра ТЧ: её fsgame.ltx и ресурсы, свой $app_data_root$ (-overlaypath, путь без пробелов)
-        cwd = cfg.game_root
+        cwd = game_root
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
             raise client.XrbError("no fsgame.ltx in the game folder: %s", cwd)
         appdata = os.path.abspath(cfg.appdata)
@@ -90,22 +103,34 @@ def _launch_soc(cfg):
             raise client.XrbError("the host appdata path must not contain spaces (-overlaypath): %s", appdata)
         args += ["-overlaypath", appdata.rstrip("\\/") + "\\"]
     else:
-        # без игры: runtime\soc-1.0\bin\xrEngine.exe -> runtime\soc-1.0\fsgame.ltx, appdata\
+        # runtime\<профиль>\bin\xrEngine.exe -> runtime\<профиль>\fsgame.ltx, appdata\
         cwd = os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe)))
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
             raise client.XrbError("%s not found: host not built by build.ps1? Set the game folder", os.path.join(cwd, "fsgame.ltx"))
         appdata = os.path.join(cwd, "appdata")
-    os.makedirs(appdata, exist_ok=True)
-    with open(os.path.join(appdata, "user.ltx"), "w", encoding="cp1251") as f:
-        f.write(SOC_USER_LTX.format(renderer=cfg.renderer))
-    if cfg.renderer == "r2":
-        args.append("-r2")
-    elif cfg.renderer == "r2a":
-        args.append("-r2a")
+    if cfg.profile == "soc-1.0":
+        # ТЧ выбирает R2 ключом командной строки; ЧН — только консольной командой renderer из user.ltx
+        if cfg.renderer == "r2":
+            args.append("-r2")
+        elif cfg.renderer == "r2a":
+            args.append("-r2a")
     if cfg.show_window:
         args.append("-xrb_show")
     if cfg.extra_args.strip():
         args += cfg.extra_args.split()
+    return args, cwd, appdata
+
+
+def user_ltx(cfg):
+    return SOC_USER_LTX.format(renderer=cfg.renderer)
+
+
+def _launch_host(cfg):
+    cfg.run_port = _free_port(cfg.port)
+    args, cwd, appdata = host_command(cfg, cfg.run_port)
+    os.makedirs(appdata, exist_ok=True)
+    with open(os.path.join(appdata, "user.ltx"), "w", encoding="cp1251") as f:
+        f.write(user_ltx(cfg))
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     return subprocess.Popen(args, cwd=cwd, creationflags=flags)
 
@@ -228,9 +253,7 @@ class Session:
     def _run(self):
         try:
             if self.cfg.mode == "launch":
-                if self.cfg.profile != "soc-1.0":
-                    raise client.XrbError("profile %s is not supported yet", self.cfg.profile)
-                self.process = _launch_soc(self.cfg)
+                self.process = _launch_host(self.cfg)
             self._set(self.STARTING, "connecting…")
             self.cli = client.connect(self.cfg.run_port or self.cfg.port, wait=120.0, process=self.process)
             self.info = self.cli.hello()

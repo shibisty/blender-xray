@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Сборка хоста X-Ray 1.0 (ТЧ, рендеры R1/R2) одной командой на Visual Studio 2022.
+  Сборка хостов музея X-Ray одной командой на Visual Studio 2022+: ТЧ 1.0 (R1/R2) и ЧН 1.5 (R1/R2/R2.5/R3).
 
 .DESCRIPTION
   1. Проверяет git и Visual Studio 2022 (или новее) с C++ (MSBuild; набор v143, а без него — самый новый: VS2026 — v145).
@@ -18,8 +18,12 @@
      gamemtl.xr, частицы, текстуры, уровни, модели, конфиги); игра не меняется. Шейдеры HLSL — всегда из GSC
      (под этот движок). Без игры — только шейдеры и конфиги GSC.
 
+  ЧН 1.5 (-Exhibit cs-1.5): hosts\cs-1.5\build.ps1 — подмодуль museum\cs-1.5 (OpenXRay/xray-15 @ 1d76182),
+  ресурсы — из архивов установленной игры (-CsGame).
+
 .EXAMPLE
   build.bat
+  build.bat -Exhibit cs-1.5 -CsGame "C:\games\stalker\Clear Sky"
   build.bat -Config Mixed
 #>
 [CmdletBinding()]
@@ -28,7 +32,11 @@ param(
     [switch] $NoFetch,
     [switch] $Rebuild,
     # каталог установленной игры ТЧ (где gamedata\shaders.xr); запоминается в runtime\soc-1.0\game_path.txt
-    [string] $Game = ''
+    [string] $Game = '',
+    # каталог установленной игры ЧН (fsgame.ltx, resources\*.db); запоминается в runtime\cs-1.5\game_path.txt
+    [string] $CsGame = '',
+    # какие экспонаты собирать
+    [ValidateSet('all', 'soc-1.0', 'cs-1.5')] [string[]] $Exhibit = @('all')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,6 +46,8 @@ $Tree    = Join-Path $Museum 'soc-1.0'
 $Gsc     = Join-Path $Museum 'soc-1.0-gsc'
 $Runtime = Join-Path $Root 'runtime\soc-1.0'
 $Cp1251  = [Text.Encoding]::GetEncoding(1251)
+$BuildSoc = ($Exhibit -contains 'all') -or ($Exhibit -contains 'soc-1.0')
+$BuildCs  = ($Exhibit -contains 'all') -or ($Exhibit -contains 'cs-1.5')
 
 function Step($text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
 function Ok($text)   { Write-Host "   $text" -ForegroundColor Green }
@@ -67,7 +77,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail 'нет git в 
 Ok "git: $((git --version) -join ' ')"
 # «dubious ownership»: владелец папок подмодулей может отличаться от текущего пользователя (например, Администраторы)
 # — доверяем только своему репозиторию и подмодулям, только для git внутри этого скрипта
-$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc')) | ForEach-Object { $_ -replace '\\', '/' }
+$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc'), (Join-Path $Root 'museum\cs-1.5')) | ForEach-Object { $_ -replace '\\', '/' }
 $env:GIT_CONFIG_COUNT = "$($safe.Count)"
 for ($i = 0; $i -lt $safe.Count; $i++) {
     Set-Item "env:GIT_CONFIG_KEY_$i" 'safe.directory'
@@ -91,171 +101,174 @@ if (-not $toolsets) { Fail 'нет набора инструментов MSVC д
 if ($toolsets -contains 'v143') { $Toolset = 'v143' } else { $Toolset = ($toolsets | Sort-Object { [int]$_.Substring(1) } | Select-Object -Last 1) }
 Ok "набор инструментов: $Toolset (Win32)$(if ($Toolset -ne 'v143') { ' — вместо v143 из проектов' })"
 
-# ------------------------------------------------------------------------------------------------
-Step 'Исходники'
-
 if (-not (Test-Path (Join-Path $Root '.git'))) { Fail "$Root — не репозиторий git: нужен git clone (подмодули), а не архив" }
-foreach ($d in @($Tree, $Gsc)) {
-    # клон 3-й стороны без нашей правки sparse — подмодуль целиком
-    if ((Test-Path (Join-Path $d '.git')) -and ((git -C $d config core.sparseCheckout) -eq 'true')) {
-        Run 'git' @('-C', $d, 'sparse-checkout', 'disable') | Out-Null
-    }
-}
-$a = @('-C', $Root, 'submodule', 'update', '--init', '--checkout', '--force')
-if ($NoFetch) { $a += '--no-fetch' }
-if ((Run 'git' ($a + @('--', 'museum/soc-1.0', 'museum/soc-1.0-gsc'))) -ne 0) { Fail 'git submodule update не удался' }
-Reset-Submodule $Tree
-Reset-Submodule $Gsc
 
-# ------------------------------------------------------------------------------------------------
-Step 'Правки и мост'
+if ($BuildSoc) {
+    # ------------------------------------------------------------------------------------------------
+    Step 'Исходники'
 
-foreach ($p in Get-ChildItem (Join-Path $Root 'hosts\soc-1.0\patches') -Filter '*.patch' | Sort-Object Name) {
-    if ((Run 'git' @('-C', $Tree, 'apply', '--ignore-whitespace', '--whitespace=nowarn', $p.FullName)) -ne 0) { Fail "не применилась правка $($p.Name)" }
-    Ok "правка: $($p.Name)"
-}
-# afxres.h — заголовок MFC, его ждут .rc дерева; без компонента MFC в студии — своя замена рядом с .rc
-$mfc = Get-ChildItem -Path (Join-Path $vsPath 'VC\Tools\MSVC') -Recurse -Filter 'afxres.h' -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $mfc) {
-    $shim = Join-Path $Root 'hosts\soc-1.0\compat\afxres.h'
-    Get-ChildItem -Path (Join-Path $Tree 'Sources') -Recurse -Filter '*.rc' |
-        Where-Object { Select-String -Path $_.FullName -Pattern 'afxres\.h' -Quiet } |
-        ForEach-Object { Copy-Item $shim (Join-Path $_.DirectoryName 'afxres.h') -Force }
-    Ok 'MFC не установлен — afxres.h заменён на winres.h рядом с .rc'
-}
-$bridge = Join-Path $Tree 'Sources\xrEngine\xrBridgeGame'
-Copy-Item -Recurse -Force (Join-Path $Root 'hosts\soc-1.0\xrBridgeGame') $bridge
-Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common') (Join-Path $bridge 'common')
-Ok "мост: $bridge"
-
-# ------------------------------------------------------------------------------------------------
-Step "Сборка ($Config|Win32)"
-
-$logDir = Join-Path $Tree 'Output'
-New-Item -ItemType Directory -Force $logDir | Out-Null
-$sln = Join-Path $Tree 'X-Ray.sln'
-$override = Join-Path $Root 'hosts\soc-1.0\compat\xrb.override.props'
-$common = @("/p:Configuration=$Config", '/p:Platform=Win32', "/p:PlatformToolset=$Toolset", "/p:ForceImportAfterCppTargets=$override", '/m', '/nologo', '/v:minimal')
-if ($Rebuild) { $target = 'Rebuild' } else { $target = 'Build' }
-
-$log1 = Join-Path $logDir "build_engine_$Config.log"
-Info "движок и рендеры, лог: $log1"
-# xrCPU_Pipe.dll движок грузит сам (LoadLibrary в CEngine::Initialize) — зависимостью в решении он не связан
-$t = @('xrEngine', 'xrCPU_Pipe', 'xrRender_R1', 'xrRender_R2') | ForEach-Object { if ($Rebuild) { "${_}:Rebuild" } else { $_ } }
-if ((Run $msbuild (@($sln, "/t:$($t -join ';')") + $common + @("/flp:LogFile=$log1;Verbosity=normal"))) -ne 0) {
-    Fail "сборка движка не удалась. Пришли $log1"
-}
-$log2 = Join-Path $logDir "build_bridge_$Config.log"
-Info "мост, лог: $log2"
-$proj = Join-Path $bridge 'xrBridgeGame.vcxproj'
-if ((Run $msbuild (@($proj, "/t:$target", "/p:SolutionDir=$Tree\") + $common + @("/flp:LogFile=$log2;Verbosity=normal"))) -ne 0) {
-    Fail "сборка моста не удалась. Пришли $log2"
-}
-$binOut = Join-Path $Tree 'Output\Binaries'
-foreach ($f in @("$binOut\xrEngine.exe", "$binOut\xrCPU_Pipe.dll", "$binOut\xrRender_R1.dll", "$binOut\xrRender_R2.dll", "$Tree\Output\Bridge\xrGame.dll")) {
-    if (-not (Test-Path $f)) { Fail "после сборки нет $f" }
-}
-Ok 'xrEngine.exe, xrCPU_Pipe.dll, xrRender_R1.dll, xrRender_R2.dll, xrGame.dll (мост)'
-
-# ------------------------------------------------------------------------------------------------
-Step 'Раскладка runtime'
-
-$bin = Join-Path $Runtime 'bin'
-New-Item -ItemType Directory -Force $bin | Out-Null
-Get-ChildItem $binOut -File | Where-Object { $_.Extension -in '.exe', '.dll', '.pdb' -and $_.BaseName -ne 'xrGame' } |
-    Copy-Item -Destination $bin -Force
-Get-ChildItem (Join-Path $Tree 'Output\Bridge') -File -Filter 'xrGame.*' | Where-Object { $_.Extension -in '.dll', '.pdb' } |
-    Copy-Item -Destination $bin -Force
-$eax = Join-Path $Tree 'Game\binaries\EAX.dll'
-if (Test-Path $eax) { Copy-Item $eax $bin -Force }
-
-# D3DX9_43 (рендеры слинкованы с d3dx9.lib из DirectX SDK June 2010). В Windows его нет без DirectX End-User Runtime.
-$sys = Join-Path $env:WINDIR 'SysWOW64'
-if (-not (Test-Path (Join-Path $sys 'd3dx9_43.dll')) -and -not (Test-Path (Join-Path $bin 'd3dx9_43.dll'))) {
-    $deps = Join-Path $Root 'deps'
-    $pkg = Join-Path $deps 'microsoft.dxsdk.d3dx'
-    if (-not (Test-Path $pkg)) {
-        Info 'd3dx9_43.dll нет в системе — беру из пакета NuGet Microsoft.DXSDK.D3DX (Microsoft)'
-        New-Item -ItemType Directory -Force $deps | Out-Null
-        $zip = Join-Path $deps 'microsoft.dxsdk.d3dx.zip'
-        try {
-            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.DXSDK.D3DX' -OutFile $zip
-            Expand-Archive -Force $zip $pkg
-        } catch { Warn "не удалось скачать: $($_.Exception.Message)" }
-    }
-    $found = Get-ChildItem $pkg -Recurse -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -in 'd3dx9_43.dll', 'D3DCompiler_43.dll' -and $_.FullName -match '\\x86\\' }
-    if ($found) { $found | Copy-Item -Destination $bin -Force; Ok 'd3dx9_43.dll и D3DCompiler_43.dll — в bin' }
-    else { Warn 'нет d3dx9_43.dll: поставь DirectX End-User Runtime (June 2010) или положи DLL в bin' }
-}
-
-# gamedata: из игры (если указана) + шейдеры GSC поверх
-$gd = Join-Path $Runtime 'gamedata'
-New-Item -ItemType Directory -Force $gd | Out-Null
-$gamePathFile = Join-Path $Runtime 'game_path.txt'
-if (-not $Game -and (Test-Path $gamePathFile)) { $Game = (Get-Content $gamePathFile -Raw).Trim() }
-$gameData = $null
-if ($Game) {
-    $gameData = Join-Path $Game 'gamedata'
-    if (-not (Test-Path (Join-Path $gameData 'shaders.xr'))) {
-        Fail "в $gameData нет shaders.xr — нужен каталог игры ТЧ с распакованной gamedata (-Game <каталог>)"
-    }
-    Set-Content -Path $gamePathFile -Value $Game -Encoding UTF8
-}
-
-function Copy-Tree($src, $dst) {
-    # robocopy: только новое/изменённое, без удаления; код < 8 — успех
-    $ErrorActionPreference = 'Continue'
-    & robocopy $src $dst /E /XO /MT:16 /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { Fail "robocopy $src -> $dst (код $LASTEXITCODE)" }
-}
-
-if ($gameData) {
-    Info "данные игры: $gameData (копия; игра не меняется)"
-    foreach ($f in @('shaders.xr', 'shaders_xrlc.xr', 'gamemtl.xr', 'lanims.xr', 'particles.xr', 'senvironment.xr')) {
-        $p = Join-Path $gameData $f
-        if (Test-Path $p) { Copy-Item $p $gd -Force }
-    }
-    foreach ($d in @('config', 'textures', 'levels', 'meshes', 'anims', 'shaders')) {
-        $p = Join-Path $gameData $d
-        if (Test-Path $p) { Info "  $d…"; Copy-Tree $p (Join-Path $gd $d) }
-    }
-} else {
-    $dst = Join-Path $gd 'config'
-    if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-    Copy-Item -Recurse (Join-Path $Gsc 'trunk\resources\config') $dst
-}
-# правки копии конфигов 1.0006 под движок 1.0007rc1 (игра не меняется):
-# CGameFont::Initialize читает [string_table] font_prefix — в System.ltx 1.0006 ключа нет (fatal «Can't find variable»)
-$sysLtx = Join-Path $gd 'config\system.ltx'
-if (Test-Path $sysLtx) {
-    $t = [IO.File]::ReadAllText($sysLtx, $Cp1251)
-    $m = [regex]::Match($t, '(?m)^\[string_table\][^\r\n]*\r?\n')
-    if ($m.Success) {
-        $rest = $t.Substring($m.Index + $m.Length)
-        $next = [regex]::Match($rest, '(?m)^\[')
-        $block = if ($next.Success) { $rest.Substring(0, $next.Index) } else { $rest }
-        if ($block -notmatch '(?m)^\s*font_prefix\s*=') {
-            $t = $t.Insert($m.Index + $m.Length, "font_prefix`t`t= ; xrb: ключ движка 1.0007rc1, в конфиге 1.0006 его нет`r`n")
-            [IO.File]::WriteAllText($sysLtx, $t, $Cp1251)
-            Ok 'config\system.ltx: добавлен [string_table] font_prefix'
+    if (-not (Test-Path (Join-Path $Root '.git'))) { Fail "$Root — не репозиторий git: нужен git clone (подмодули), а не архив" }
+    foreach ($d in @($Tree, $Gsc)) {
+        # клон 3-й стороны без нашей правки sparse — подмодуль целиком
+        if ((Test-Path (Join-Path $d '.git')) -and ((git -C $d config core.sparseCheckout) -eq 'true')) {
+            Run 'git' @('-C', $d, 'sparse-checkout', 'disable') | Out-Null
         }
     }
-    # CRender::texture_load читает секцию [reduce_lod_texture_list] (1.0007rc1) — в 1.0006 её нет
-    if ($t -notmatch '(?m)^\[reduce_lod_texture_list\]') {
-        $t = $t.TrimEnd("`r", "`n") + "`r`n`r`n[reduce_lod_texture_list]`t; xrb: секция движка 1.0007rc1, в конфиге 1.0006 её нет`r`n"
-        [IO.File]::WriteAllText($sysLtx, $t, $Cp1251)
-        Ok 'config\system.ltx: добавлена пустая [reduce_lod_texture_list]'
-    }
-}
-# шейдеры HLSL и *.s — под этот движок (GSC 1.0007rc1), поверх шейдеров игры
-New-Item -ItemType Directory -Force (Join-Path $gd 'shaders') | Out-Null
-Copy-Item -Recurse -Force (Join-Path $Gsc 'trunk\resources\shaders\*') (Join-Path $gd 'shaders')
-foreach ($d in @('levels', 'meshes', 'textures', 'anims', 'sounds', 'scripts', 'ai', 'spawns')) { New-Item -ItemType Directory -Force (Join-Path $gd $d) | Out-Null }
-New-Item -ItemType Directory -Force (Join-Path $Runtime 'appdata') | Out-Null
+    $a = @('-C', $Root, 'submodule', 'update', '--init', '--checkout', '--force')
+    if ($NoFetch) { $a += '--no-fetch' }
+    if ((Run 'git' ($a + @('--', 'museum/soc-1.0', 'museum/soc-1.0-gsc'))) -ne 0) { Fail 'git submodule update не удался' }
+    Reset-Submodule $Tree
+    Reset-Submodule $Gsc
 
-$fsgame = @'
+    # ------------------------------------------------------------------------------------------------
+    Step 'Правки и мост'
+
+    foreach ($p in Get-ChildItem (Join-Path $Root 'hosts\soc-1.0\patches') -Filter '*.patch' | Sort-Object Name) {
+        if ((Run 'git' @('-C', $Tree, 'apply', '--ignore-whitespace', '--whitespace=nowarn', $p.FullName)) -ne 0) { Fail "не применилась правка $($p.Name)" }
+        Ok "правка: $($p.Name)"
+    }
+    # afxres.h — заголовок MFC, его ждут .rc дерева; без компонента MFC в студии — своя замена рядом с .rc
+    $mfc = Get-ChildItem -Path (Join-Path $vsPath 'VC\Tools\MSVC') -Recurse -Filter 'afxres.h' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $mfc) {
+        $shim = Join-Path $Root 'hosts\soc-1.0\compat\afxres.h'
+        Get-ChildItem -Path (Join-Path $Tree 'Sources') -Recurse -Filter '*.rc' |
+            Where-Object { Select-String -Path $_.FullName -Pattern 'afxres\.h' -Quiet } |
+            ForEach-Object { Copy-Item $shim (Join-Path $_.DirectoryName 'afxres.h') -Force }
+        Ok 'MFC не установлен — afxres.h заменён на winres.h рядом с .rc'
+    }
+    $bridge = Join-Path $Tree 'Sources\xrEngine\xrBridgeGame'
+    Copy-Item -Recurse -Force (Join-Path $Root 'hosts\soc-1.0\xrBridgeGame') $bridge
+    Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common') (Join-Path $bridge 'common')
+    Ok "мост: $bridge"
+
+    # ------------------------------------------------------------------------------------------------
+    Step "Сборка ($Config|Win32)"
+
+    $logDir = Join-Path $Tree 'Output'
+    New-Item -ItemType Directory -Force $logDir | Out-Null
+    $sln = Join-Path $Tree 'X-Ray.sln'
+    $override = Join-Path $Root 'hosts\soc-1.0\compat\xrb.override.props'
+    $common = @("/p:Configuration=$Config", '/p:Platform=Win32', "/p:PlatformToolset=$Toolset", "/p:ForceImportAfterCppTargets=$override", '/m', '/nologo', '/v:minimal')
+    if ($Rebuild) { $target = 'Rebuild' } else { $target = 'Build' }
+
+    $log1 = Join-Path $logDir "build_engine_$Config.log"
+    Info "движок и рендеры, лог: $log1"
+    # xrCPU_Pipe.dll движок грузит сам (LoadLibrary в CEngine::Initialize) — зависимостью в решении он не связан
+    $t = @('xrEngine', 'xrCPU_Pipe', 'xrRender_R1', 'xrRender_R2') | ForEach-Object { if ($Rebuild) { "${_}:Rebuild" } else { $_ } }
+    if ((Run $msbuild (@($sln, "/t:$($t -join ';')") + $common + @("/flp:LogFile=$log1;Verbosity=normal"))) -ne 0) {
+        Fail "сборка движка не удалась. Пришли $log1"
+    }
+    $log2 = Join-Path $logDir "build_bridge_$Config.log"
+    Info "мост, лог: $log2"
+    $proj = Join-Path $bridge 'xrBridgeGame.vcxproj'
+    if ((Run $msbuild (@($proj, "/t:$target", "/p:SolutionDir=$Tree\") + $common + @("/flp:LogFile=$log2;Verbosity=normal"))) -ne 0) {
+        Fail "сборка моста не удалась. Пришли $log2"
+    }
+    $binOut = Join-Path $Tree 'Output\Binaries'
+    foreach ($f in @("$binOut\xrEngine.exe", "$binOut\xrCPU_Pipe.dll", "$binOut\xrRender_R1.dll", "$binOut\xrRender_R2.dll", "$Tree\Output\Bridge\xrGame.dll")) {
+        if (-not (Test-Path $f)) { Fail "после сборки нет $f" }
+    }
+    Ok 'xrEngine.exe, xrCPU_Pipe.dll, xrRender_R1.dll, xrRender_R2.dll, xrGame.dll (мост)'
+
+    # ------------------------------------------------------------------------------------------------
+    Step 'Раскладка runtime'
+
+    $bin = Join-Path $Runtime 'bin'
+    New-Item -ItemType Directory -Force $bin | Out-Null
+    Get-ChildItem $binOut -File | Where-Object { $_.Extension -in '.exe', '.dll', '.pdb' -and $_.BaseName -ne 'xrGame' } |
+        Copy-Item -Destination $bin -Force
+    Get-ChildItem (Join-Path $Tree 'Output\Bridge') -File -Filter 'xrGame.*' | Where-Object { $_.Extension -in '.dll', '.pdb' } |
+        Copy-Item -Destination $bin -Force
+    $eax = Join-Path $Tree 'Game\binaries\EAX.dll'
+    if (Test-Path $eax) { Copy-Item $eax $bin -Force }
+
+    # D3DX9_43 (рендеры слинкованы с d3dx9.lib из DirectX SDK June 2010). В Windows его нет без DirectX End-User Runtime.
+    $sys = Join-Path $env:WINDIR 'SysWOW64'
+    if (-not (Test-Path (Join-Path $sys 'd3dx9_43.dll')) -and -not (Test-Path (Join-Path $bin 'd3dx9_43.dll'))) {
+        $deps = Join-Path $Root 'deps'
+        $pkg = Join-Path $deps 'microsoft.dxsdk.d3dx'
+        if (-not (Test-Path $pkg)) {
+            Info 'd3dx9_43.dll нет в системе — беру из пакета NuGet Microsoft.DXSDK.D3DX (Microsoft)'
+            New-Item -ItemType Directory -Force $deps | Out-Null
+            $zip = Join-Path $deps 'microsoft.dxsdk.d3dx.zip'
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.DXSDK.D3DX' -OutFile $zip
+                Expand-Archive -Force $zip $pkg
+            } catch { Warn "не удалось скачать: $($_.Exception.Message)" }
+        }
+        $found = Get-ChildItem $pkg -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -in 'd3dx9_43.dll', 'D3DCompiler_43.dll' -and $_.FullName -match '\\x86\\' }
+        if ($found) { $found | Copy-Item -Destination $bin -Force; Ok 'd3dx9_43.dll и D3DCompiler_43.dll — в bin' }
+        else { Warn 'нет d3dx9_43.dll: поставь DirectX End-User Runtime (June 2010) или положи DLL в bin' }
+    }
+
+    # gamedata: из игры (если указана) + шейдеры GSC поверх
+    $gd = Join-Path $Runtime 'gamedata'
+    New-Item -ItemType Directory -Force $gd | Out-Null
+    $gamePathFile = Join-Path $Runtime 'game_path.txt'
+    if (-not $Game -and (Test-Path $gamePathFile)) { $Game = (Get-Content $gamePathFile -Raw).Trim() }
+    $gameData = $null
+    if ($Game) {
+        $gameData = Join-Path $Game 'gamedata'
+        if (-not (Test-Path (Join-Path $gameData 'shaders.xr'))) {
+            Fail "в $gameData нет shaders.xr — нужен каталог игры ТЧ с распакованной gamedata (-Game <каталог>)"
+        }
+        Set-Content -Path $gamePathFile -Value $Game -Encoding UTF8
+    }
+
+    function Copy-Tree($src, $dst) {
+        # robocopy: только новое/изменённое, без удаления; код < 8 — успех
+        $ErrorActionPreference = 'Continue'
+        & robocopy $src $dst /E /XO /MT:16 /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { Fail "robocopy $src -> $dst (код $LASTEXITCODE)" }
+    }
+
+    if ($gameData) {
+        Info "данные игры: $gameData (копия; игра не меняется)"
+        foreach ($f in @('shaders.xr', 'shaders_xrlc.xr', 'gamemtl.xr', 'lanims.xr', 'particles.xr', 'senvironment.xr')) {
+            $p = Join-Path $gameData $f
+            if (Test-Path $p) { Copy-Item $p $gd -Force }
+        }
+        foreach ($d in @('config', 'textures', 'levels', 'meshes', 'anims', 'shaders')) {
+            $p = Join-Path $gameData $d
+            if (Test-Path $p) { Info "  $d…"; Copy-Tree $p (Join-Path $gd $d) }
+        }
+    } else {
+        $dst = Join-Path $gd 'config'
+        if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
+        Copy-Item -Recurse (Join-Path $Gsc 'trunk\resources\config') $dst
+    }
+    # правки копии конфигов 1.0006 под движок 1.0007rc1 (игра не меняется):
+    # CGameFont::Initialize читает [string_table] font_prefix — в System.ltx 1.0006 ключа нет (fatal «Can't find variable»)
+    $sysLtx = Join-Path $gd 'config\system.ltx'
+    if (Test-Path $sysLtx) {
+        $t = [IO.File]::ReadAllText($sysLtx, $Cp1251)
+        $m = [regex]::Match($t, '(?m)^\[string_table\][^\r\n]*\r?\n')
+        if ($m.Success) {
+            $rest = $t.Substring($m.Index + $m.Length)
+            $next = [regex]::Match($rest, '(?m)^\[')
+            $block = if ($next.Success) { $rest.Substring(0, $next.Index) } else { $rest }
+            if ($block -notmatch '(?m)^\s*font_prefix\s*=') {
+                $t = $t.Insert($m.Index + $m.Length, "font_prefix`t`t= ; xrb: ключ движка 1.0007rc1, в конфиге 1.0006 его нет`r`n")
+                [IO.File]::WriteAllText($sysLtx, $t, $Cp1251)
+                Ok 'config\system.ltx: добавлен [string_table] font_prefix'
+            }
+        }
+        # CRender::texture_load читает секцию [reduce_lod_texture_list] (1.0007rc1) — в 1.0006 её нет
+        if ($t -notmatch '(?m)^\[reduce_lod_texture_list\]') {
+            $t = $t.TrimEnd("`r", "`n") + "`r`n`r`n[reduce_lod_texture_list]`t; xrb: секция движка 1.0007rc1, в конфиге 1.0006 её нет`r`n"
+            [IO.File]::WriteAllText($sysLtx, $t, $Cp1251)
+            Ok 'config\system.ltx: добавлена пустая [reduce_lod_texture_list]'
+        }
+    }
+    # шейдеры HLSL и *.s — под этот движок (GSC 1.0007rc1), поверх шейдеров игры
+    New-Item -ItemType Directory -Force (Join-Path $gd 'shaders') | Out-Null
+    Copy-Item -Recurse -Force (Join-Path $Gsc 'trunk\resources\shaders\*') (Join-Path $gd 'shaders')
+    foreach ($d in @('levels', 'meshes', 'textures', 'anims', 'sounds', 'scripts', 'ai', 'spawns')) { New-Item -ItemType Directory -Force (Join-Path $gd $d) | Out-Null }
+    New-Item -ItemType Directory -Force (Join-Path $Runtime 'appdata') | Out-Null
+
+    $fsgame = @'
 $app_data_root$ = true|  false| $fs_root$| appdata\
 $downloads$     = false| false| $app_data_root$| downloads\
 $game_saves$    = true|  false| $app_data_root$| savedgames\
@@ -275,8 +288,11 @@ $game_spawn$    = true|  false| $game_data$| spawns\
 $game_sounds$   = true|  true|  $game_data$| sounds\
 $game_textures$ = true|  true|  $game_data$| textures\
 '@
-[IO.File]::WriteAllText((Join-Path $Runtime 'fsgame.ltx'), ($fsgame -replace "`r?`n", "`r`n"), $Cp1251)
-Ok "runtime: $Runtime"
+    [IO.File]::WriteAllText((Join-Path $Runtime 'fsgame.ltx'), ($fsgame -replace "`r?`n", "`r`n"), $Cp1251)
+    Ok "runtime: $Runtime"
+}
+
+if ($BuildCs) { . (Join-Path $Root 'hosts\cs-1.5\build.ps1') }
 
 # аддон Blender — zip для Edit > Preferences > Get Extensions > Install from Disk
 $addonZip = Join-Path (Split-Path $Runtime) 'xray_bridge.zip'
@@ -284,13 +300,18 @@ if (Test-Path $addonZip) { Remove-Item $addonZip }
 Compress-Archive -Path (Join-Path $Root 'addon\xray_bridge\*') -DestinationPath $addonZip
 Ok "аддон: $addonZip"
 
-# ------------------------------------------------------------------------------------------------
-Step 'Итог'
-Info "Хост:   $bin\xrEngine.exe"
-if ($gameData) { Info "Данные: $gd (игра: $Game; шейдеры — GSC)" } else { Info "Данные: $gd (шейдеры и конфиги GSC)" }
-if (-not (Test-Path (Join-Path $gd 'shaders.xr'))) {
-    Write-Host ''
-    Warn 'Без игры запуск ещё не готов: нет shaders.xr, текстур движка и уровня-подставки (следующий шаг — xrb_kit).'
-    Warn 'Укажи игру: build.bat -Game "<каталог ТЧ>" (запомнится).'
+if ($BuildSoc) {
+    # ------------------------------------------------------------------------------------------------
+    Step 'Итог'
+    Info "Хост:   $bin\xrEngine.exe"
+    if ($gameData) { Info "Данные: $gd (игра: $Game; шейдеры — GSC)" } else { Info "Данные: $gd (шейдеры и конфиги GSC)" }
+    if (-not (Test-Path (Join-Path $gd 'shaders.xr'))) {
+        Write-Host ''
+        Warn 'Без игры запуск ещё не готов: нет shaders.xr, текстур движка и уровня-подставки (следующий шаг — xrb_kit).'
+        Warn 'Укажи игру: build.bat -Game "<каталог ТЧ>" (запомнится).'
+    }
+    Info 'Blender: настройки аддона X-Ray Bridge -> «Хост ТЧ 1.0» = путь выше; уровень — например l01_escape.'
 }
-Info 'Blender: настройки аддона X-Ray Bridge -> «Хост ТЧ 1.0» = путь выше; уровень — например l01_escape.'
+if ($BuildCs) {
+    Info "Хост ЧН: $(Join-Path $Root 'runtime\cs-1.5\bin\xrEngine.exe') (игра: $CsGame)"
+}

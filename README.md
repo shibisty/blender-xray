@@ -17,7 +17,7 @@ Protocol: [doc/protocol.md](doc/protocol.md).
 | Exhibit | Renderers | Host | Status |
 |---|---|---|---|
 | X-Ray 1.0, Shadow of Chernobyl (GSC 1.0007rc1, VS2022+ build) | R1, R2a, R2 (DX9) | `hosts/soc-1.0` ([notes](doc/soc-1.0.md)) | **works**: viewport and F12 on R2; R1 not checked yet |
-| Clear Sky 1.5 (`OpenXRay/xray-15`) | R1, R2, R2.5, R3 (DX10) | — | next |
+| Clear Sky 1.5 (`OpenXRay/xray-15` @ `1d76182`, VS2022+ build) | R1, R2a, R2, R2.5, R3 (DX10) | `hosts/cs-1.5` ([notes](doc/cs-1.5.md)) | code written, first build pending |
 | Call of Pripyat 1.6.02 (early history of `OpenXRay/xray-16`) | R1, R2, R2.5, R3, R4 (DX11) | — | planned |
 | OpenXRay (`OpenXRay/xray-16` `dev`, x64) | R2, R4, OpenGL | — | planned |
 | Lost Alpha, OLR 3.0, X-Ray 1.0 builds 2002–2004 (DX8, gitxray) | … | — | later |
@@ -47,6 +47,7 @@ addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
 hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
 hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
 build.bat, build.ps1 environment check, sources, build and runtime layout in one command
+                     (`-Exhibit soc-1.0|cs-1.5`, `-Game` SoC folder, `-CsGame` Clear Sky folder)
 test.bat, test.ps1   add-on tests (unit and inside Blender)
 tests/               the tests
 tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests

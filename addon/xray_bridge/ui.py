@@ -5,11 +5,11 @@ import os
 import bpy
 
 from . import engine, i18n, prefs, props
-from .session import Session
+from .session import RENDERERS, Session
 
 
 def _gamedata(context):
-    return engine.gamedata_dir(prefs.get(context))
+    return engine.gamedata_dir(prefs.get(context), context.scene.xrb.profile)
 
 
 def local_list(context, what):
@@ -168,6 +168,8 @@ class XRB_PT_render(bpy.types.Panel):
         col = lay.column()
         col.prop(s, "profile")
         col.prop(s, "renderer")
+        if s.renderer not in RENDERERS.get(s.profile, ()):
+            col.label(text="This renderer is not available in the selected engine", icon="ERROR")
         col.prop(s, "stage")
         if s.stage == "LEVEL":
             row = col.row(align=True)

@@ -19,13 +19,16 @@ def _on_change(self, context):
 class XRB_SceneSettings(bpy.types.PropertyGroup):
     profile: EnumProperty(
         name="Engine",
-        items=[("soc-1.0", "X-Ray 1.0 (SoC)", "S.T.A.L.K.E.R.: Shadow of Chernobyl, DX9")],
+        items=[("soc-1.0", "X-Ray 1.0 (SoC)", "S.T.A.L.K.E.R.: Shadow of Chernobyl, DX9"),
+               ("cs-1.5", "X-Ray 1.5 (CS)", "S.T.A.L.K.E.R.: Clear Sky, DX9/DX10")],
         default="soc-1.0", update=_on_change)
     renderer: EnumProperty(
         name="Renderer",
         items=[("r1", "R1", "Static lighting (lightmaps), DX9"),
                ("r2a", "R2a", "R2: per-object dynamic lighting"),
-               ("r2", "R2", "R2: full dynamic lighting")],
+               ("r2", "R2", "R2: full dynamic lighting"),
+               ("r2.5", "R2.5", "R2 with sun shafts, soft particles and better water (DX9); Clear Sky and later"),
+               ("r3", "R3", "R2.5 on Direct3D 10; Clear Sky and later")],
         default="r2", update=_on_change)
     stage: EnumProperty(
         name="Scene",
