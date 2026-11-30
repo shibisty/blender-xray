@@ -1,8 +1,46 @@
 """Панель «X-Ray» во вкладке Render и операторы управления хостом."""
+import os
+
 import bpy
 
-from . import engine, props
+from . import engine, prefs, props
 from .session import Session
+
+
+def _gamedata(context):
+    """gamedata хоста: игра (если указана) или runtime\\soc-1.0\\gamedata рядом с bin\\xrEngine.exe."""
+    p = prefs.get(context)
+    if p.soc_game_root:
+        return os.path.join(bpy.path.abspath(p.soc_game_root), "gamedata")
+    exe = bpy.path.abspath(p.soc_exe)
+    return os.path.join(os.path.dirname(os.path.dirname(exe)), "gamedata") if exe else ""
+
+
+def local_list(context, what):
+    gd = _gamedata(context)
+    if not gd or not os.path.isdir(gd):
+        return []
+    if what == "level":
+        root = os.path.join(gd, "levels")
+        if not os.path.isdir(root):
+            return []
+        return sorted(d for d in os.listdir(root) if os.path.isfile(os.path.join(root, d, "level")))
+    # погоды: секция [weathers] в config\\weathers\\environment.ltx (ТЧ)
+    names = []
+    ltx = os.path.join(gd, "config", "weathers", "environment.ltx")
+    try:
+        with open(ltx, encoding="cp1251", errors="replace") as f:
+            inside = False
+            for line in f:
+                line = line.split(";")[0].strip()
+                if line.startswith("["):
+                    inside = line.lower().startswith("[weathers]")
+                    continue
+                if inside and "=" in line:
+                    names.append(line.split("=")[0].strip())
+    except OSError:
+        pass
+    return names
 
 
 class XRB_OT_start(bpy.types.Operator):
@@ -59,7 +97,9 @@ class XRB_OT_pick(bpy.types.Operator):
 
     def _items(self, context):
         names = props._cache["levels" if self.what == "level" else "weathers"]
-        return [(n, n, "") for n in names] or [("", "(хост не запущен)", "")]
+        if not names:
+            names = local_list(context, self.what)     # хост не запущен — читаем gamedata сами
+        return [(n, n, "") for n in names] or [("", "(хост не запущен, gamedata не найдена)", "")]
 
     item: bpy.props.EnumProperty(items=_items)
 
