@@ -13,8 +13,10 @@
      Каждый запуск: submodule update + сброс правок (reset --hard, clean), Output\ не трогается.
   3. Накладывает свои правки (hosts\soc-1.0\patches) и кладёт мост xrBridgeGame в дерево.
   4. Собирает xrEngine.exe, xrRender_R1.dll, xrRender_R2.dll (+ зависимости) и мост (xrGame.dll).
-  5. Раскладывает runtime\soc-1.0: bin\, gamedata\ (шейдеры и конфиги GSC), fsgame.ltx, appdata\.
-     Ресурсы игры не нужны.
+  5. Раскладывает runtime\soc-1.0: bin\, gamedata\, fsgame.ltx, appdata\.
+     С -Game <каталог игры ТЧ> копирует из её распакованной gamedata то, что нужно рендеру (shaders.xr,
+     gamemtl.xr, частицы, текстуры, уровни, модели, конфиги); игра не меняется. Шейдеры HLSL — всегда из GSC
+     (под этот движок). Без игры — только шейдеры и конфиги GSC.
 
 .EXAMPLE
   build.bat
@@ -24,7 +26,9 @@
 param(
     [ValidateSet('Release', 'Mixed', 'Debug')] [string] $Config = 'Release',
     [switch] $NoFetch,
-    [switch] $Rebuild
+    [switch] $Rebuild,
+    # каталог установленной игры ТЧ (где gamedata\shaders.xr); запоминается в runtime\soc-1.0\game_path.txt
+    [string] $Game = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -177,13 +181,45 @@ if (-not (Test-Path (Join-Path $sys 'd3dx9_43.dll')) -and -not (Test-Path (Join-
     else { Warn 'нет d3dx9_43.dll: поставь DirectX End-User Runtime (June 2010) или положи DLL в bin' }
 }
 
-# gamedata без игры: шейдеры и конфиги GSC
+# gamedata: из игры (если указана) + шейдеры GSC поверх
 $gd = Join-Path $Runtime 'gamedata'
-foreach ($d in @('shaders', 'config')) {
-    $dst = Join-Path $gd $d
-    if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-    Copy-Item -Recurse (Join-Path $Gsc "trunk\resources\$d") $dst
+New-Item -ItemType Directory -Force $gd | Out-Null
+$gamePathFile = Join-Path $Runtime 'game_path.txt'
+if (-not $Game -and (Test-Path $gamePathFile)) { $Game = (Get-Content $gamePathFile -Raw).Trim() }
+$gameData = $null
+if ($Game) {
+    $gameData = Join-Path $Game 'gamedata'
+    if (-not (Test-Path (Join-Path $gameData 'shaders.xr'))) {
+        Fail "в $gameData нет shaders.xr — нужен каталог игры ТЧ с распакованной gamedata (-Game <каталог>)"
+    }
+    Set-Content -Path $gamePathFile -Value $Game -Encoding UTF8
 }
+
+function Copy-Tree($src, $dst) {
+    # robocopy: только новое/изменённое, без удаления; код < 8 — успех
+    $ErrorActionPreference = 'Continue'
+    & robocopy $src $dst /E /XO /MT:16 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { Fail "robocopy $src -> $dst (код $LASTEXITCODE)" }
+}
+
+if ($gameData) {
+    Info "данные игры: $gameData (копия; игра не меняется)"
+    foreach ($f in @('shaders.xr', 'shaders_xrlc.xr', 'gamemtl.xr', 'lanims.xr', 'particles.xr', 'senvironment.xr')) {
+        $p = Join-Path $gameData $f
+        if (Test-Path $p) { Copy-Item $p $gd -Force }
+    }
+    foreach ($d in @('config', 'textures', 'levels', 'meshes', 'anims', 'shaders')) {
+        $p = Join-Path $gameData $d
+        if (Test-Path $p) { Info "  $d…"; Copy-Tree $p (Join-Path $gd $d) }
+    }
+} else {
+    $dst = Join-Path $gd 'config'
+    if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
+    Copy-Item -Recurse (Join-Path $Gsc 'trunk\resources\config') $dst
+}
+# шейдеры HLSL и *.s — под этот движок (GSC 1.0007rc1), поверх шейдеров игры
+New-Item -ItemType Directory -Force (Join-Path $gd 'shaders') | Out-Null
+Copy-Item -Recurse -Force (Join-Path $Gsc 'trunk\resources\shaders\*') (Join-Path $gd 'shaders')
 foreach ($d in @('levels', 'meshes', 'textures', 'anims', 'sounds', 'scripts', 'ai', 'spawns')) { New-Item -ItemType Directory -Force (Join-Path $gd $d) | Out-Null }
 New-Item -ItemType Directory -Force (Join-Path $Runtime 'appdata') | Out-Null
 
@@ -213,10 +249,10 @@ Ok "runtime: $Runtime"
 # ------------------------------------------------------------------------------------------------
 Step 'Итог'
 Info "Хост:   $bin\xrEngine.exe"
-Info "Данные: $gd (шейдеры R1/R2 и конфиги GSC)"
+if ($gameData) { Info "Данные: $gd (игра: $Game; шейдеры — GSC)" } else { Info "Данные: $gd (шейдеры и конфиги GSC)" }
 if (-not (Test-Path (Join-Path $gd 'shaders.xr'))) {
     Write-Host ''
-    Warn 'Запуск без игры ещё не готов: нет библиотеки шейдеров shaders.xr, текстур движка и уровня-подставки'
-    Warn '(следующий шаг — набор xrb_kit). До него в аддоне можно указать каталог игры ТЧ.'
+    Warn 'Без игры запуск ещё не готов: нет shaders.xr, текстур движка и уровня-подставки (следующий шаг — xrb_kit).'
+    Warn 'Укажи игру: build.bat -Game "<каталог ТЧ>" (запомнится).'
 }
-Info 'Blender: настройки аддона X-Ray Bridge -> «Хост ТЧ 1.0» = путь выше.'
+Info 'Blender: настройки аддона X-Ray Bridge -> «Хост ТЧ 1.0» = путь выше; уровень — например l01_escape.'

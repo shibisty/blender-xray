@@ -44,10 +44,14 @@ June 2010), а релизный ТЧ — через свою, более ран�
 4. **Сборка:** `MSBuild X-Ray.sln /t:xrEngine;xrRender_R1;xrRender_R2` (зависимости по решению), затем
    `xrBridgeGame.vcxproj` → `Output\Bridge\xrGame.dll`. Логи — `museum\soc-1.0\Output\build_*.log`.
 5. **Раскладка** `runtime\soc-1.0`: `bin\` (движок, рендеры, мост как `xrGame.dll`, `EAX.dll`; если в системе нет
-   `d3dx9_43.dll` — из пакета NuGet `Microsoft.DXSDK.D3DX`), `gamedata\shaders`, `gamedata\config`,
-   `fsgame.ltx`, `appdata\`.
+   `d3dx9_43.dll` — из пакета NuGet `Microsoft.DXSDK.D3DX`), `gamedata\`, `fsgame.ltx`, `appdata\`.
+   - **С игрой** (`-Game "<каталог ТЧ>"`, запоминается в `game_path.txt`): копия (robocopy, только новое) из её
+     распакованной `gamedata` — `shaders.xr`, `shaders_xrlc.xr`, `gamemtl.xr`, `lanims.xr`, `particles.xr`,
+     `senvironment.xr`, `config`, `textures`, `levels`, `meshes`, `anims`. Игра не меняется.
+   - **Шейдеры HLSL и `*.s`** — всегда из GSC `ff6e880` поверх: они под этот движок (1.0007rc1), а у игры — 1.0006.
+   - Без игры — шейдеры и конфиги GSC (запуска пока нет: нужен `xrb_kit`).
 
-Ключи: `-Config Release|Mixed|Debug`, `-NoFetch`, `-Rebuild`. Диск `X:` не используется.
+Ключи: `-Config Release|Mixed|Debug`, `-Game <каталог ТЧ>`, `-NoFetch`, `-Rebuild`. Диск `X:` не используется.
 
 ## Как устроен хост: ни строчки в коде движка
 
