@@ -175,7 +175,9 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         except Exception as e:    # noqa: BLE001
             self.report({"ERROR"}, "X-Ray: %s" % e)
             return
-        while sess.state not in (Session.READY, Session.ERROR, Session.STOPPED):
+        want = build_config_for(scene, p).level
+        while not (sess.state == Session.READY and (not want or sess.loaded_level == want)) and \
+                sess.state not in (Session.ERROR, Session.STOPPED):
             if self.test_break():
                 return
             self.update_stats("", "X-Ray: " + (sess.message or sess.state))

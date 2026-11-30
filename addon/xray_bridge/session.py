@@ -29,8 +29,10 @@ class HostConfig:
         self.ground = 0.0             # высота плоскости CForm подставки (Blender Z)
 
     def key(self):
+        # подставка xrb_* пишется до запуска хоста (движок читает список файлов один раз) — смена на неё = перезапуск
+        stage = self.level if self.level.startswith("xrb_") else ""
         return (self.profile, self.mode, self.exe, self.game_root, self.appdata, self.port,
-                self.renderer, self.show_window, self.extra_args)
+                self.renderer, self.show_window, self.extra_args, stage)
 
 
 SOC_USER_LTX = """\
@@ -86,6 +88,7 @@ class Session:
         self.state = self.STOPPED
         self.message = ""
         self.info = {}                # ответ hello
+        self.loaded_level = ""        # уровень, загруженный хостом
         self.process = None
         self.cli = None
         self._lock = threading.Lock()
@@ -199,6 +202,8 @@ class Session:
             self.info = self.cli.hello()
             if self.cfg.level and self.info.get("level") != self.cfg.level:
                 self._load_level(self.cfg.level)
+            else:
+                self.loaded_level = self.info.get("level", "")
             self.info = self.cli.hello()
             self._set(self.READY, "")
             self._loop()
@@ -221,11 +226,13 @@ class Session:
             time.sleep(0.5)
         with self._lock:
             self._busy_until = time.time() + 1.5
+        self.loaded_level = level
         self._set(self.READY, "")
 
     def set_level(self, level):
         """Сменить уровень без перезапуска хоста."""
         self.cfg.level = level
+        self._set(self.LOADING, "загрузка уровня %s…" % level)
         with self._lock:
             self._level_pending = level
         self._wake.set()
