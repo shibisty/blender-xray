@@ -122,7 +122,8 @@ Step "Сборка ($Config|Win32)"
 $logDir = Join-Path $Tree 'Output'
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $sln = Join-Path $Tree 'X-Ray.sln'
-$common = @("/p:Configuration=$Config", '/p:Platform=Win32', "/p:PlatformToolset=$Toolset", '/m', '/nologo', '/v:minimal')
+$override = Join-Path $Root 'hosts\soc-1.0\compat\xrb.override.props'
+$common = @("/p:Configuration=$Config", '/p:Platform=Win32', "/p:PlatformToolset=$Toolset", "/p:ForceImportAfterCppTargets=$override", '/m', '/nologo', '/v:minimal')
 if ($Rebuild) { $target = 'Rebuild' } else { $target = 'Build' }
 
 $log1 = Join-Path $logDir "build_engine_$Config.log"

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключается ко всем проектам дерева через /p:ForceImportAfterCppTargets (build.ps1). Файлы проектов не меняем.
+     Только настройки сборки, не влияющие на код:
+     - AssemblerOutput=NoListing: в Release дерево просит листинги .asm (/FA), а с /GL их пишет компоновщик —
+       на новых MSVC это падает (C1083 "...\FTimer.asm: Invalid argument", LNK1257). -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AssemblerOutput>NoListing</AssemblerOutput>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>
