@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключается ко всем проектам дерева ЗП 1.6 через /p:ForceImportAfterCppTargets (build.ps1). Файлы проектов не меняем.
+     Только настройки сборки на новом MSVC (VS2022+), без изменения исходного кода:
+     - без листингов .asm и без /GL + /LTCG (как у ТЧ: C1083 "...asm: Invalid argument", LNK1257 на ассемблерных вставках);
+     - C++14: дерево переведено OpenXRay на VS2013 (v120) (binary_function, auto_ptr и т. п. есть в C++14, убраны в C++17);
+     - stdext::hash_map (<hash_map>) объявлен устаревшим: без этого макроса MSVC STL останавливает сборку;
+     - без /Gm (устарел), с /MP;
+     - DirectX SDK June 2010 (D3DX9/D3DX10/D3DX11) — через $(DXSDK_DIR), его задаёт build.ps1. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AssemblerOutput>NoListing</AssemblerOutput>
+      <AssemblerListingLocation></AssemblerListingLocation>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
+      <MinimalRebuild>false</MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <PreprocessorDefinitions>_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_WINSOCK_DEPRECATED_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+      <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
+    </Link>
+    <Lib>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
+  </ItemDefinitionGroup>
+  <!-- настройки, заданные на отдельных файлах, — снимаем перед компиляцией -->
+  <Target Name="XrbCompileOverrides" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile>
+        <AssemblerOutput>NoListing</AssemblerOutput>
+        <AssemblerListingLocation></AssemblerListingLocation>
+        <WholeProgramOptimization>false</WholeProgramOptimization>
+        <MinimalRebuild>false</MinimalRebuild>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+</Project>

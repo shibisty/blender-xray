@@ -49,6 +49,17 @@ class HostCommandTest(unittest.TestCase):
             self.assertEqual(cwd, root)
             self.assertIn("renderer renderer_%s\n" % r, session.user_ltx(c))
 
+    def test_cop_renderers(self):
+        root, exe = runtime(self.tmp.name, "cop-1.6")
+        for r in ("r1", "r2a", "r2", "r2.5", "r3", "r4"):
+            c = cfg("cop-1.6", exe, r)
+            args, cwd, _ = session.host_command(c, 47016)
+            self.assertFalse([a for a in args if a.startswith("-r2")], r)
+            self.assertEqual(cwd, root)
+            self.assertIn("renderer renderer_%s\n" % r, session.user_ltx(c))
+        with self.assertRaises(client.XrbError):
+            session.host_command(cfg("cs-1.5", exe, "r4"), 47017)      # R4 только с ЗП
+
     def test_cs_ignores_soc_game_root(self):
         root, exe = runtime(self.tmp.name, "cs-1.5")
         c = cfg("cs-1.5", exe, "r3")
@@ -65,7 +76,7 @@ class HostCommandTest(unittest.TestCase):
 
     def test_unknown_profile(self):
         with self.assertRaises(client.XrbError) as cm:
-            session.host_command(cfg("cop-1.6", "x", "r4"), 47014)
+            session.host_command(cfg("cop-1.7", "x", "r4"), 47014)
         self.assertEqual(cm.exception.fmt, "profile %s is not supported yet")
 
     def test_missing_exe(self):

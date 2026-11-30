@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "xray_bridge"
-version = "0.4.0"
+version = "0.5.0"
 name = "X-Ray Bridge"
 tagline = "Viewport and render through original X-Ray engine renderers"
 maintainer = "xray-1.7"

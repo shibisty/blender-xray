@@ -131,6 +131,23 @@ T = {
         "le rendu %s n'existe pas dans %s", "el renderizador %s no está en %s", "レンダラー %s は %s にありません",
         "%s 中没有渲染器 %s"),
 
+    "X-Ray 1.6 (CoP)": (
+        "X-Ray 1.6 (ЗП)", "X-Ray 1.6 (ПП)", "X-Ray 1.6 (CoP)", "X-Ray 1.6 (CoP)", "X-Ray 1.6 (CoP)",
+        "X-Ray 1.6（CoP）", "X-Ray 1.6（CoP）"),
+    "S.T.A.L.K.E.R.: Call of Pripyat, DX9/DX10/DX11": (
+        "S.T.A.L.K.E.R.: Зов Припяти, DX9/DX10/DX11", "S.T.A.L.K.E.R.: Поклик Прип'яті, DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.: Call of Pripyat, DX9/DX10/DX11", "S.T.A.L.K.E.R. : Call of Pripyat, DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.: Call of Pripyat, DX9/DX10/DX11", "S.T.A.L.K.E.R.: Call of Pripyat、DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.：普里皮亚季的召唤，DX9/DX10/DX11"),
+    "R2.5 on Direct3D 11 (tessellation, compute shaders); Call of Pripyat and later": (
+        "R2.5 на Direct3D 11 (тесселяция, вычислительные шейдеры); Зов Припяти и новее",
+        "R2.5 на Direct3D 11 (тесселяція, обчислювальні шейдери); Поклик Прип'яті й новіші",
+        "R2.5 mit Direct3D 11 (Tessellation, Compute-Shader); ab Call of Pripyat",
+        "R2.5 sous Direct3D 11 (tessellation, compute shaders) ; Call of Pripyat et suivants",
+        "R2.5 con Direct3D 11 (teselación, compute shaders); Call of Pripyat y posteriores",
+        "Direct3D 11 版の R2.5（テッセレーション、コンピュートシェーダー）。Call of Pripyat 以降",
+        "基于 Direct3D 11 的 R2.5（曲面细分、计算着色器）；普里皮亚季的召唤及以后"),
+
     # настройки аддона
     "SoC 1.0 host": ("Хост ТЧ 1.0", "Хост ТЧ 1.0", "SoC-1.0-Host", "Hôte SoC 1.0", "Host de SoC 1.0",
                      "SoC 1.0 ホスト", "SoC 1.0 宿主"),
@@ -157,6 +174,21 @@ T = {
         "X-Ray 1.5: Clear Sky (R1, R2, R2.5, R3)", "X-Ray 1.5 : Clear Sky (R1, R2, R2.5, R3)",
         "X-Ray 1.5: Clear Sky (R1, R2, R2.5, R3)", "X-Ray 1.5：Clear Sky（R1、R2、R2.5、R3）",
         "X-Ray 1.5：晴空（R1、R2、R2.5、R3）"),
+    "CoP 1.6 host": ("Хост ЗП 1.6", "Хост ПП 1.6", "CoP-1.6-Host", "Hôte CoP 1.6", "Host de CoP 1.6", "CoP 1.6 ホスト",
+                     "CoP 1.6 宿主"),
+    "xrEngine.exe in runtime/cop-1.6/bin made by build.bat (game resources plus the original 1.6.02 shaders). Empty: next to the SoC host": (
+        "xrEngine.exe в runtime/cop-1.6/bin из build.bat (ресурсы игры + оригинальные шейдеры 1.6.02). Пусто — рядом с хостом ТЧ",
+        "xrEngine.exe у runtime/cop-1.6/bin з build.bat (ресурси гри + оригінальні шейдери 1.6.02). Порожньо — поруч з хостом ТЧ",
+        "xrEngine.exe in runtime/cop-1.6/bin aus build.bat (Spielressourcen plus Original-Shader 1.6.02). Leer: neben dem SoC-Host",
+        "xrEngine.exe dans runtime/cop-1.6/bin produit par build.bat (ressources du jeu et shaders originaux 1.6.02). Vide : à côté de l'hôte SoC",
+        "xrEngine.exe en runtime/cop-1.6/bin creado por build.bat (recursos del juego y shaders originales 1.6.02). Vacío: junto al host de SoC",
+        "build.bat が作る runtime/cop-1.6/bin の xrEngine.exe（ゲームのリソース＋オリジナル 1.6.02 シェーダー）。空なら SoC ホストの隣",
+        "build.bat 生成的 runtime/cop-1.6/bin 中的 xrEngine.exe（游戏资源加原版 1.6.02 着色器）。留空：SoC 宿主旁边"),
+    "X-Ray 1.6: Call of Pripyat (R1, R2, R2.5, R3, R4)": (
+        "X-Ray 1.6 — Зов Припяти (R1, R2, R2.5, R3, R4)", "X-Ray 1.6 — Поклик Прип'яті (R1, R2, R2.5, R3, R4)",
+        "X-Ray 1.6: Call of Pripyat (R1, R2, R2.5, R3, R4)", "X-Ray 1.6 : Call of Pripyat (R1, R2, R2.5, R3, R4)",
+        "X-Ray 1.6: Call of Pripyat (R1, R2, R2.5, R3, R4)", "X-Ray 1.6：Call of Pripyat（R1、R2、R2.5、R3、R4）",
+        "X-Ray 1.6：普里皮亚季的召唤（R1、R2、R2.5、R3、R4）"),
     "SoC game (optional)": ("Игра ТЧ (необязательно)", "Гра ТЧ (необов'язково)", "SoC-Spiel (optional)",
                             "Jeu SoC (facultatif)", "Juego SoC (opcional)", "SoC ゲーム（任意）", "SoC 游戏（可选）"),
     "SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources": (

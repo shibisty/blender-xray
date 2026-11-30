@@ -21,6 +21,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="xrEngine.exe in runtime/cs-1.5/bin made by build.bat (resources come from the archives of the "
                     "installed game). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    cop_exe: StringProperty(
+        name="CoP 1.6 host",
+        description="xrEngine.exe in runtime/cop-1.6/bin made by build.bat (game resources plus the original "
+                    "1.6.02 shaders). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     soc_game_root: StringProperty(
         name="SoC game (optional)",
         description="SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources",
@@ -41,12 +46,13 @@ class XRB_Preferences(bpy.types.AddonPreferences):
 
     def exe_for(self, profile):
         """Хост экспоната; ЧН без своего пути — рядом с хостом ТЧ (runtime\\cs-1.5 рядом с runtime\\soc-1.0)."""
-        if profile == "cs-1.5":
-            if self.cs_exe:
-                return bpy.path.abspath(self.cs_exe)
+        own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", "")}
+        if profile in own:
+            if own[profile]:
+                return bpy.path.abspath(own[profile])
             soc = bpy.path.abspath(self.soc_exe)
             if soc:
-                return os.path.normpath(os.path.join(os.path.dirname(soc), "..", "..", "cs-1.5", "bin", "xrEngine.exe"))
+                return os.path.normpath(os.path.join(os.path.dirname(soc), "..", "..", profile, "bin", "xrEngine.exe"))
             return ""
         return bpy.path.abspath(self.soc_exe)
 
@@ -72,6 +78,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "cs_exe")
         if not self.cs_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("cs-1.5")), translate=False)
+        box = col.box()
+        box.label(text="X-Ray 1.6: Call of Pripyat (R1, R2, R2.5, R3, R4)")
+        box.prop(self, "cop_exe")
+        if not self.cop_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("cop-1.6")), translate=False)
         col.prop(self, "show_window")
         col.prop(self, "extra_args")
 

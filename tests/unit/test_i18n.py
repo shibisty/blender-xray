@@ -24,7 +24,7 @@ UI_FILES = ("ui.py", "props.py", "prefs.py", "engine.py", "session.py", "client.
 UI_KEYWORDS = {"name", "description", "text", "heading"}
 UI_ASSIGN = {"bl_label", "bl_description"}
 UI_CALLS = {"tr", "XrbError", "_set"}
-NOT_UI = {"X-Ray", "R1", "R2", "R2a", "R2.5", "R3", "render", "%s", "shared memory: bad magic", "shared memory: unsupported format %d"}
+NOT_UI = {"X-Ray", "R1", "R2", "R2a", "R2.5", "R3", "R4", "render", "%s", "shared memory: bad magic", "shared memory: unsupported format %d"}
 
 
 def _str(node):

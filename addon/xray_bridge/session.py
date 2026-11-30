@@ -47,6 +47,7 @@ class HostConfig:
 RENDERERS = {
     "soc-1.0": ("r1", "r2a", "r2"),
     "cs-1.5": ("r1", "r2a", "r2", "r2.5", "r3"),
+    "cop-1.6": ("r1", "r2a", "r2", "r2.5", "r3", "r4"),
 }
 
 SOC_USER_LTX = """\
@@ -84,7 +85,8 @@ def host_command(cfg, port):
     """(аргументы, рабочий каталог, appdata) запуска хоста; проверяет файлы. Без запуска — для тестов.
 
     ТЧ: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) или с игрой (её fsgame.ltx).
-    ЧН: только runtime/cs-1.5 (fsgame.ltx из build.ps1 указывает на архивы установленной игры)."""
+    ЧН: только runtime/cs-1.5 (fsgame.ltx из build.ps1 указывает на архивы установленной игры).
+    ЗП: только runtime/cop-1.6 (gamedata из build.ps1: ресурсы игры + оригинальные шейдеры 1.6.02)."""
     if cfg.profile not in RENDERERS:
         raise client.XrbError("profile %s is not supported yet", cfg.profile)
     if cfg.renderer not in RENDERERS[cfg.profile]:

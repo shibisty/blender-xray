@@ -34,6 +34,9 @@ class AddonTest(unittest.TestCase):
         for r in ("r1", "r2a", "r2", "r2.5", "r3"):
             s.renderer = r
             self.assertEqual(s.renderer, r)
+        s.profile = "cop-1.6"
+        s.renderer = "r4"
+        self.assertEqual(s.renderer, "r4")
         s.profile, s.renderer = "soc-1.0", "r2"
 
     def test_host_paths_per_profile(self):
@@ -45,6 +48,7 @@ class AddonTest(unittest.TestCase):
         exe_for = prefs.XRB_Preferences.exe_for
         self.assertEqual(exe_for(p, "soc-1.0"), soc)
         self.assertEqual(exe_for(p, "cs-1.5"), os.path.join(os.sep, "x", "runtime", "cs-1.5", "bin", "xrEngine.exe"))
+        self.assertEqual(exe_for(p, "cop-1.6"), os.path.join(os.sep, "x", "runtime", "cop-1.6", "bin", "xrEngine.exe"))
         p.cs_exe = os.path.join(os.sep, "y", "cs.exe")
         self.assertEqual(exe_for(p, "cs-1.5"), p.cs_exe)
 

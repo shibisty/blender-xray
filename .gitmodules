@@ -8,3 +8,11 @@
 	path = museum/cs-1.5
 	url = https://github.com/OpenXRay/xray-15
 	shallow = true
+[submodule "museum/cop-1.6"]
+	path = museum/cop-1.6
+	url = https://github.com/OpenXRay/xray-16
+	shallow = true
+[submodule "museum/cop-1.6-res"]
+	path = museum/cop-1.6-res
+	url = https://github.com/OpenXRay/xray-16
+	shallow = true

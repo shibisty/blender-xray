@@ -18,7 +18,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 |---|---|---|---|
 | X-Ray 1.0 — Тень Чернобыля (GSC 1.0007rc1, сборка VS2022+) | R1, R2a, R2 (DX9) | `hosts/soc-1.0` ([заметки](doc/soc-1.0.md)) | **работает**: вьюпорт и F12 на R2; R1 не проверен |
 | Чистое небо 1.5 (`OpenXRay/xray-15` @ `1d76182`, сборка VS2022+) | R1, R2a, R2, R2.5, R3 (DX10) | `hosts/cs-1.5` ([заметки](doc/cs-1.5.md)) | код написан, ждёт первой сборки |
-| Зов Припяти 1.6.02 (ранняя история `OpenXRay/xray-16`) | R1, R2, R2.5, R3, R4 (DX11) | — | в плане |
+| Зов Припяти 1.6.02 (`OpenXRay/xray-16` @ `8030188`: утёкшие исходники + перевод OpenXRay на VS2013; шейдеры @ `0d00ac8`) | R1, R2a, R2, R2.5, R3, R4 (DX11) | `hosts/cop-1.6` ([заметки](doc/cop-1.6.md)) | код написан, ждёт первой сборки |
 | OpenXRay (`OpenXRay/xray-16` `dev`, x64) | R2, R4, OpenGL | — | в плане |
 | Lost Alpha, OLR 3.0, сборки X-Ray 1.0 2002–2004 (DX8, gitxray) | … | — | позже |
 
@@ -46,7 +46,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5`, `-Game` каталог ТЧ, `-CsGame` каталог ЧН)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6`, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты
