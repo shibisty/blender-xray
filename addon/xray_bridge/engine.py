@@ -1,5 +1,6 @@
 """RenderEngine «X-Ray»: вьюпорт и F12 рисует настоящий движок через хост (session.py)."""
 import math
+import time
 
 import blf
 import bpy
@@ -21,8 +22,11 @@ _new_frame = False
 # --- сессия ------------------------------------------------------------------------------------
 
 def build_config(context):
-    p = prefs.get(context)
-    s = context.scene.xrb
+    return build_config_for(context.scene, prefs.get(context))
+
+
+def build_config_for(scene, p):
+    s = scene.xrb
     cfg = HostConfig()
     cfg.profile = s.profile
     cfg.mode = p.mode
@@ -44,9 +48,12 @@ def _frame_ready():
 
 
 def session(context, start=True):
-    """Сессия под текущие настройки; при смене движка/рендера — перезапуск хоста."""
+    return session_for(build_config(context), start)
+
+
+def session_for(cfg, start=True):
+    """Сессия под настройки cfg; при смене движка/рендера — перезапуск хоста."""
     global _session
-    cfg = build_config(context)
     if _session is not None and _session.cfg.key() != cfg.key():
         stop_session()
     if _session is None and start:
@@ -117,9 +124,23 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         if cam_ob is None:
             self.report({"ERROR"}, "В сцене нет камеры")
             return
-        sess = _session
-        if sess is None or sess.state != Session.READY:
-            self.report({"ERROR"}, "Хост X-Ray не готов: включите вид Rendered во вьюпорте или кнопку «Запустить»")
+        if not s.level:
+            self.report({"ERROR"}, "X-Ray: не выбран уровень (Render → X-Ray → Уровень)")
+            return
+        # хост запускается сам (если ещё не запущен вьюпортом) и грузит уровень; ждём с отменой по Esc
+        try:
+            p = bpy.context.preferences.addons[prefs.ADDON_ID].preferences
+        except (AttributeError, KeyError):
+            self.report({"ERROR"}, "X-Ray: нет настроек аддона")
+            return
+        sess = session_for(build_config_for(scene, p))
+        while sess.state not in (Session.READY, Session.ERROR, Session.STOPPED):
+            if self.test_break():
+                return
+            self.update_stats("", "X-Ray: " + (sess.message or sess.state))
+            time.sleep(0.2)
+        if sess.state != Session.READY:
+            self.report({"ERROR"}, "X-Ray: " + (sess.message or "хост не запустился"))
             return
         proj = cam_ob.calc_matrix_camera(depsgraph, x=w, y=h, scale_x=r.pixel_aspect_x, scale_y=r.pixel_aspect_y)
         cam = coords.camera_from_view(cam_ob.matrix_world.inverted(), proj,
@@ -134,6 +155,8 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
             self.report({"ERROR"}, "X-Ray: %s" % e)
             return
         px = np.frombuffer(data, np.float32)     # уже линейные (linear=1), строки снизу вверх — как Render Result
+        if (fw, fh) != (w, h):
+            self.report({"WARNING"}, "X-Ray: движок отдал кадр %dx%d вместо %dx%d" % (fw, fh, w, h))
         result = self.begin_result(0, 0, fw, fh)
         result.layers[0].passes["Combined"].rect.foreach_set(px)
         self.end_result(result)

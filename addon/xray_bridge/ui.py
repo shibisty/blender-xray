@@ -1,4 +1,5 @@
 """Панель «X-Ray» во вкладке Render и операторы управления хостом."""
+import math
 import os
 
 import bpy
@@ -87,6 +88,44 @@ class XRB_OT_color_standard(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class XRB_OT_camera_to_level(bpy.types.Operator):
+    bl_idname = "xrb.camera_to_level"
+    bl_label = "Камера над уровнем"
+    bl_description = ("Поставить камеру сцены над серединой загруженного уровня, взгляд вниз под 35°: "
+                      "координаты Blender = координаты уровня X-Ray (Z вверх)")
+
+    def execute(self, context):
+        sess = engine.current_session()
+        if sess is None or sess.state != Session.READY:
+            self.report({"ERROR"}, "Хост не готов: сначала «Запустить хост» и дождаться загрузки уровня")
+            return {"CANCELLED"}
+        try:
+            b = sess.call("status").get("bbox")
+        except Exception as e:      # noqa: BLE001
+            self.report({"ERROR"}, str(e))
+            return {"CANCELLED"}
+        if not b:
+            self.report({"ERROR"}, "Хост не прислал габариты уровня")
+            return {"CANCELLED"}
+        # X-Ray (x, y-вверх, z) -> Blender (x, z, y-вверх)
+        cx, cz = (b[0] + b[3]) / 2, (b[2] + b[5]) / 2
+        top = b[4]
+        scene = context.scene
+        cam = scene.camera
+        if cam is None:
+            data = bpy.data.cameras.new("X-Ray Camera")
+            cam = bpy.data.objects.new("X-Ray Camera", data)
+            scene.collection.objects.link(cam)
+            scene.camera = cam
+        cam.location = (cx, cz - 60.0, top + 20.0)
+        cam.rotation_mode = "XYZ"
+        cam.rotation_euler = (math.radians(55.0), 0.0, 0.0)      # от вертикали вниз: 90-35
+        cam.data.clip_start = 0.2
+        cam.data.clip_end = max(500.0, (b[3] - b[0] + b[5] - b[2]))
+        self.report({"INFO"}, "Уровень: X %.0f…%.0f, Y %.0f…%.0f, высота %.0f…%.0f" % (b[0], b[3], b[2], b[5], b[1], b[4]))
+        return {"FINISHED"}
+
+
 class XRB_OT_pick(bpy.types.Operator):
     """Выбрать уровень или погоду из списка, который прислал хост"""
     bl_idname = "xrb.pick"
@@ -163,12 +202,14 @@ class XRB_PT_render(bpy.types.Panel):
             if sess.info:
                 box.label(text="движок %s, рендер %s, уровень %s" % (
                     sess.info.get("engine", "?"), sess.info.get("renderer", "?"), sess.info.get("level") or "—"))
+            box.operator("xrb.camera_to_level", icon="CAMERA_DATA")
             row = box.row(align=True)
             row.operator("xrb.restart", icon="FILE_REFRESH")
             row.operator("xrb.stop", icon="CANCEL")
 
 
-classes = (XRB_OT_start, XRB_OT_stop, XRB_OT_restart, XRB_OT_color_standard, XRB_OT_pick, XRB_PT_render)
+classes = (XRB_OT_start, XRB_OT_stop, XRB_OT_restart, XRB_OT_color_standard, XRB_OT_camera_to_level, XRB_OT_pick,
+           XRB_PT_render)
 
 
 def register():

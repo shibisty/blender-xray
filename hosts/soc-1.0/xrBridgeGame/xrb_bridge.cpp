@@ -177,6 +177,13 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		w.i("id", id).b("ok", true).s("level", g_pGameLevel ? *g_pGameLevel->name() : "")
 		 .b("level_ready", level_ready()).i("frame", int(Device.dwFrame))
 		 .i("w", int(Device.dwWidth)).i("h", int(Device.dwHeight)).i("objects", int(m_objects.size()));
+		if (level_ready())
+		{
+			// габариты уровня (CForm) — аддон ставит по ним камеру
+			const Fbox& B = g_pGameLevel->ObjectSpace.GetBoundingVolume();
+			float b[6] = { B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z };
+			w.nums("bbox", b, 6);
+		}
 		reply(w);
 	}
 	else if (!xr_strcmp(cmd, "stage"))

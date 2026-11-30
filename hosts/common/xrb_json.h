@@ -175,6 +175,13 @@ public:
 		raw("\"");
 		return *this;
 	}
+	xrb_json_writer& nums(const char* k, const float* v, int n)
+	{
+		key(k); raw("[");
+		for (int i = 0; i < n; ++i) { char t[64]; sprintf(t, i ? ",%.6g" : "%.6g", (double)v[i]); raw(t); }
+		raw("]");
+		return *this;
+	}
 	// array of strings: begin_arr / item / end_arr
 	xrb_json_writer& begin_arr(const char* k)	{ key(k); raw("["); m_arr_first = true; return *this; }
 	xrb_json_writer& item(const char* v)		{ if (!m_arr_first) raw(","); m_arr_first = false; bool f = m_first; m_first = true; raw("\""); for (const char* p = v; *p; ++p) { char c[3] = { *p, 0, 0 }; if (*p == '"' || *p == '\\') { c[0] = '\\'; c[1] = *p; } raw(c); } raw("\""); m_first = f; return *this; }

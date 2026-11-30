@@ -55,7 +55,7 @@ struct xrb_frame_header          // 64 байта, little-endian
 |---|---|---|
 | `hello` | `client`, `proto` | `engine`, `proto`, `renderer` (`r1`/`r2a`/`r2`), `levels` (имена), `level` (текущий или "") |
 | `stage` | `level` | сразу `ok`; загрузка асинхронная; готовность — `status.level_ready` |
-| `status` | — | `level`, `level_ready`, `frame` (номер кадра), `w`, `h`, `objects` |
+| `status` | — | `level`, `level_ready`, `frame` (номер кадра), `w`, `h`, `objects`, `bbox` (габариты CForm уровня: min xyz, max xyz) |
 | `camera` | `pos[3]`, `dir[3]`, `up[3]`, `fov` (верт., град.), `near`, `far` | без ответа, если нет `id` |
 | `env` | `weather` (секция погоды), `time` (часы 0..24), `time_factor` (по умолчанию 0 — время стоит) | `ok` |
 | `frame` | `w`, `h`, `settle` (кадров дождаться, по умолчанию 1), `gamma` (0/1, по умолчанию 1), `linear` (0/1, по умолчанию 0) | `shm`, `buf`, `w`, `h`, `seq`, `ms` |
