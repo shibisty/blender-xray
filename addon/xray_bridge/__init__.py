@@ -5,10 +5,11 @@
 """
 import bpy
 
-from . import engine, prefs, props, ui
+from . import engine, i18n, prefs, props, ui
 
 
 def register():
+    i18n.register()
     bpy.utils.register_class(prefs.XRB_Preferences)
     props.register()
     engine.register()
@@ -20,3 +21,4 @@ def unregister():
     engine.unregister()
     props.unregister()
     bpy.utils.unregister_class(prefs.XRB_Preferences)
+    i18n.unregister()

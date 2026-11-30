@@ -18,29 +18,29 @@ def _on_change(self, context):
 
 class XRB_SceneSettings(bpy.types.PropertyGroup):
     profile: EnumProperty(
-        name="Движок",
-        items=[("soc-1.0", "X-Ray 1.0 (ТЧ)", "S.T.A.L.K.E.R.: Тень Чернобыля, DX9")],
+        name="Engine",
+        items=[("soc-1.0", "X-Ray 1.0 (SoC)", "S.T.A.L.K.E.R.: Shadow of Chernobyl, DX9")],
         default="soc-1.0", update=_on_change)
     renderer: EnumProperty(
-        name="Рендер",
-        items=[("r1", "R1", "Статическое освещение (лайтмапы), DX9"),
-               ("r2a", "R2a", "R2: объектное динамическое освещение"),
-               ("r2", "R2", "R2: полное динамическое освещение")],
+        name="Renderer",
+        items=[("r1", "R1", "Static lighting (lightmaps), DX9"),
+               ("r2a", "R2a", "R2: per-object dynamic lighting"),
+               ("r2", "R2", "R2: full dynamic lighting")],
         default="r2", update=_on_change)
     stage: EnumProperty(
-        name="Сцена",
-        items=[("SCENE", "Сцена Blender", "Пустой уровень-подставка, в кадре — объекты и лампы сцены Blender"),
-               ("LEVEL", "Уровень игры", "Уровень из gamedata (например l01_escape) + объекты сцены")],
+        name="Scene",
+        items=[("SCENE", "Blender scene", "Empty stand-in level; the frame shows the objects and lights of the Blender scene"),
+               ("LEVEL", "Game level", "A level from gamedata (e.g. l01_escape) plus the scene objects")],
         default="SCENE", update=_on_change)
-    level: StringProperty(name="Уровень", description="Папка уровня в $game_levels$, например l01_escape", update=_on_change)
-    weather: StringProperty(name="Погода", description="Секция из [weathers] игры", default="default", update=_on_change)
-    time: FloatProperty(name="Время", description="Время суток, часы", default=12.0, min=0.0, max=24.0, update=_on_change)
-    gamma: BoolProperty(name="Гамма игры", description="Применить гамма-рампу движка (в окне D3D9 её нет)", default=True,
+    level: StringProperty(name="Level", description="Level folder in $game_levels$, e.g. l01_escape", update=_on_change)
+    weather: StringProperty(name="Weather", description="A section from the game's [weathers]", default="default", update=_on_change)
+    time: FloatProperty(name="Time", description="Time of day, hours", default=12.0, min=0.0, max=24.0, update=_on_change)
+    gamma: BoolProperty(name="Game gamma", description="Apply the engine's gamma ramp (a D3D9 window has none)", default=True,
                         update=_on_change)
-    viewport_scale: FloatProperty(name="Масштаб вьюпорта", description="Разрешение кадра движка относительно окна",
+    viewport_scale: FloatProperty(name="Viewport scale", description="Engine frame resolution relative to the viewport",
                                   default=0.5, min=0.1, max=1.0, subtype="FACTOR", update=_on_change)
-    settle_viewport: IntProperty(name="Кадров (вьюпорт)", default=1, min=1, max=60)
-    settle_final: IntProperty(name="Кадров (F12)", description="Сколько кадров отрисовать до снимка: адаптация яркости R2",
+    settle_viewport: IntProperty(name="Frames (viewport)", default=1, min=1, max=60)
+    settle_final: IntProperty(name="Frames (F12)", description="How many frames to render before the capture: R2 eye adaptation",
                               default=30, min=1, max=600)
 
     def env(self):

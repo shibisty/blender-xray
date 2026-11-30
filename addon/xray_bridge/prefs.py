@@ -4,6 +4,8 @@ import os
 import bpy
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
+from . import i18n
+
 ADDON_ID = __package__
 
 
@@ -11,26 +13,26 @@ class XRB_Preferences(bpy.types.AddonPreferences):
     bl_idname = ADDON_ID
 
     soc_exe: StringProperty(
-        name="Хост ТЧ 1.0",
-        description="runtime\\soc-1.0\\bin\\xrEngine.exe из build.bat (рядом — xrGame.dll моста и рендеры R1/R2)",
+        name="SoC 1.0 host",
+        description="xrEngine.exe in runtime/soc-1.0/bin made by build.bat (next to it: the bridge xrGame.dll and the R1/R2 renderers)",
         subtype="FILE_PATH")
     soc_game_root: StringProperty(
-        name="Игра ТЧ (необязательно)",
-        description="Каталог игры ТЧ с fsgame.ltx — взять её текстуры и уровни. Пусто — только ресурсы из исходников",
+        name="SoC game (optional)",
+        description="SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources",
         subtype="DIR_PATH")
     soc_appdata: StringProperty(
-        name="Данные хоста",
-        description="Только с игрой: свой $app_data_root$ хоста (user.ltx, логи), путь без пробелов. "
-                    "Пусто — каталог xrb_appdata рядом с xrEngine.exe",
+        name="Host data",
+        description="Only with a game: the host's own $app_data_root$ (user.ltx, logs), a path without spaces. "
+                    "Empty: xrb_appdata next to xrEngine.exe",
         subtype="DIR_PATH")
     mode: EnumProperty(
-        name="Хост",
-        items=[("launch", "Запускать", "Аддон сам запускает и закрывает хост"),
-               ("attach", "Подключаться", "Хост уже запущен (отладка, tools/fake_host.py)")],
+        name="Host",
+        items=[("launch", "Launch", "The add-on starts and closes the host itself"),
+               ("attach", "Attach", "The host is already running (debugging, tools/fake_host.py)")],
         default="launch")
-    port: IntProperty(name="Порт", default=47001, min=1024, max=65535)
-    show_window: BoolProperty(name="Показывать окно движка", description="Ключ -xrb_show: для отладки", default=False)
-    extra_args: StringProperty(name="Доп. ключи", description="Дополнительные ключи командной строки движка")
+    port: IntProperty(name="Port", default=47001, min=1024, max=65535)
+    show_window: BoolProperty(name="Show engine window", description="The -xrb_show switch, for debugging", default=False)
+    extra_args: StringProperty(name="Extra arguments", description="Additional engine command-line switches")
 
     def appdata(self):
         if self.soc_appdata:
@@ -43,12 +45,12 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         col.prop(self, "mode")
         col.prop(self, "port")
         box = col.box()
-        box.label(text="X-Ray 1.0 — Тень Чернобыля (R1, R2)")
+        box.label(text="X-Ray 1.0: Shadow of Chernobyl (R1, R2)")
         box.prop(self, "soc_exe")
         box.prop(self, "soc_game_root")
         box.prop(self, "soc_appdata")
         r = box.row()
-        r.label(text="Сейчас: " + self.appdata())
+        r.label(text=i18n.tr("Current: %s", self.appdata()), translate=False)
         col.prop(self, "show_window")
         col.prop(self, "extra_args")
 

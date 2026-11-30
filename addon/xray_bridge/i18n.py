@@ -1,0 +1,439 @@
+"""Перевод интерфейса аддона на языки Blender (Edit > Preferences > Interface > Translation).
+
+Исходные строки (msgid) — английские, прямо в коде. Здесь — переводы; язык выбирает Blender, без перевода
+остаётся английский. Добавить язык: код локали Blender в LANGS и столбец в каждой строке T (порядок — как в LANGS).
+Строки с подстановками (%s, %d, %.0f) переводятся до подстановки: tr("loading level %s…", name).
+"""
+import bpy
+
+LANGS = ("ru_RU", "uk_UA", "de_DE", "fr_FR", "es", "ja_JP", "zh_HANS")
+
+# msgid: (ru_RU, uk_UA, de_DE, fr_FR, es, ja_JP, zh_HANS)
+T = {
+    # движок рендера
+    "X-Ray (museum)": (
+        "X-Ray (музей)", "X-Ray (музей)", "X-Ray (Museum)", "X-Ray (musée)", "X-Ray (museo)",
+        "X-Ray（博物館）", "X-Ray（博物馆）"),
+
+    # настройки сцены
+    "Engine": ("Движок", "Рушій", "Engine", "Moteur", "Motor", "エンジン", "引擎"),
+    "X-Ray 1.0 (SoC)": (
+        "X-Ray 1.0 (ТЧ)", "X-Ray 1.0 (ТЧ)", "X-Ray 1.0 (SoC)", "X-Ray 1.0 (SoC)", "X-Ray 1.0 (SoC)",
+        "X-Ray 1.0（SoC）", "X-Ray 1.0（SoC）"),
+    "S.T.A.L.K.E.R.: Shadow of Chernobyl, DX9": (
+        "S.T.A.L.K.E.R.: Тень Чернобыля, DX9", "S.T.A.L.K.E.R.: Тінь Чорнобиля, DX9",
+        "S.T.A.L.K.E.R.: Shadow of Chernobyl, DX9", "S.T.A.L.K.E.R. : Shadow of Chernobyl, DX9",
+        "S.T.A.L.K.E.R.: Shadow of Chernobyl, DX9", "S.T.A.L.K.E.R.: Shadow of Chernobyl、DX9",
+        "S.T.A.L.K.E.R.：切尔诺贝利的阴影，DX9"),
+    "Renderer": ("Рендер", "Рендер", "Renderer", "Rendu", "Renderizador", "レンダラー", "渲染器"),
+    "Static lighting (lightmaps), DX9": (
+        "Статическое освещение (лайтмапы), DX9", "Статичне освітлення (лайтмапи), DX9",
+        "Statische Beleuchtung (Lightmaps), DX9", "Éclairage statique (lightmaps), DX9",
+        "Iluminación estática (lightmaps), DX9", "静的ライティング（ライトマップ）、DX9", "静态光照（光照贴图），DX9"),
+    "R2: per-object dynamic lighting": (
+        "R2: объектное динамическое освещение", "R2: об'єктне динамічне освітлення",
+        "R2: dynamische Beleuchtung nur für Objekte", "R2 : éclairage dynamique des objets",
+        "R2: iluminación dinámica de objetos", "R2：オブジェクトのみ動的ライティング", "R2：仅对象动态光照"),
+    "R2: full dynamic lighting": (
+        "R2: полное динамическое освещение", "R2: повне динамічне освітлення",
+        "R2: volle dynamische Beleuchtung", "R2 : éclairage entièrement dynamique",
+        "R2: iluminación dinámica completa", "R2：完全な動的ライティング", "R2：完全动态光照"),
+    "Scene": ("Сцена", "Сцена", "Szene", "Scène", "Escena", "シーン", "场景"),
+    "Blender scene": ("Сцена Blender", "Сцена Blender", "Blender-Szene", "Scène Blender", "Escena de Blender",
+                      "Blenderシーン", "Blender 场景"),
+    "Empty stand-in level; the frame shows the objects and lights of the Blender scene": (
+        "Пустой уровень-подставка, в кадре — объекты и лампы сцены Blender",
+        "Порожній рівень-підставка, у кадрі — об'єкти та лампи сцени Blender",
+        "Leerer Platzhalter-Level; im Bild sind die Objekte und Lichter der Blender-Szene",
+        "Niveau vide de substitution ; l'image montre les objets et lumières de la scène Blender",
+        "Nivel vacío de sustitución; la imagen muestra los objetos y luces de la escena de Blender",
+        "空の代替レベル。画面には Blender シーンのオブジェクトとライトが表示されます",
+        "空的替代关卡；画面中为 Blender 场景的物体和灯光"),
+    "Game level": ("Уровень игры", "Рівень гри", "Spiel-Level", "Niveau du jeu", "Nivel del juego",
+                   "ゲームのレベル", "游戏关卡"),
+    "A level from gamedata (e.g. l01_escape) plus the scene objects": (
+        "Уровень из gamedata (например l01_escape) + объекты сцены",
+        "Рівень з gamedata (наприклад l01_escape) + об'єкти сцени",
+        "Ein Level aus gamedata (z. B. l01_escape) plus die Szenenobjekte",
+        "Un niveau de gamedata (p. ex. l01_escape) plus les objets de la scène",
+        "Un nivel de gamedata (p. ej. l01_escape) más los objetos de la escena",
+        "gamedata のレベル（例：l01_escape）＋シーンのオブジェクト",
+        "gamedata 中的关卡（例如 l01_escape）加上场景物体"),
+    "Level": ("Уровень", "Рівень", "Level", "Niveau", "Nivel", "レベル", "关卡"),
+    "Level folder in $game_levels$, e.g. l01_escape": (
+        "Папка уровня в $game_levels$, например l01_escape", "Тека рівня в $game_levels$, наприклад l01_escape",
+        "Level-Ordner in $game_levels$, z. B. l01_escape", "Dossier du niveau dans $game_levels$, p. ex. l01_escape",
+        "Carpeta del nivel en $game_levels$, p. ej. l01_escape", "$game_levels$ 内のレベルフォルダー（例：l01_escape）",
+        "$game_levels$ 中的关卡文件夹，例如 l01_escape"),
+    "Weather": ("Погода", "Погода", "Wetter", "Météo", "Clima", "天候", "天气"),
+    "A section from the game's [weathers]": (
+        "Секция из [weathers] игры", "Секція з [weathers] гри", "Ein Abschnitt aus [weathers] des Spiels",
+        "Une section de [weathers] du jeu", "Una sección de [weathers] del juego", "ゲームの [weathers] のセクション",
+        "游戏 [weathers] 中的一节"),
+    "Time": ("Время", "Час", "Zeit", "Heure", "Hora", "時刻", "时间"),
+    "Time of day, hours": ("Время суток, часы", "Час доби, години", "Tageszeit in Stunden", "Heure du jour",
+                           "Hora del día", "時刻（時間）", "一天中的时间（小时）"),
+    "Game gamma": ("Гамма игры", "Гама гри", "Spiel-Gamma", "Gamma du jeu", "Gamma del juego", "ゲームのガンマ",
+                   "游戏伽马"),
+    "Apply the engine's gamma ramp (a D3D9 window has none)": (
+        "Применить гамма-рампу движка (в окне D3D9 её нет)", "Застосувати гама-рампу рушія (у вікні D3D9 її немає)",
+        "Gamma-Rampe der Engine anwenden (ein D3D9-Fenster hat keine)",
+        "Appliquer la rampe gamma du moteur (absente en fenêtre D3D9)",
+        "Aplicar la rampa gamma del motor (una ventana D3D9 no la tiene)",
+        "エンジンのガンマランプを適用（D3D9 のウィンドウには無い）", "应用引擎的伽马渐变（D3D9 窗口模式下没有）"),
+    "Viewport scale": ("Масштаб вьюпорта", "Масштаб в'юпорту", "Viewport-Skalierung", "Échelle de la vue 3D",
+                       "Escala del viewport", "ビューポートの倍率", "视口缩放"),
+    "Engine frame resolution relative to the viewport": (
+        "Разрешение кадра движка относительно окна", "Роздільність кадру рушія відносно вікна",
+        "Auflösung des Engine-Bilds relativ zum Viewport", "Résolution de l'image du moteur par rapport à la vue",
+        "Resolución de la imagen del motor respecto al viewport", "ビューポートに対するエンジン画像の解像度",
+        "引擎画面相对视口的分辨率"),
+    "Frames (viewport)": ("Кадров (вьюпорт)", "Кадрів (в'юпорт)", "Frames (Viewport)", "Images (vue 3D)",
+                          "Fotogramas (viewport)", "フレーム数（ビューポート）", "帧数（视口）"),
+    "Frames (F12)": ("Кадров (F12)", "Кадрів (F12)", "Frames (F12)", "Images (F12)", "Fotogramas (F12)",
+                     "フレーム数（F12）", "帧数（F12）"),
+    "How many frames to render before the capture: R2 eye adaptation": (
+        "Сколько кадров отрисовать до снимка: адаптация яркости R2",
+        "Скільки кадрів відрендерити до знімка: адаптація яскравості R2",
+        "Wie viele Frames vor der Aufnahme gerendert werden: Helligkeitsanpassung von R2",
+        "Nombre d'images rendues avant la capture : adaptation de luminosité de R2",
+        "Cuántos fotogramas renderizar antes de capturar: adaptación de brillo de R2",
+        "キャプチャ前に描画するフレーム数：R2 の明るさ順応", "截图前渲染的帧数：R2 亮度适应"),
+
+    # настройки аддона
+    "SoC 1.0 host": ("Хост ТЧ 1.0", "Хост ТЧ 1.0", "SoC-1.0-Host", "Hôte SoC 1.0", "Host de SoC 1.0",
+                     "SoC 1.0 ホスト", "SoC 1.0 宿主"),
+    "xrEngine.exe in runtime/soc-1.0/bin made by build.bat (next to it: the bridge xrGame.dll and the R1/R2 renderers)": (
+        "xrEngine.exe в runtime/soc-1.0/bin из build.bat (рядом — xrGame.dll моста и рендеры R1/R2)",
+        "xrEngine.exe у runtime/soc-1.0/bin з build.bat (поруч — xrGame.dll мосту та рендери R1/R2)",
+        "xrEngine.exe in runtime/soc-1.0/bin aus build.bat (daneben: die Brücken-xrGame.dll und die Renderer R1/R2)",
+        "xrEngine.exe dans runtime/soc-1.0/bin produit par build.bat (à côté : la xrGame.dll du pont et les rendus R1/R2)",
+        "xrEngine.exe en runtime/soc-1.0/bin creado por build.bat (junto a él: la xrGame.dll del puente y los renderizadores R1/R2)",
+        "build.bat が作る runtime/soc-1.0/bin の xrEngine.exe（隣にブリッジの xrGame.dll と R1/R2 レンダラー）",
+        "build.bat 生成的 runtime/soc-1.0/bin 中的 xrEngine.exe（旁边是桥接 xrGame.dll 和 R1/R2 渲染器）"),
+    "SoC game (optional)": ("Игра ТЧ (необязательно)", "Гра ТЧ (необов'язково)", "SoC-Spiel (optional)",
+                            "Jeu SoC (facultatif)", "Juego SoC (opcional)", "SoC ゲーム（任意）", "SoC 游戏（可选）"),
+    "SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources": (
+        "Каталог игры ТЧ с fsgame.ltx — взять её текстуры и уровни. Пусто — только ресурсы из исходников",
+        "Тека гри ТЧ з fsgame.ltx — взяти її текстури й рівні. Порожньо — лише ресурси з вихідних кодів",
+        "SoC-Spielordner mit fsgame.ltx, um dessen Texturen und Level zu nutzen. Leer: nur Ressourcen aus den Quellen",
+        "Dossier du jeu SoC avec fsgame.ltx, pour utiliser ses textures et niveaux. Vide : seulement les ressources des sources",
+        "Carpeta del juego SoC con fsgame.ltx, para usar sus texturas y niveles. Vacío: solo los recursos de las fuentes",
+        "fsgame.ltx のある SoC ゲームフォルダー（テクスチャとレベルを使用）。空ならソースのリソースのみ",
+        "包含 fsgame.ltx 的 SoC 游戏文件夹，用于其纹理和关卡。留空：仅使用源码中的资源"),
+    "Host data": ("Данные хоста", "Дані хоста", "Host-Daten", "Données de l'hôte", "Datos del host",
+                  "ホストのデータ", "宿主数据"),
+    "Only with a game: the host's own $app_data_root$ (user.ltx, logs), a path without spaces. Empty: xrb_appdata next to xrEngine.exe": (
+        "Только с игрой: свой $app_data_root$ хоста (user.ltx, логи), путь без пробелов. Пусто — xrb_appdata рядом с xrEngine.exe",
+        "Лише з грою: власний $app_data_root$ хоста (user.ltx, журнали), шлях без пробілів. Порожньо — xrb_appdata поруч з xrEngine.exe",
+        "Nur mit Spiel: eigenes $app_data_root$ des Hosts (user.ltx, Logs), Pfad ohne Leerzeichen. Leer: xrb_appdata neben xrEngine.exe",
+        "Uniquement avec un jeu : $app_data_root$ propre à l'hôte (user.ltx, journaux), chemin sans espaces. Vide : xrb_appdata à côté de xrEngine.exe",
+        "Solo con un juego: $app_data_root$ propio del host (user.ltx, registros), ruta sin espacios. Vacío: xrb_appdata junto a xrEngine.exe",
+        "ゲーム使用時のみ：ホスト専用の $app_data_root$（user.ltx、ログ）、空白なしのパス。空なら xrEngine.exe の隣の xrb_appdata",
+        "仅用于游戏：宿主自己的 $app_data_root$（user.ltx、日志），路径不能含空格。留空：xrEngine.exe 旁的 xrb_appdata"),
+    "Host": ("Хост", "Хост", "Host", "Hôte", "Host", "ホスト", "宿主"),
+    "Launch": ("Запускать", "Запускати", "Starten", "Lancer", "Iniciar", "起動する", "启动"),
+    "The add-on starts and closes the host itself": (
+        "Аддон сам запускает и закрывает хост", "Додаток сам запускає й закриває хост",
+        "Das Add-on startet und beendet den Host selbst", "L'extension lance et ferme l'hôte elle-même",
+        "El complemento inicia y cierra el host por sí mismo", "アドオンがホストを自動で起動・終了します",
+        "插件自行启动和关闭宿主"),
+    "Attach": ("Подключаться", "Підключатися", "Verbinden", "Se connecter", "Conectar", "接続する", "连接"),
+    "The host is already running (debugging, tools/fake_host.py)": (
+        "Хост уже запущен (отладка, tools/fake_host.py)", "Хост уже запущено (налагодження, tools/fake_host.py)",
+        "Der Host läuft bereits (Debugging, tools/fake_host.py)", "L'hôte tourne déjà (débogage, tools/fake_host.py)",
+        "El host ya está en marcha (depuración, tools/fake_host.py)", "ホストは起動済み（デバッグ、tools/fake_host.py）",
+        "宿主已在运行（调试，tools/fake_host.py）"),
+    "Port": ("Порт", "Порт", "Port", "Port", "Puerto", "ポート", "端口"),
+    "Show engine window": ("Показывать окно движка", "Показувати вікно рушія", "Engine-Fenster anzeigen",
+                           "Afficher la fenêtre du moteur", "Mostrar la ventana del motor", "エンジンのウィンドウを表示",
+                           "显示引擎窗口"),
+    "The -xrb_show switch, for debugging": (
+        "Ключ -xrb_show: для отладки", "Ключ -xrb_show: для налагодження", "Schalter -xrb_show, zum Debuggen",
+        "Option -xrb_show, pour le débogage", "Opción -xrb_show, para depurar", "-xrb_show スイッチ（デバッグ用）",
+        "-xrb_show 开关，用于调试"),
+    "Extra arguments": ("Доп. ключи", "Дод. ключі", "Zusätzliche Argumente", "Arguments supplémentaires",
+                        "Argumentos adicionales", "追加の引数", "附加参数"),
+    "Additional engine command-line switches": (
+        "Дополнительные ключи командной строки движка", "Додаткові ключі командного рядка рушія",
+        "Zusätzliche Kommandozeilenschalter der Engine", "Options supplémentaires de la ligne de commande du moteur",
+        "Opciones adicionales de línea de comandos del motor", "エンジンの追加コマンドラインスイッチ", "引擎的附加命令行开关"),
+    "X-Ray 1.0: Shadow of Chernobyl (R1, R2)": (
+        "X-Ray 1.0 — Тень Чернобыля (R1, R2)", "X-Ray 1.0 — Тінь Чорнобиля (R1, R2)",
+        "X-Ray 1.0: Shadow of Chernobyl (R1, R2)", "X-Ray 1.0 : Shadow of Chernobyl (R1, R2)",
+        "X-Ray 1.0: Shadow of Chernobyl (R1, R2)", "X-Ray 1.0：Shadow of Chernobyl（R1、R2）",
+        "X-Ray 1.0：切尔诺贝利的阴影（R1、R2）"),
+    "Current: %s": ("Сейчас: %s", "Зараз: %s", "Aktuell: %s", "Actuel : %s", "Actual: %s", "現在：%s", "当前：%s"),
+
+    # панель и операторы
+    "Start host": ("Запустить хост", "Запустити хост", "Host starten", "Lancer l'hôte", "Iniciar host",
+                   "ホストを起動", "启动宿主"),
+    "Start the engine of the selected version and load the level": (
+        "Запустить движок выбранной версии и загрузить уровень", "Запустити рушій вибраної версії та завантажити рівень",
+        "Die Engine der gewählten Version starten und den Level laden",
+        "Lancer le moteur de la version choisie et charger le niveau",
+        "Iniciar el motor de la versión elegida y cargar el nivel", "選択したバージョンのエンジンを起動してレベルを読み込む",
+        "启动所选版本的引擎并加载关卡"),
+    "Stop": ("Остановить", "Зупинити", "Stoppen", "Arrêter", "Detener", "停止", "停止"),
+    "Close the engine host": ("Закрыть хост движка", "Закрити хост рушія", "Den Engine-Host beenden",
+                              "Fermer l'hôte du moteur", "Cerrar el host del motor", "エンジンのホストを閉じる",
+                              "关闭引擎宿主"),
+    "Restart": ("Перезапустить", "Перезапустити", "Neu starten", "Redémarrer", "Reiniciar", "再起動", "重启"),
+    "Restart the engine host": ("Перезапустить хост движка", "Перезапустити хост рушія", "Den Engine-Host neu starten",
+                                "Redémarrer l'hôte du moteur", "Reiniciar el host del motor", "エンジンのホストを再起動",
+                                "重启引擎宿主"),
+    "Game colors": ("Цвет как в игре", "Колір як у грі", "Farben wie im Spiel", "Couleurs du jeu",
+                    "Colores del juego", "ゲームと同じ色", "游戏配色"),
+    "View Transform Standard, Look None, exposure 0, gamma 1: the screen shows exactly the engine's pixels": (
+        "View Transform = Standard, Look = None, экспозиция 0, гамма 1: на экране ровно пиксели движка",
+        "View Transform = Standard, Look = None, експозиція 0, гама 1: на екрані точно пікселі рушія",
+        "View Transform Standard, Look None, Belichtung 0, Gamma 1: der Bildschirm zeigt genau die Pixel der Engine",
+        "View Transform Standard, Look None, exposition 0, gamma 1 : l'écran montre exactement les pixels du moteur",
+        "View Transform Standard, Look None, exposición 0, gamma 1: la pantalla muestra exactamente los píxeles del motor",
+        "View Transform を Standard、Look を None、露出 0、ガンマ 1：画面にエンジンのピクセルそのままを表示",
+        "View Transform 为 Standard、Look 为 None、曝光 0、伽马 1：屏幕上即为引擎的原始像素"),
+    "Camera above level": ("Камера над уровнем", "Камера над рівнем", "Kamera über dem Level",
+                           "Caméra au-dessus du niveau", "Cámara sobre el nivel", "レベルの上にカメラ", "关卡上方相机"),
+    "Place the scene camera above the middle of the loaded level, looking down at 35°. Blender coordinates are X-Ray level coordinates (Z up)": (
+        "Поставить камеру сцены над серединой загруженного уровня, взгляд вниз под 35°. Координаты Blender = координаты уровня X-Ray (Z вверх)",
+        "Поставити камеру сцени над серединою завантаженого рівня, погляд униз під 35°. Координати Blender = координати рівня X-Ray (Z угору)",
+        "Die Szenenkamera über die Mitte des geladenen Levels setzen, 35° nach unten blickend. Blender-Koordinaten sind X-Ray-Level-Koordinaten (Z oben)",
+        "Placer la caméra au-dessus du centre du niveau chargé, regard vers le bas à 35°. Les coordonnées Blender sont celles du niveau X-Ray (Z vers le haut)",
+        "Colocar la cámara de la escena sobre el centro del nivel cargado, mirando hacia abajo a 35°. Las coordenadas de Blender son las del nivel X-Ray (Z arriba)",
+        "読み込んだレベルの中央上空にシーンカメラを置き、35° 見下ろす。Blender の座標＝X-Ray レベルの座標（Z が上）",
+        "将场景相机放在已加载关卡中心上方，向下俯视 35°。Blender 坐标即 X-Ray 关卡坐标（Z 向上）"),
+    "Host not ready: press Start host and wait for the level to load": (
+        "Хост не готов: сначала «Запустить хост» и дождаться загрузки уровня",
+        "Хост не готовий: спочатку «Запустити хост» і дочекатися завантаження рівня",
+        "Host nicht bereit: „Host starten“ drücken und warten, bis der Level geladen ist",
+        "Hôte pas prêt : cliquez sur « Lancer l'hôte » et attendez le chargement du niveau",
+        "Host no listo: pulse «Iniciar host» y espere a que cargue el nivel",
+        "ホストの準備ができていません：「ホストを起動」を押してレベルの読み込みを待ってください",
+        "宿主未就绪：请先点击“启动宿主”并等待关卡加载"),
+    "The host did not send the level bounds": (
+        "Хост не прислал габариты уровня", "Хост не надіслав габарити рівня",
+        "Der Host hat die Level-Grenzen nicht gesendet", "L'hôte n'a pas envoyé les limites du niveau",
+        "El host no envió los límites del nivel", "ホストがレベルの範囲を送ってきませんでした", "宿主未发送关卡范围"),
+    "Level: X %.0f…%.0f, Y %.0f…%.0f, height %.0f…%.0f": (
+        "Уровень: X %.0f…%.0f, Y %.0f…%.0f, высота %.0f…%.0f", "Рівень: X %.0f…%.0f, Y %.0f…%.0f, висота %.0f…%.0f",
+        "Level: X %.0f…%.0f, Y %.0f…%.0f, Höhe %.0f…%.0f", "Niveau : X %.0f…%.0f, Y %.0f…%.0f, hauteur %.0f…%.0f",
+        "Nivel: X %.0f…%.0f, Y %.0f…%.0f, altura %.0f…%.0f", "レベル：X %.0f…%.0f、Y %.0f…%.0f、高さ %.0f…%.0f",
+        "关卡：X %.0f…%.0f，Y %.0f…%.0f，高度 %.0f…%.0f"),
+    "Pick": ("Выбрать", "Вибрати", "Auswählen", "Choisir", "Elegir", "選択", "选择"),
+    "Pick a level or weather from the list sent by the host": (
+        "Выбрать уровень или погоду из списка, который прислал хост",
+        "Вибрати рівень або погоду зі списку, який надіслав хост",
+        "Einen Level oder ein Wetter aus der Liste des Hosts wählen",
+        "Choisir un niveau ou une météo dans la liste envoyée par l'hôte",
+        "Elegir un nivel o clima de la lista enviada por el host",
+        "ホストが送ったリストからレベルまたは天候を選択", "从宿主发送的列表中选择关卡或天气"),
+    "(host not running, gamedata not found)": (
+        "(хост не запущен, gamedata не найдена)", "(хост не запущено, gamedata не знайдено)",
+        "(Host läuft nicht, gamedata nicht gefunden)", "(hôte arrêté, gamedata introuvable)",
+        "(host detenido, gamedata no encontrada)", "（ホスト未起動、gamedata が見つかりません）",
+        "（宿主未运行，未找到 gamedata）"),
+    "Frame": ("Кадр", "Кадр", "Bild", "Image", "Imagen", "フレーム", "画面"),
+    "Colors differ from the game: the view transform is not Standard": (
+        "Цвет отличается от игры: вид сцены не Standard", "Колір відрізняється від гри: вигляд сцени не Standard",
+        "Farben weichen vom Spiel ab: View Transform ist nicht Standard",
+        "Les couleurs diffèrent du jeu : la transformation de vue n'est pas Standard",
+        "Los colores difieren del juego: la transformación de vista no es Standard",
+        "色がゲームと異なります：ビュー変換が Standard ではありません", "颜色与游戏不同：视图变换不是 Standard"),
+    "add-on %s": ("аддон %s", "додаток %s", "Add-on %s", "extension %s", "complemento %s", "アドオン %s", "插件 %s"),
+    "Host not running": ("Хост не запущен", "Хост не запущено", "Host läuft nicht", "Hôte arrêté",
+                         "Host detenido", "ホスト未起動", "宿主未运行"),
+    "engine %s, renderer %s, level %s": (
+        "движок %s, рендер %s, уровень %s", "рушій %s, рендер %s, рівень %s", "Engine %s, Renderer %s, Level %s",
+        "moteur %s, rendu %s, niveau %s", "motor %s, renderizador %s, nivel %s", "エンジン %s、レンダラー %s、レベル %s",
+        "引擎 %s，渲染器 %s，关卡 %s"),
+
+    # состояния хоста
+    "stopped": ("остановлен", "зупинено", "gestoppt", "arrêté", "detenido", "停止中", "已停止"),
+    "starting": ("запуск", "запуск", "startet", "démarrage", "iniciando", "起動中", "启动中"),
+    "loading": ("загрузка", "завантаження", "lädt", "chargement", "cargando", "読み込み中", "加载中"),
+    "ready": ("готов", "готовий", "bereit", "prêt", "listo", "準備完了", "就绪"),
+    "error": ("ошибка", "помилка", "Fehler", "erreur", "error", "エラー", "错误"),
+
+    # рендер
+    "The scene has no camera": ("В сцене нет камеры", "У сцені немає камери", "Die Szene hat keine Kamera",
+                                "La scène n'a pas de caméra", "La escena no tiene cámara", "シーンにカメラがありません",
+                                "场景中没有相机"),
+    "X-Ray: no level selected (Render > X-Ray > Level)": (
+        "X-Ray: не выбран уровень (Render > X-Ray > Уровень)", "X-Ray: не вибрано рівень (Render > X-Ray > Рівень)",
+        "X-Ray: kein Level gewählt (Render > X-Ray > Level)", "X-Ray : aucun niveau choisi (Render > X-Ray > Niveau)",
+        "X-Ray: no se eligió nivel (Render > X-Ray > Nivel)", "X-Ray：レベルが選択されていません（Render > X-Ray > レベル）",
+        "X-Ray：未选择关卡（Render > X-Ray > 关卡）"),
+    "X-Ray: add-on preferences not found": (
+        "X-Ray: нет настроек аддона", "X-Ray: немає налаштувань додатка", "X-Ray: Add-on-Einstellungen nicht gefunden",
+        "X-Ray : préférences de l'extension introuvables", "X-Ray: no se encontraron las preferencias del complemento",
+        "X-Ray：アドオンの設定が見つかりません", "X-Ray：未找到插件设置"),
+    "X-Ray: %s": ("X-Ray: %s", "X-Ray: %s", "X-Ray: %s", "X-Ray : %s", "X-Ray: %s", "X-Ray：%s", "X-Ray：%s"),
+    "the host failed to start": ("хост не запустился", "хост не запустився", "der Host konnte nicht starten",
+                                 "l'hôte n'a pas démarré", "el host no arrancó", "ホストが起動しませんでした",
+                                 "宿主启动失败"),
+    "Orthographic camera: X-Ray has perspective only": (
+        "Ортографическая камера: у X-Ray только перспектива", "Ортографічна камера: у X-Ray лише перспектива",
+        "Orthografische Kamera: X-Ray kennt nur Perspektive", "Caméra orthographique : X-Ray n'a que la perspective",
+        "Cámara ortográfica: X-Ray solo tiene perspectiva", "平行投影カメラ：X-Ray は透視投影のみです",
+        "正交相机：X-Ray 只支持透视"),
+    "X-Ray: scene…": ("X-Ray: сцена…", "X-Ray: сцена…", "X-Ray: Szene…", "X-Ray : scène…", "X-Ray: escena…",
+                      "X-Ray：シーン…", "X-Ray：场景…"),
+    "X-Ray: sending the scene: %s": (
+        "X-Ray: отправка сцены: %s", "X-Ray: надсилання сцени: %s", "X-Ray: Senden der Szene: %s",
+        "X-Ray : envoi de la scène : %s", "X-Ray: envío de la escena: %s", "X-Ray：シーン送信：%s", "X-Ray：发送场景：%s"),
+    "X-Ray: rendering %dx%d, %d frames…": (
+        "X-Ray: рендер %dx%d, %d кадров…", "X-Ray: рендер %dx%d, %d кадрів…", "X-Ray: rendert %dx%d, %d Frames…",
+        "X-Ray : rendu %dx%d, %d images…", "X-Ray: renderizando %dx%d, %d fotogramas…",
+        "X-Ray：レンダリング %dx%d、%d フレーム…", "X-Ray：渲染 %dx%d，%d 帧…"),
+    "X-Ray: the engine returned a %dx%d frame instead of %dx%d": (
+        "X-Ray: движок отдал кадр %dx%d вместо %dx%d", "X-Ray: рушій віддав кадр %dx%d замість %dx%d",
+        "X-Ray: die Engine lieferte ein Bild %dx%d statt %dx%d",
+        "X-Ray : le moteur a rendu une image %dx%d au lieu de %dx%d",
+        "X-Ray: el motor devolvió una imagen de %dx%d en lugar de %dx%d",
+        "X-Ray：エンジンが返したフレームは %dx%d（期待値 %dx%d）", "X-Ray：引擎返回的画面为 %dx%d，而非 %dx%d"),
+    "X-Ray: orthographic view is not supported": (
+        "X-Ray: ортографический вид не поддерживается", "X-Ray: ортографічний вигляд не підтримується",
+        "X-Ray: orthografische Ansicht wird nicht unterstützt", "X-Ray : la vue orthographique n'est pas prise en charge",
+        "X-Ray: la vista ortográfica no está soportada", "X-Ray：平行投影ビューは未対応です", "X-Ray：不支持正交视图"),
+    "host gamedata not found: %s": (
+        "нет gamedata хоста: %s", "немає gamedata хоста: %s", "gamedata des Hosts nicht gefunden: %s",
+        "gamedata de l'hôte introuvable : %s", "no se encontró la gamedata del host: %s",
+        "ホストの gamedata が見つかりません：%s", "未找到宿主的 gamedata：%s"),
+
+    # сессия и связь с хостом
+    "starting host…": ("запуск хоста…", "запуск хоста…", "Host wird gestartet…", "lancement de l'hôte…",
+                       "iniciando el host…", "ホストを起動中…", "正在启动宿主…"),
+    "connecting…": ("подключение…", "підключення…", "Verbindung…", "connexion…", "conectando…", "接続中…",
+                    "正在连接…"),
+    "loading level %s…": ("загрузка уровня %s…", "завантаження рівня %s…", "Level %s wird geladen…",
+                          "chargement du niveau %s…", "cargando el nivel %s…", "レベル %s を読み込み中…",
+                          "正在加载关卡 %s…"),
+    "no free port from %d": ("нет свободного порта от %d", "немає вільного порту від %d", "kein freier Port ab %d",
+                             "aucun port libre à partir de %d", "no hay puerto libre desde %d",
+                             "%d 以降に空きポートがありません", "从 %d 起没有空闲端口"),
+    "host executable not found: %s (run build.bat)": (
+        "нет файла хоста: %s (собери build.bat)", "немає файлу хоста: %s (збери build.bat)",
+        "Host-Programm nicht gefunden: %s (build.bat ausführen)", "exécutable de l'hôte introuvable : %s (lancez build.bat)",
+        "no se encontró el ejecutable del host: %s (ejecute build.bat)",
+        "ホストの実行ファイルがありません：%s（build.bat を実行）", "未找到宿主程序：%s（请运行 build.bat）"),
+    "no fsgame.ltx in the game folder: %s": (
+        "в каталоге игры нет fsgame.ltx: %s", "у теці гри немає fsgame.ltx: %s", "keine fsgame.ltx im Spielordner: %s",
+        "pas de fsgame.ltx dans le dossier du jeu : %s", "no hay fsgame.ltx en la carpeta del juego: %s",
+        "ゲームフォルダーに fsgame.ltx がありません：%s", "游戏文件夹中没有 fsgame.ltx：%s"),
+    "the host appdata path must not contain spaces (-overlaypath): %s": (
+        "путь к appdata хоста не должен содержать пробелов (-overlaypath): %s",
+        "шлях до appdata хоста не повинен містити пробілів (-overlaypath): %s",
+        "der appdata-Pfad des Hosts darf keine Leerzeichen enthalten (-overlaypath): %s",
+        "le chemin appdata de l'hôte ne doit pas contenir d'espaces (-overlaypath) : %s",
+        "la ruta appdata del host no debe contener espacios (-overlaypath): %s",
+        "ホストの appdata パスに空白は使えません（-overlaypath）：%s", "宿主 appdata 路径不能包含空格（-overlaypath）：%s"),
+    "%s not found: host not built by build.ps1? Set the game folder": (
+        "нет %s — хост не из build.ps1? Укажи каталог игры", "немає %s — хост не з build.ps1? Вкажи теку гри",
+        "%s nicht gefunden: Host nicht von build.ps1 erstellt? Spielordner angeben",
+        "%s introuvable : hôte non construit par build.ps1 ? Indiquez le dossier du jeu",
+        "no se encontró %s: ¿host no creado por build.ps1? Indique la carpeta del juego",
+        "%s がありません：build.ps1 で作ったホストではない？ゲームフォルダーを指定してください",
+        "未找到 %s：宿主不是由 build.ps1 生成？请设置游戏文件夹"),
+    "no connection to the host": ("нет соединения с хостом", "немає з'єднання з хостом", "keine Verbindung zum Host",
+                                  "pas de connexion à l'hôte", "sin conexión con el host", "ホストに接続していません",
+                                  "未连接到宿主"),
+    "profile %s is not supported yet": (
+        "профиль %s пока не поддерживается", "профіль %s поки не підтримується", "Profil %s wird noch nicht unterstützt",
+        "le profil %s n'est pas encore pris en charge", "el perfil %s aún no está soportado",
+        "プロファイル %s はまだ未対応です", "暂不支持配置 %s"),
+    "the engine does not know the command '%s'": (
+        "движок не знает команду '%s'", "рушій не знає команди '%s'", "die Engine kennt den Befehl '%s' nicht",
+        "le moteur ne connaît pas la commande '%s'", "el motor no conoce el comando '%s'",
+        "エンジンはコマンド '%s' を知りません", "引擎不认识命令 '%s'"),
+    "the host exited (code %s), see the log in appdata": (
+        "хост завершился (код %s) — см. лог в appdata", "хост завершився (код %s) — див. журнал в appdata",
+        "der Host wurde beendet (Code %s), siehe Log in appdata", "l'hôte s'est arrêté (code %s), voir le journal dans appdata",
+        "el host terminó (código %s), vea el registro en appdata", "ホストが終了しました（コード %s）。appdata のログを参照",
+        "宿主已退出（代码 %s），请查看 appdata 中的日志"),
+    "the level did not load within 5 minutes": (
+        "уровень не загрузился за 5 минут", "рівень не завантажився за 5 хвилин",
+        "der Level wurde nicht innerhalb von 5 Minuten geladen", "le niveau ne s'est pas chargé en 5 minutes",
+        "el nivel no cargó en 5 minutos", "5 分以内にレベルが読み込まれませんでした", "关卡在 5 分钟内未加载完成"),
+    "the host exited (code %s)": ("хост завершился (код %s)", "хост завершився (код %s)",
+                                  "der Host wurde beendet (Code %s)", "l'hôte s'est arrêté (code %s)",
+                                  "el host terminó (código %s)", "ホストが終了しました（コード %s）", "宿主已退出（代码 %s）"),
+    "host not ready: %s": ("хост не готов: %s", "хост не готовий: %s", "Host nicht bereit: %s", "hôte pas prêt : %s",
+                           "host no listo: %s", "ホストの準備ができていません：%s", "宿主未就绪：%s"),
+    "host closed connection": ("хост закрыл соединение", "хост закрив з'єднання", "der Host hat die Verbindung geschlossen",
+                               "l'hôte a fermé la connexion", "el host cerró la conexión", "ホストが接続を閉じました",
+                               "宿主关闭了连接"),
+    "timeout waiting for '%s'": ("таймаут ожидания '%s'", "тайм-аут очікування '%s'", "Zeitüberschreitung bei '%s'",
+                                 "délai dépassé pour '%s'", "tiempo de espera agotado para '%s'",
+                                 "'%s' の待機がタイムアウトしました", "等待 '%s' 超时"),
+    "timeout: the host did not answer %d of %d requests": (
+        "таймаут: хост не ответил на %d из %d запросов", "тайм-аут: хост не відповів на %d з %d запитів",
+        "Zeitüberschreitung: der Host hat %d von %d Anfragen nicht beantwortet",
+        "délai dépassé : l'hôte n'a pas répondu à %d requêtes sur %d",
+        "tiempo agotado: el host no respondió %d de %d solicitudes",
+        "タイムアウト：ホストは %d / %d 件の要求に応答しませんでした", "超时：宿主未响应 %d / %d 个请求"),
+    "host exited with code %s": ("хост завершился с кодом %s", "хост завершився з кодом %s",
+                                 "Host mit Code %s beendet", "l'hôte s'est terminé avec le code %s",
+                                 "el host terminó con el código %s", "ホストがコード %s で終了しました",
+                                 "宿主以代码 %s 退出"),
+    "can't connect to host on port %d: %s": (
+        "не удалось подключиться к хосту на порту %d: %s", "не вдалося підключитися до хоста на порту %d: %s",
+        "keine Verbindung zum Host auf Port %d: %s", "connexion à l'hôte impossible sur le port %d : %s",
+        "no se pudo conectar al host en el puerto %d: %s", "ポート %d のホストに接続できません：%s",
+        "无法连接端口 %d 上的宿主：%s"),
+}
+
+_CONTEXTS = ("*", "Operator")
+
+
+def _table():
+    out = {}
+    for i, lang in enumerate(LANGS):
+        d = {}
+        for msgid, tr_ in T.items():
+            if i < len(tr_) and tr_[i]:
+                for ctx in _CONTEXTS:
+                    d[(ctx, msgid)] = tr_[i]
+        out[lang] = d
+    return out
+
+
+def iface(msgid):
+    return bpy.app.translations.pgettext_iface(msgid)
+
+
+def tr(fmt, *args):
+    """Перевести строку-шаблон и подставить значения (подстановка — после перевода)."""
+    s = bpy.app.translations.pgettext_iface(fmt) if fmt else ""
+    try:
+        return s % args if args else s
+    except (TypeError, ValueError):
+        return fmt % args if args else fmt
+
+
+def err(e):
+    """Текст исключения на языке интерфейса (XrbError хранит msgid и подстановки)."""
+    fmt = getattr(e, "fmt", None)
+    if fmt is not None:
+        return tr(fmt, *getattr(e, "fargs", ()))
+    return str(e)
+
+
+def session_text(sess):
+    """«состояние: сообщение» сессии хоста на языке интерфейса."""
+    fmt, args = getattr(sess, "msg", ("", ()))
+    return tr(fmt, *args) if fmt else iface(sess.state)
+
+
+def register():
+    try:
+        bpy.app.translations.register(__package__, _table())
+    except ValueError:                       # уже зарегистрировано (перезагрузка аддона)
+        bpy.app.translations.unregister(__package__)
+        bpy.app.translations.register(__package__, _table())
+
+
+def unregister():
+    try:
+        bpy.app.translations.unregister(__package__)
+    except (ValueError, RuntimeError):
+        pass

@@ -4,7 +4,7 @@ import os
 
 import bpy
 
-from . import engine, prefs, props
+from . import engine, i18n, prefs, props
 from .session import Session
 
 
@@ -41,8 +41,8 @@ def local_list(context, what):
 
 class XRB_OT_start(bpy.types.Operator):
     bl_idname = "xrb.start"
-    bl_label = "Запустить хост"
-    bl_description = "Запустить движок выбранной версии и загрузить уровень"
+    bl_label = "Start host"
+    bl_description = "Start the engine of the selected version and load the level"
 
     def execute(self, context):
         engine.session(context)
@@ -51,8 +51,8 @@ class XRB_OT_start(bpy.types.Operator):
 
 class XRB_OT_stop(bpy.types.Operator):
     bl_idname = "xrb.stop"
-    bl_label = "Остановить"
-    bl_description = "Закрыть хост движка"
+    bl_label = "Stop"
+    bl_description = "Close the engine host"
 
     def execute(self, context):
         engine.stop_session()
@@ -61,7 +61,8 @@ class XRB_OT_stop(bpy.types.Operator):
 
 class XRB_OT_restart(bpy.types.Operator):
     bl_idname = "xrb.restart"
-    bl_label = "Перезапустить"
+    bl_label = "Restart"
+    bl_description = "Restart the engine host"
 
     def execute(self, context):
         engine.stop_session()
@@ -71,8 +72,8 @@ class XRB_OT_restart(bpy.types.Operator):
 
 class XRB_OT_color_standard(bpy.types.Operator):
     bl_idname = "xrb.color_standard"
-    bl_label = "Цвет как в игре"
-    bl_description = "View Transform = Standard, Look = None, экспозиция 0, гамма 1: на экране ровно пиксели движка"
+    bl_label = "Game colors"
+    bl_description = "View Transform Standard, Look None, exposure 0, gamma 1: the screen shows exactly the engine's pixels"
 
     def execute(self, context):
         vs = context.scene.view_settings
@@ -85,22 +86,22 @@ class XRB_OT_color_standard(bpy.types.Operator):
 
 class XRB_OT_camera_to_level(bpy.types.Operator):
     bl_idname = "xrb.camera_to_level"
-    bl_label = "Камера над уровнем"
-    bl_description = ("Поставить камеру сцены над серединой загруженного уровня, взгляд вниз под 35°: "
-                      "координаты Blender = координаты уровня X-Ray (Z вверх)")
+    bl_label = "Camera above level"
+    bl_description = ("Place the scene camera above the middle of the loaded level, looking down at 35°. "
+                      "Blender coordinates are X-Ray level coordinates (Z up)")
 
     def execute(self, context):
         sess = engine.current_session()
         if sess is None or sess.state != Session.READY:
-            self.report({"ERROR"}, "Хост не готов: сначала «Запустить хост» и дождаться загрузки уровня")
+            self.report({"ERROR"}, i18n.tr("Host not ready: press Start host and wait for the level to load"))
             return {"CANCELLED"}
         try:
             b = sess.call("status").get("bbox")
         except Exception as e:      # noqa: BLE001
-            self.report({"ERROR"}, str(e))
+            self.report({"ERROR"}, i18n.err(e))
             return {"CANCELLED"}
         if not b:
-            self.report({"ERROR"}, "Хост не прислал габариты уровня")
+            self.report({"ERROR"}, i18n.tr("The host did not send the level bounds"))
             return {"CANCELLED"}
         # X-Ray (x, y-вверх, z) -> Blender (x, z, y-вверх)
         cx, cz = (b[0] + b[3]) / 2, (b[2] + b[5]) / 2
@@ -117,14 +118,14 @@ class XRB_OT_camera_to_level(bpy.types.Operator):
         cam.rotation_euler = (math.radians(55.0), 0.0, 0.0)      # от вертикали вниз: 90-35
         cam.data.clip_start = 0.2
         cam.data.clip_end = max(500.0, (b[3] - b[0] + b[5] - b[2]))
-        self.report({"INFO"}, "Уровень: X %.0f…%.0f, Y %.0f…%.0f, высота %.0f…%.0f" % (b[0], b[3], b[2], b[5], b[1], b[4]))
+        self.report({"INFO"}, i18n.tr("Level: X %.0f…%.0f, Y %.0f…%.0f, height %.0f…%.0f", b[0], b[3], b[2], b[5], b[1], b[4]))
         return {"FINISHED"}
 
 
 class XRB_OT_pick(bpy.types.Operator):
-    """Выбрать уровень или погоду из списка, который прислал хост"""
+    """Pick a level or weather from the list sent by the host"""
     bl_idname = "xrb.pick"
-    bl_label = "Выбрать"
+    bl_label = "Pick"
     bl_property = "item"
 
     what: bpy.props.StringProperty()
@@ -133,7 +134,7 @@ class XRB_OT_pick(bpy.types.Operator):
         names = props._cache["levels" if self.what == "level" else "weathers"]
         if not names:
             names = local_list(context, self.what)     # хост не запущен — читаем gamedata сами
-        return [(n, n, "") for n in names] or [("", "(хост не запущен, gamedata не найдена)", "")]
+        return [(n, n, "") for n in names] or [("", "(host not running, gamedata not found)", "")]
 
     item: bpy.props.EnumProperty(items=_items)
 
@@ -177,7 +178,7 @@ class XRB_PT_render(bpy.types.Panel):
         row.operator("xrb.pick", text="", icon="VIEWZOOM").what = "weather"
         col.prop(s, "time")
 
-        col = lay.column(heading="Кадр")
+        col = lay.column(heading="Frame")
         col.prop(s, "viewport_scale")
         col.prop(s, "gamma")
         col.prop(s, "settle_viewport")
@@ -185,21 +186,21 @@ class XRB_PT_render(bpy.types.Panel):
         vs = context.scene.view_settings
         if vs.view_transform != "Standard" or vs.look != "None" or vs.exposure != 0.0 or vs.gamma != 1.0:
             box = col.box()
-            box.label(text="Цвет отличается от игры: вид сцены не Standard", icon="INFO")
+            box.label(text="Colors differ from the game: the view transform is not Standard", icon="INFO")
             box.operator("xrb.color_standard", icon="COLOR")
 
         box = lay.box()
-        box.label(text="аддон %s" % engine.ADDON_VERSION)
+        box.label(text=i18n.tr("add-on %s", engine.ADDON_VERSION), translate=False)
         sess = engine.current_session()
         if sess is None:
-            box.label(text="Хост не запущен", icon="RADIOBUT_OFF")
+            box.label(text="Host not running", icon="RADIOBUT_OFF")
             box.operator("xrb.start", icon="PLAY")
         else:
             icon = {"ready": "CHECKMARK", "error": "ERROR"}.get(sess.state, "TIME")
-            box.label(text="%s %s" % (sess.state, sess.message), icon=icon)
+            box.label(text=i18n.session_text(sess), icon=icon, translate=False)
             if sess.info:
-                box.label(text="движок %s, рендер %s, уровень %s" % (
-                    sess.info.get("engine", "?"), sess.info.get("renderer", "?"), sess.loaded_level or "—"))
+                box.label(text=i18n.tr("engine %s, renderer %s, level %s", sess.info.get("engine", "?"),
+                                       sess.info.get("renderer", "?"), sess.loaded_level or "—"), translate=False)
             if s.stage == "LEVEL":
                 box.operator("xrb.camera_to_level", icon="CAMERA_DATA")
             row = box.row(align=True)

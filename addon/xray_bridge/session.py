@@ -64,29 +64,29 @@ def _free_port(start):
             continue
         finally:
             s.close()
-    raise client.XrbError("нет свободного порта от %d" % start)
+    raise client.XrbError("no free port from %d", start)
 
 
 def _launch_soc(cfg):
     """Два режима: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) и с игрой ТЧ."""
     if not cfg.exe or not os.path.isfile(cfg.exe):
-        raise client.XrbError("нет файла хоста: %s (собери build.bat)" % (cfg.exe or "путь не задан"))
+        raise client.XrbError("host executable not found: %s (run build.bat)", cfg.exe or "-")
     cfg.run_port = _free_port(cfg.port)
     args = [cfg.exe, "-xrb_port", str(cfg.run_port), "-nosound", "-noprefetch"]
     if cfg.game_root:
         # игра ТЧ: её fsgame.ltx и ресурсы, свой $app_data_root$ (-overlaypath, путь без пробелов)
         cwd = cfg.game_root
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
-            raise client.XrbError("в каталоге игры нет fsgame.ltx: %s" % cwd)
+            raise client.XrbError("no fsgame.ltx in the game folder: %s", cwd)
         appdata = os.path.abspath(cfg.appdata)
         if " " in appdata:
-            raise client.XrbError("путь к appdata хоста не должен содержать пробелов (-overlaypath): %s" % appdata)
+            raise client.XrbError("the host appdata path must not contain spaces (-overlaypath): %s", appdata)
         args += ["-overlaypath", appdata.rstrip("\\/") + "\\"]
     else:
         # без игры: runtime\soc-1.0\bin\xrEngine.exe -> runtime\soc-1.0\fsgame.ltx, appdata\
         cwd = os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe)))
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
-            raise client.XrbError("нет %s — хост не из build.ps1? Укажи каталог игры" % os.path.join(cwd, "fsgame.ltx"))
+            raise client.XrbError("%s not found: host not built by build.ps1? Set the game folder", os.path.join(cwd, "fsgame.ltx"))
         appdata = os.path.join(cwd, "appdata")
     os.makedirs(appdata, exist_ok=True)
     with open(os.path.join(appdata, "user.ltx"), "w", encoding="cp1251") as f:
@@ -110,6 +110,7 @@ class Session:
         self.cfg = cfg
         self.state = self.STOPPED
         self.message = ""
+        self.msg = ("", ())
         self.info = {}                # ответ hello
         self.loaded_level = ""        # уровень, загруженный хостом
         self.process = None
@@ -137,7 +138,7 @@ class Session:
             return
         self._stop = False
         self.state = self.STARTING
-        self.message = "запуск хоста…"
+        self._set(self.STARTING, "starting host…")
         self._thread = threading.Thread(target=self._run, name="xrb-session", daemon=True)
         self._thread.start()
 
@@ -205,22 +206,24 @@ class Session:
     def call(self, cmd, **fields):
         """Синхронная команда из главного потока (кнопки UI)."""
         if not self.cli:
-            raise client.XrbError("нет соединения с хостом")
+            raise client.XrbError("no connection to the host")
         return self.cli.request(cmd, **fields)
 
     # --- рабочий поток
 
-    def _set(self, state, message=""):
+    def _set(self, state, fmt="", *args):
+        """message — английский текст (журнал); msg — (msgid, args) для перевода в интерфейсе (i18n.session_text)."""
+        self.msg = (str(fmt), args)
         self.state = state
-        self.message = message
+        self.message = (fmt % args) if args else str(fmt)
 
     def _run(self):
         try:
             if self.cfg.mode == "launch":
                 if self.cfg.profile != "soc-1.0":
-                    raise client.XrbError("профиль %s пока не поддерживается" % self.cfg.profile)
+                    raise client.XrbError("profile %s is not supported yet", self.cfg.profile)
                 self.process = _launch_soc(self.cfg)
-            self._set(self.STARTING, "подключение…")
+            self._set(self.STARTING, "connecting…")
             self.cli = client.connect(self.cfg.run_port or self.cfg.port, wait=120.0, process=self.process)
             self.info = self.cli.hello()
             self._start_console(SOC_START_CONSOLE.get(self.cfg.renderer, []))
@@ -233,7 +236,10 @@ class Session:
             self._loop()
         except Exception as e:      # noqa: BLE001 — показываем любую ошибку в UI
             if not self._stop:
-                self._set(self.ERROR, str(e))
+                if isinstance(e, client.XrbError):
+                    self._set(self.ERROR, e.fmt, *e.fargs)
+                else:
+                    self._set(self.ERROR, "%s", str(e))
                 try:
                     from .engine import log
                     log("хост: ошибка: %s" % e)
@@ -252,13 +258,13 @@ class Session:
                     log("консоль: %s -> %s" % (line, r.get("status", "?")))
                     break
                 if time.time() > t_end:
-                    raise client.XrbError("движок не знает команду '%s'" % line)
+                    raise client.XrbError("the engine does not know the command '%s'", line)
                 if self.process is not None and self.process.poll() is not None:
-                    raise client.XrbError("хост завершился (код %s) — см. лог в appdata" % self.process.returncode)
+                    raise client.XrbError("the host exited (code %s), see the log in appdata", self.process.returncode)
                 time.sleep(0.25)
 
     def _load_level(self, level):
-        self._set(self.LOADING, "загрузка уровня %s…" % level)
+        self._set(self.LOADING, "loading level %s…", level)
         self.cli.request("stage", level=level)
         t_end = time.time() + 300
         while not self._stop:
@@ -266,9 +272,9 @@ class Session:
             if st.get("level_ready") and st.get("level") == level:
                 break
             if time.time() > t_end:
-                raise client.XrbError("уровень не загрузился за 5 минут")
+                raise client.XrbError("the level did not load within 5 minutes")
             if self.process is not None and self.process.poll() is not None:
-                raise client.XrbError("хост завершился (код %s) — см. лог в appdata" % self.process.returncode)
+                raise client.XrbError("the host exited (code %s), see the log in appdata", self.process.returncode)
             time.sleep(0.5)
         with self._lock:
             self._busy_until = time.time() + 1.5
@@ -278,7 +284,7 @@ class Session:
     def set_level(self, level):
         """Сменить уровень без перезапуска хоста."""
         self.cfg.level = level
-        self._set(self.LOADING, "загрузка уровня %s…" % level)
+        self._set(self.LOADING, "loading level %s…", level)
         with self._lock:
             self._level_pending = level
         self._wake.set()
@@ -289,7 +295,7 @@ class Session:
             self._wake.wait(0.1)
             self._wake.clear()
             if self.process is not None and self.process.poll() is not None:
-                raise client.XrbError("хост завершился (код %s)" % self.process.returncode)
+                raise client.XrbError("the host exited (code %s)", self.process.returncode)
             with self._lock:
                 want, rev, busy = self._want, self._want_rev, time.time() < self._busy_until
                 consumed = self._consumed
@@ -321,7 +327,7 @@ class Session:
     def render_still(self, w, h, cam, settle=30, gamma=True, env=None):
         """Кадр для F12 через то же соединение (хост обслуживает одного клиента). Возвращает (w, h, bytes)."""
         if not self.cli or self.state != self.READY:
-            raise client.XrbError("хост не готов: %s" % (self.message or self.state))
+            raise client.XrbError("host not ready: %s", self.message or self.state)
         self._still = True
         try:
             if env:

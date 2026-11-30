@@ -18,7 +18,11 @@ assert HEADER.size == 64
 
 
 class XrbError(RuntimeError):
-    pass
+    """fmt — английская строка-msgid (переводится в интерфейсе, см. i18n.py), args — подстановки."""
+
+    def __init__(self, fmt, *args):
+        self.fmt, self.fargs = str(fmt), args
+        super().__init__(self.fmt % args if args else self.fmt)
 
 
 def _open_mapping(name, size):
@@ -73,7 +77,7 @@ class FrameMapping:
         header_size, capacity, fmt = hdr[2], hdr[3], hdr[11]
         w, h = hdr[7 + buf], hdr[9 + buf]
         if fmt != FORMAT_RGBA32F:
-            raise XrbError("shared memory: unsupported format %d" % fmt)
+            raise XrbError("shared memory: unsupported format %d", fmt)
         off = header_size + buf * capacity
         mv = memoryview(self.mm)[off:off + w * h * 16].cast("f")
         return w, h, mv
@@ -131,7 +135,7 @@ class XrbClient:
                         raise XrbError(reply.get("error", "error"))
                     return reply
             except socket.timeout:
-                raise XrbError("timeout waiting for '%s'" % cmd)
+                raise XrbError("timeout waiting for '%s'", cmd)
             finally:
                 self.sock.settimeout(None)
 
@@ -161,7 +165,7 @@ class XrbClient:
                         if not reply.get("ok", False):
                             errors.append(reply.get("error", "error"))
             except socket.timeout:
-                raise XrbError("timeout: хост не ответил на %d из %d запросов" % (len(ids), len(reqs)))
+                raise XrbError("timeout: the host did not answer %d of %d requests", len(ids), len(reqs))
             finally:
                 self.sock.settimeout(None)
         return errors
@@ -185,10 +189,10 @@ def connect(port, wait=60.0, process=None):
     last = None
     while time.time() < t_end:
         if process is not None and process.poll() is not None:
-            raise XrbError("host exited with code %s" % process.returncode)
+            raise XrbError("host exited with code %s", process.returncode)
         try:
             return XrbClient(port, timeout=2.0)
         except OSError as e:
             last = e
             time.sleep(0.25)
-    raise XrbError("can't connect to host on port %d: %s" % (port, last))
+    raise XrbError("can't connect to host on port %d: %s", port, last)

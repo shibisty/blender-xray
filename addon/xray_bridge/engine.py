@@ -10,7 +10,7 @@ from gpu_extras.presets import draw_texture_2d
 
 import os
 
-from . import coords, prefs, props, scene_sync, xray_formats
+from . import client, coords, i18n, prefs, props, scene_sync, xray_formats
 from .session import HostConfig, Session
 
 ENGINE_ID = "XRAY_BRIDGE"
@@ -48,7 +48,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.2.9"
+ADDON_VERSION = "0.3.0"
 _log_path = None
 
 
@@ -94,7 +94,7 @@ def session_for(cfg, start=True):
         gd = cfg.gamedata
         if cfg.level == STAGE_LEVEL:
             if not gd or not os.path.isdir(gd):
-                raise RuntimeError("нет gamedata хоста: %s" % gd)
+                raise client.XrbError("host gamedata not found: %s", gd)
             # уровень пишется до запуска: движок читает список файлов один раз при старте
             xray_formats.write_stage(os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground)
             log("подставка %s записана (земля %.2f)" % (os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground))
@@ -190,7 +190,7 @@ def _timer():
 
 class XRB_RenderEngine(bpy.types.RenderEngine):
     bl_idname = ENGINE_ID
-    bl_label = "X-Ray (музей)"
+    bl_label = "X-Ray (museum)"
     bl_use_preview = False
     bl_use_postprocess = False
     bl_use_eevee_viewport = False
@@ -204,21 +204,21 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         h = int(r.resolution_y * r.resolution_percentage / 100)
         cam_ob = scene.camera
         if cam_ob is None:
-            self.report({"ERROR"}, "В сцене нет камеры")
+            self.report({"ERROR"}, i18n.tr("The scene has no camera"))
             return
         if s.stage == "LEVEL" and not s.level:
-            self.report({"ERROR"}, "X-Ray: не выбран уровень (Render → X-Ray → Уровень)")
+            self.report({"ERROR"}, i18n.tr("X-Ray: no level selected (Render > X-Ray > Level)"))
             return
         # хост запускается сам (если ещё не запущен вьюпортом) и грузит уровень; ждём с отменой по Esc
         try:
             p = bpy.context.preferences.addons[prefs.ADDON_ID].preferences
         except (AttributeError, KeyError):
-            self.report({"ERROR"}, "X-Ray: нет настроек аддона")
+            self.report({"ERROR"}, i18n.tr("X-Ray: add-on preferences not found"))
             return
         try:
             sess = session_for(build_config_for(scene, p))
         except Exception as e:    # noqa: BLE001
-            self.report({"ERROR"}, "X-Ray: %s" % e)
+            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.err(e)))
             return
         want = build_config_for(scene, p).level
         log("F12: сцена %r, уровень %r, состояние %s, загружен %r" % (s.stage, want, sess.state, sess.loaded_level))
@@ -226,35 +226,35 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
                 sess.state not in (Session.ERROR, Session.STOPPED):
             if self.test_break():
                 return
-            self.update_stats("", "X-Ray: " + (sess.message or sess.state))
+            self.update_stats("", i18n.tr("X-Ray: %s", i18n.session_text(sess)))
             time.sleep(0.2)
         if sess.state != Session.READY:
             log("F12: хост не готов: %s %s" % (sess.state, sess.message))
-            self.report({"ERROR"}, "X-Ray: " + (sess.message or "хост не запустился"))
+            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.session_text(sess) if sess.message else i18n.tr("the host failed to start")))
             return
         proj = cam_ob.calc_matrix_camera(depsgraph, x=w, y=h, scale_x=r.pixel_aspect_x, scale_y=r.pixel_aspect_y)
         cam = coords.camera_from_view(cam_ob.matrix_world.inverted(), proj,
                                       cam_ob.data.clip_start, cam_ob.data.clip_end)
         if cam is None:
-            self.report({"ERROR"}, "Ортографическая камера: у X-Ray только перспектива")
+            self.report({"ERROR"}, i18n.tr("Orthographic camera: X-Ray has perspective only"))
             return
-        self.update_stats("", "X-Ray: сцена…")
+        self.update_stats("", i18n.tr("X-Ray: scene…"))
         try:
             sync_scene(depsgraph, force=True)
             log("F12: сцена отправлена, объектов %d" % len(_sync.objects if _sync else {}))
         except Exception as e:    # noqa: BLE001
             log("F12: ошибка отправки сцены: %s" % e)
-            self.report({"ERROR"}, "X-Ray: отправка сцены: %s" % e)
+            self.report({"ERROR"}, i18n.tr("X-Ray: sending the scene: %s", i18n.err(e)))
             return
-        self.update_stats("", "X-Ray: рендер %dx%d, %d кадров…" % (w, h, s.settle_final))
+        self.update_stats("", i18n.tr("X-Ray: rendering %dx%d, %d frames…", w, h, s.settle_final))
         try:
             fw, fh, data = sess.render_still(w, h, cam, settle=s.settle_final, gamma=s.gamma, env=s.env())
         except Exception as e:    # noqa: BLE001
-            self.report({"ERROR"}, "X-Ray: %s" % e)
+            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.err(e)))
             return
         px = np.frombuffer(data, np.float32)     # уже линейные (linear=1), строки снизу вверх — как Render Result
         if (fw, fh) != (w, h):
-            self.report({"WARNING"}, "X-Ray: движок отдал кадр %dx%d вместо %dx%d" % (fw, fh, w, h))
+            self.report({"WARNING"}, i18n.tr("X-Ray: the engine returned a %dx%d frame instead of %dx%d", fw, fh, w, h))
         result = self.begin_result(0, 0, fw, fh)
         result.layers[0].passes["Combined"].rect.foreach_set(px)
         self.end_result(result)
@@ -314,9 +314,9 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
 
         text = None
         if sess.state != Session.READY:
-            text = "X-Ray: " + (sess.message or sess.state)
+            text = i18n.tr("X-Ray: %s", i18n.session_text(sess))
         elif cam is None:
-            text = "X-Ray: ортографический вид не поддерживается"
+            text = i18n.tr("X-Ray: orthographic view is not supported")
         if text:
             _draw_text(text, region)
 
