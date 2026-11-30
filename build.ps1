@@ -132,7 +132,8 @@ if ($Rebuild) { $target = 'Rebuild' } else { $target = 'Build' }
 
 $log1 = Join-Path $logDir "build_engine_$Config.log"
 Info "движок и рендеры, лог: $log1"
-$t = @('xrEngine', 'xrRender_R1', 'xrRender_R2') | ForEach-Object { if ($Rebuild) { "${_}:Rebuild" } else { $_ } }
+# xrCPU_Pipe.dll движок грузит сам (LoadLibrary в CEngine::Initialize) — зависимостью в решении он не связан
+$t = @('xrEngine', 'xrCPU_Pipe', 'xrRender_R1', 'xrRender_R2') | ForEach-Object { if ($Rebuild) { "${_}:Rebuild" } else { $_ } }
 if ((Run $msbuild (@($sln, "/t:$($t -join ';')") + $common + @("/flp:LogFile=$log1;Verbosity=normal"))) -ne 0) {
     Fail "сборка движка не удалась. Пришли $log1"
 }
@@ -143,10 +144,10 @@ if ((Run $msbuild (@($proj, "/t:$target", "/p:SolutionDir=$Tree\") + $common + @
     Fail "сборка моста не удалась. Пришли $log2"
 }
 $binOut = Join-Path $Tree 'Output\Binaries'
-foreach ($f in @("$binOut\xrEngine.exe", "$binOut\xrRender_R1.dll", "$binOut\xrRender_R2.dll", "$Tree\Output\Bridge\xrGame.dll")) {
+foreach ($f in @("$binOut\xrEngine.exe", "$binOut\xrCPU_Pipe.dll", "$binOut\xrRender_R1.dll", "$binOut\xrRender_R2.dll", "$Tree\Output\Bridge\xrGame.dll")) {
     if (-not (Test-Path $f)) { Fail "после сборки нет $f" }
 }
-Ok 'xrEngine.exe, xrRender_R1.dll, xrRender_R2.dll, xrGame.dll (мост)'
+Ok 'xrEngine.exe, xrCPU_Pipe.dll, xrRender_R1.dll, xrRender_R2.dll, xrGame.dll (мост)'
 
 # ------------------------------------------------------------------------------------------------
 Step 'Раскладка runtime'
