@@ -118,10 +118,12 @@ def serve(conn, shm, state):
         msg = json.loads(line)
         data = f.read(msg["bytes"]) if msg.get("bytes") else None
         cmd, rid = msg.get("cmd"), msg.get("id")
+        if "log" in state:                                   # тесты: журнал всех команд (без данных)
+            state["log"].append(dict(msg, _data=len(data or b"")))
         reply = {"id": rid, "ok": True}
         if cmd == "hello":
             reply.update(engine="fake", proto=0, renderer="fake", level=state["level"],
-                         levels=["xrb_fake"], weathers=["default"])
+                         levels=state.get("levels", ["xrb_fake"]), weathers=["default"])
         elif cmd == "status":
             reply.update(level=state["level"], level_ready=bool(state["level"]), frame=state["frame"],
                          w=state["w"], h=state["h"], objects=len(state["objects"]))
@@ -132,6 +134,8 @@ def serve(conn, shm, state):
                 if k in msg:
                     state["cam"][k] = msg[k]
         elif cmd == "frame":
+            if state.get("frame_delay"):
+                time.sleep(state["frame_delay"])
             t0 = time.time()
             w, h = int(msg.get("w", 640)), int(msg.get("h", 360))
             state["w"], state["h"] = w, h
@@ -148,7 +152,15 @@ def serve(conn, shm, state):
         elif cmd == "quit":
             conn.sendall((json.dumps(reply) + "\n").encode())
             sys.exit(0)
-        elif cmd in ("env", "console", "object.xform"):
+        elif cmd == "light.put":
+            state.setdefault("lights", {})[msg.get("lid")] = msg
+        elif cmd == "light.remove":
+            state.setdefault("lights", {}).pop(msg.get("lid"), None)
+        elif cmd == "sun":
+            state["sun"] = None if msg.get("off") else msg
+        elif cmd == "console":
+            reply.update(known=True, status="?")
+        elif cmd in ("env", "object.xform"):
             pass
         else:
             reply = {"id": rid, "ok": False, "error": "unknown cmd '%s'" % cmd}
@@ -156,27 +168,56 @@ def serve(conn, shm, state):
             conn.sendall((json.dumps(reply) + "\n").encode())
 
 
+def new_state(levels=("xrb_fake",)):
+    return {"level": "", "frame": 0, "w": 0, "h": 0, "objects": {}, "levels": list(levels),
+            "cam": {"pos": [0, 2, -5], "dir": [0, 0, 1], "up": [0, 1, 0], "fov": 67.5}}
+
+
+def _accept_loop(srv, shm, state):
+    while True:
+        try:
+            conn, _ = srv.accept()
+        except OSError:
+            return                                           # сокет закрыт (stop)
+        conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        try:
+            serve(conn, shm, state)
+        except (ConnectionError, OSError, SystemExit):
+            pass
+        finally:
+            conn.close()
+
+
+def start(port=0):
+    """Хост в потоке этого процесса (тесты). Возвращает (порт, state, stop). state["log"] — все команды."""
+    import threading
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", port))
+    srv.listen(4)
+    port = srv.getsockname()[1]
+    shm = Shm("xrb_test_%d" % port)
+    state = new_state()
+    state["log"] = []
+    threading.Thread(target=_accept_loop, args=(srv, shm, state), daemon=True).start()
+
+    def stop():
+        srv.close()
+    return port, state, stop
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=47001)
     a = ap.parse_args()
     shm = Shm("xrb_%d" % a.port)
-    state = {"level": "", "frame": 0, "w": 0, "h": 0, "objects": {},
-             "cam": {"pos": [0, 2, -5], "dir": [0, 0, 1], "up": [0, 1, 0], "fov": 67.5}}
+    state = new_state()
     srv = socket.socket()
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", a.port))
     srv.listen(1)
     print("fake XRB host on 127.0.0.1:%d" % a.port, flush=True)
-    while True:
-        conn, _ = srv.accept()
-        conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        try:
-            serve(conn, shm, state)
-        except (ConnectionError, OSError):
-            pass
-        finally:
-            conn.close()
+    _accept_loop(srv, shm, state)
 
 
 if __name__ == "__main__":

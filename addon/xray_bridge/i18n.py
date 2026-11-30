@@ -404,10 +404,14 @@ def iface(msgid):
 def tr(fmt, *args):
     """Перевести строку-шаблон и подставить значения (подстановка — после перевода)."""
     s = bpy.app.translations.pgettext_iface(fmt) if fmt else ""
-    try:
-        return s % args if args else s
-    except (TypeError, ValueError):
-        return fmt % args if args else fmt
+    if not args:
+        return s
+    for f in (s, fmt):                       # перевод с ошибкой в подстановках — английский шаблон
+        try:
+            return f % args
+        except (TypeError, ValueError):
+            pass
+    return " ".join([str(fmt)] + [str(a) for a in args])       # интерфейс не должен падать из-за сообщения
 
 
 def err(e):

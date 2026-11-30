@@ -11,6 +11,7 @@ from gpu_extras.presets import draw_texture_2d
 import os
 
 from . import client, coords, i18n, prefs, props, scene_sync, xray_formats
+from . import session as session_mod
 from .session import HostConfig, Session
 
 ENGINE_ID = "XRAY_BRIDGE"
@@ -48,7 +49,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.3.1"
+ADDON_VERSION = "0.3.2"
 _log_path = None
 
 
@@ -62,6 +63,9 @@ def log(msg):
                 f.write(line + "\n")
         except OSError:
             pass
+
+
+session_mod.log = log          # сессия пишет в тот же журнал
 
 
 def gamedata_dir(p):

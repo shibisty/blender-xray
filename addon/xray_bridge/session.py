@@ -11,6 +11,13 @@ import time
 from . import client
 
 
+def _print_log(msg):
+    print("X-Ray:", msg)
+
+
+log = _print_log        # engine.py подменяет на журнал аддона (appdata\xrb_addon.log); тесты — без bpy
+
+
 class HostConfig:
     """Что и как запускать. Заполняется из настроек аддона и сцены (prefs.py / props.py)."""
 
@@ -242,7 +249,6 @@ class Session:
                 else:
                     self._set(self.ERROR, "%s", str(e))
                 try:
-                    from .engine import log
                     log("хост: ошибка: %s" % e)
                 except Exception:   # noqa: BLE001
                     pass
@@ -250,7 +256,6 @@ class Session:
     def _start_console(self, lines):
         """Команды рендера появляются в консоли только после создания рендера (позже hello):
         повторяем, пока хост не ответит known=true."""
-        from .engine import log
         for line in lines:
             t_end = time.time() + 60
             while True:
