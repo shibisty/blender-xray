@@ -5,6 +5,7 @@
 #include "../x_ray.h"
 #include "../Render.h"
 #include "../Environment.h"
+#include "../FBasicVisual.h"
 
 // ---------------------------------------------------------------------------------------------
 // CXrbPersistent

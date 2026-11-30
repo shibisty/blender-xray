@@ -5,6 +5,7 @@
 
 #include "../stdafx.h"			// xrEngine/stdafx.h: xrCore, d3d9, ENGINE_API = dllimport
 
+#include <mmsystem.h>				// timeGetTime: xrCore подключает его не всегда
 #include "common/xrb_server.h"	// winsock2 после windows.h: xrCore задаёт WIN32_LEAN_AND_MEAN
 #include "common/xrb_frame_shm.h"
 #include "common/xrb_json.h"

@@ -17,6 +17,10 @@ public:
 	virtual void		OnGameStart			()			{}		// базовый делает ObjectPool.prefetch — объектов игры у нас нет
 	virtual bool		CanBePaused			()			{ return false; }
 	virtual void		LoadTitle			(LPCSTR str);
+	// чистые виртуальные базового класса (у игры — через GMLib/статистику xrGame)
+	virtual void		RegisterModel		(IRender_Visual* V)	{}			// игра: материалы костей — для физики, рендеру не нужны
+	virtual float		MtlTransparent		(u32 mtl_idx)		{ return 0.f; }	// только окклюзия бликов (xr_efflensflare): без gamemtl — непрозрачно
+	virtual void		Statistics			(CGameFont* F)		{}
 };
 
 // --- уровень: геометрия, CForm, секторы и свет уровня грузит базовый IGame_Level::Load
@@ -35,6 +39,7 @@ public:
 	virtual void		net_Update			()					{}
 	virtual void		Load_GameSpecific_CFORM	(CDB::TRI* T, u32 count)	{}
 	virtual void		OnFrame				();
+	virtual void		OnEvent				(EVENT E, u64 P1, u64 P2)	{}
 };
 
 // --- HUD: рендеры зовут pHUD->Render_First/Render_Last — пусто
