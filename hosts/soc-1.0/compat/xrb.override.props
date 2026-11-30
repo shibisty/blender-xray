@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Подключается ко всем проектам дерева через /p:ForceImportAfterCppTargets (build.ps1). Файлы проектов не меняем.
      Только настройки сборки, без изменения исходного кода:
-     - без листингов .asm (/FA);
+     - без листингов .asm (/FA и /Fa): на MSVC 14.5x (VS2026) три файла xrCore с листингом на самом файле
+       падают при записи .asm (C1083 "...\xrMemory_pso_Copy.asm: Invalid argument") даже без /FA, пока задан /Fa;
      - без оптимизации всей программы (/GL + /LTCG): на новых MSVC кодогенерация при компоновке падает на файлах
        xrCore с ассемблерными вставками (C1083 "...\xrMemory_pso_Copy.asm: Invalid argument", LNK1257).
        Обычная оптимизация (/O2) остаётся. -->
@@ -9,6 +10,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AssemblerOutput>NoListing</AssemblerOutput>
+      <AssemblerListingLocation></AssemblerListingLocation>
       <WholeProgramOptimization>false</WholeProgramOptimization>
     </ClCompile>
     <Link>
@@ -23,6 +25,7 @@
     <ItemGroup>
       <ClCompile>
         <AssemblerOutput>NoListing</AssemblerOutput>
+      <AssemblerListingLocation></AssemblerListingLocation>
         <WholeProgramOptimization>false</WholeProgramOptimization>
       </ClCompile>
     </ItemGroup>
