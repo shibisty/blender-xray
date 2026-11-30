@@ -3,7 +3,7 @@
   Сборка хоста X-Ray 1.0 (ТЧ, рендеры R1/R2) одной командой на Visual Studio 2022.
 
 .DESCRIPTION
-  1. Проверяет git и Visual Studio 2022 (или новее) с C++ (MSBuild, v143, Win32).
+  1. Проверяет git и Visual Studio 2022 (или новее) с C++ (MSBuild; набор v143, а без него — самый новый: VS2026 — v145).
   2. Исходники:
        museum\soc-1.0       — xrmodder/x-ray: исходники GSC 1.0007rc1, переведённые на VS2022 (v143, Win32),
                               со своими зависимостями (DirectX SDK Aug2007 + Jun2010, boost, Xiph, OpenAL...)
@@ -85,10 +85,14 @@ $msbuild = & $vswhere -latest -products * -version '[17.0,' -requires Microsoft.
 if (-not $msbuild) { Fail "нет MSBuild в $vsPath" }
 $vsName = & $vswhere -latest -products * -version '[17.0,' -property displayName
 Ok "$vsName : $vsPath"
-$v143 = Get-ChildItem -Path (Join-Path $vsPath 'MSBuild\Microsoft\VC') -Recurse -Directory -Filter 'v143' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -like '*Win32\PlatformToolsets\v143' } | Select-Object -First 1
-if (-not $v143) { Fail 'нет набора инструментов v143 для Win32 (в Visual Studio Installer: «MSVC v143 — VS 2022 C++ x64/x86»)' }
-Ok 'набор инструментов v143 (Win32)'
+# набор инструментов: v143 (VS2022), если стоит; иначе самый новый из установленных (VS2026 — v145).
+# Проекты дерева записаны с v143 — другой подставляем свойством MSBuild /p:PlatformToolset, файлы не меняем.
+$toolsets = Get-ChildItem -Path (Join-Path $vsPath 'MSBuild\Microsoft\VC') -Recurse -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -match '\\Platforms\\Win32\\PlatformToolsets\\v(\d{3})$' -and [int]$matches[1] -ge 143 } |
+    ForEach-Object { $_.Name } | Sort-Object -Unique
+if (-not $toolsets) { Fail 'нет набора инструментов MSVC для Win32 (v143 или новее): в Visual Studio Installer — «Разработка классических приложений на C++»' }
+if ($toolsets -contains 'v143') { $Toolset = 'v143' } else { $Toolset = ($toolsets | Sort-Object { [int]$_.Substring(1) } | Select-Object -Last 1) }
+Ok "набор инструментов: $Toolset (Win32)$(if ($Toolset -ne 'v143') { ' — вместо v143 из проектов' })"
 
 # ------------------------------------------------------------------------------------------------
 Step 'Исходники'
@@ -114,7 +118,7 @@ Step "Сборка ($Config|Win32)"
 $logDir = Join-Path $Tree 'Output'
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $sln = Join-Path $Tree 'X-Ray.sln'
-$common = @("/p:Configuration=$Config", '/p:Platform=Win32', '/m', '/nologo', '/v:minimal')
+$common = @("/p:Configuration=$Config", '/p:Platform=Win32', "/p:PlatformToolset=$Toolset", '/m', '/nologo', '/v:minimal')
 if ($Rebuild) { $target = 'Rebuild' } else { $target = 'Build' }
 
 $log1 = Join-Path $logDir "build_engine_$Config.log"
