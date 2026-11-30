@@ -246,6 +246,12 @@ $game_textures$ = true|  true|  $game_data$| textures\
 [IO.File]::WriteAllText((Join-Path $Runtime 'fsgame.ltx'), ($fsgame -replace "`r?`n", "`r`n"), $Cp1251)
 Ok "runtime: $Runtime"
 
+# аддон Blender — zip для Edit > Preferences > Get Extensions > Install from Disk
+$addonZip = Join-Path (Split-Path $Runtime) 'xray_bridge.zip'
+if (Test-Path $addonZip) { Remove-Item $addonZip }
+Compress-Archive -Path (Join-Path $Root 'addon\xray_bridge\*') -DestinationPath $addonZip
+Ok "аддон: $addonZip"
+
 # ------------------------------------------------------------------------------------------------
 Step 'Итог'
 Info "Хост:   $bin\xrEngine.exe"
