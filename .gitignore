@@ -1,6 +1,7 @@
 museum/
 build/
 runtime/
+deps/
 __pycache__/
 *.pyc
 *.zip

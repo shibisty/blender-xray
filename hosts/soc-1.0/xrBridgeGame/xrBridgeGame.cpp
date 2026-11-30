@@ -1,4 +1,4 @@
-// Точка входа: фабрика классов, которую xr_3da.exe ищет в xrGame.dll (CEngineAPI::Initialize).
+// Точка входа: фабрика классов, которую xrEngine.exe ищет в xrGame.dll (CEngineAPI::Initialize).
 #include "stdafx.h"
 #include "xrb_game.h"
 #include "../std_classes.h"
@@ -26,7 +26,7 @@ extern "C" {
 	}
 };
 
-BOOL APIENTRY DllMain(HANDLE hModule, u32 ul_reason_for_call, LPVOID lpReserved)
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
 {
 	return TRUE;
 }

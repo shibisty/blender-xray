@@ -17,7 +17,7 @@ class HostConfig:
     def __init__(self):
         self.profile = "soc-1.0"
         self.mode = "launch"          # launch — запустить хост; attach — подключиться к уже запущенному
-        self.exe = ""                 # ...\binaries_xrb\xr_3da.exe
+        self.exe = ""                 # runtime\soc-1.0\bin\xrEngine.exe
         self.game_root = ""           # каталог с fsgame.ltx (игра ТЧ)
         self.appdata = ""             # отдельный $app_data_root$ хоста: user.ltx, логи
         self.port = 47001
@@ -56,7 +56,7 @@ def _launch_soc(cfg):
             raise client.XrbError("путь к appdata хоста не должен содержать пробелов (-overlaypath): %s" % appdata)
         args += ["-overlaypath", appdata.rstrip("\\/") + "\\"]
     else:
-        # без игры: runtime\soc-1.0\bin\xr_3da.exe -> runtime\soc-1.0\fsgame.ltx, appdata\
+        # без игры: runtime\soc-1.0\bin\xrEngine.exe -> runtime\soc-1.0\fsgame.ltx, appdata\
         cwd = os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe)))
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
             raise client.XrbError("нет %s — хост не из build.ps1? Укажи каталог игры" % os.path.join(cwd, "fsgame.ltx"))

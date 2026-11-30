@@ -1,0 +1,13 @@
+diff --git a/Sources/xrEngine/Envelope.cpp b/Sources/xrEngine/Envelope.cpp
+index 4ed2c2c..9e41996 100644
+--- a/Sources/xrEngine/Envelope.cpp
++++ b/Sources/xrEngine/Envelope.cpp
+@@ -102,7 +102,7 @@ BOOL CEnvelope::ScaleKeys(float from_time, float to_time, float scale_factor, fl
+             t0			= (*it)->time;
+         	(*it)->time = new_time;
+         }
+-    	for (KeyIt it; it!=keys.end(); it++){
++    	for (; it!=keys.end(); it++){
+         	float new_time = offset+(*it)->time;
+             offset		+= ((new_time-(*(it-1))->time)-((*it)->time-t0));
+         	(*it)->time = new_time;

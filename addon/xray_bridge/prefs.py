@@ -12,7 +12,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
 
     soc_exe: StringProperty(
         name="Хост ТЧ 1.0",
-        description="runtime\\soc-1.0\\bin\\xr_3da.exe из build.bat (рядом — xrGame.dll моста и рендеры R1/R2)",
+        description="runtime\\soc-1.0\\bin\\xrEngine.exe из build.bat (рядом — xrGame.dll моста и рендеры R1/R2)",
         subtype="FILE_PATH")
     soc_game_root: StringProperty(
         name="Игра ТЧ (необязательно)",
@@ -21,7 +21,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
     soc_appdata: StringProperty(
         name="Данные хоста",
         description="Только с игрой: свой $app_data_root$ хоста (user.ltx, логи), путь без пробелов. "
-                    "Пусто — каталог xrb_appdata рядом с xr_3da.exe",
+                    "Пусто — каталог xrb_appdata рядом с xrEngine.exe",
         subtype="DIR_PATH")
     mode: EnumProperty(
         name="Хост",
