@@ -234,6 +234,12 @@ if (Test-Path $sysLtx) {
             Ok 'config\system.ltx: добавлен [string_table] font_prefix'
         }
     }
+    # CRender::texture_load читает секцию [reduce_lod_texture_list] (1.0007rc1) — в 1.0006 её нет
+    if ($t -notmatch '(?m)^\[reduce_lod_texture_list\]') {
+        $t = $t.TrimEnd("`r", "`n") + "`r`n`r`n[reduce_lod_texture_list]`t; xrb: секция движка 1.0007rc1, в конфиге 1.0006 её нет`r`n"
+        [IO.File]::WriteAllText($sysLtx, $t, $Cp1251)
+        Ok 'config\system.ltx: добавлена пустая [reduce_lod_texture_list]'
+    }
 }
 # шейдеры HLSL и *.s — под этот движок (GSC 1.0007rc1), поверх шейдеров игры
 New-Item -ItemType Directory -Force (Join-Path $gd 'shaders') | Out-Null
