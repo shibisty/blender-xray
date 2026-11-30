@@ -9,4 +9,12 @@
       <AssemblerOutput>NoListing</AssemblerOutput>
     </ClCompile>
   </ItemDefinitionGroup>
+  <!-- у части файлов (xrCore: xrMemory_pso_*) листинг задан на самом файле — снимаем и там, перед компиляцией -->
+  <Target Name="XrbNoAsmListing" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile>
+        <AssemblerOutput>NoListing</AssemblerOutput>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
 </Project>
