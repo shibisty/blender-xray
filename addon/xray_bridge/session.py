@@ -116,6 +116,7 @@ class Session:
         self.process = None
         self.cli = None
         self._lock = threading.Lock()
+        self._frame_lock = threading.Lock()
         self._wake = threading.Event()
         self._stop = False
         self._thread = None
@@ -308,11 +309,14 @@ class Session:
                 continue
             if rev == sent_rev and not busy:
                 continue
-            if want["env"] is not None and want["env"] != sent_env:
-                self.cli.request("env", **want["env"])
-                sent_env = want["env"]
-            self.cli.send("camera", **want["cam"])
-            w, h, mv, reply = self.cli.frame(want["w"], want["h"], settle=want["settle"], gamma=want["gamma"])
+            with self._frame_lock:                   # кадр вьюпорта и кадр F12 не перебивают друг друга
+                if self._still:
+                    continue
+                if want["env"] is not None and want["env"] != sent_env:
+                    self.cli.request("env", **want["env"])
+                    sent_env = want["env"]
+                self.cli.send("camera", **want["cam"])
+                w, h, mv, reply = self.cli.frame(want["w"], want["h"], settle=want["settle"], gamma=want["gamma"])
             with self._lock:
                 self._frame = (w, h, mv, reply)
                 self._frame_rev += 1
@@ -330,6 +334,16 @@ class Session:
             raise client.XrbError("host not ready: %s", self.message or self.state)
         self._still = True
         try:
+            with self._frame_lock:
+                return self._render_still(w, h, cam, settle, gamma, env)
+        finally:
+            self._still = False
+            with self._lock:
+                self._busy_until = time.time() + 1.5     # вьюпорт: вернуть свою камеру и размер
+            self._wake.set()
+
+    def _render_still(self, w, h, cam, settle, gamma, env):
+        if True:
             if env:
                 self.cli.request("env", **env)
             self.cli.send("camera", **cam)
@@ -337,8 +351,3 @@ class Session:
             data = bytes(mv)
             del mv
             return fw, fh, data
-        finally:
-            self._still = False
-            with self._lock:
-                self._busy_until = time.time() + 1.5     # вьюпорт: вернуть свою камеру и размер
-            self._wake.set()

@@ -31,6 +31,8 @@ class SceneSync:
     def __init__(self, gamedata):
         self.gamedata = gamedata
         self.sun = None                 # отправленное солнце (None — из погоды)
+        self.n_obj = -1                 # видимых не-ламп после полного прохода (engine.sync_scene)
+        self.light_inst = set()         # лампы из инстансов коллекций — их видит только полный проход
         self._sun_frame = None
         self.lock = threading.Lock()    # F12 (поток рендера) и вьюпорт (главный поток) не синхронизируют вместе
         self.image_names = {}           # (имя, путь, размер) -> имя текстуры: не конвертировать повторно
@@ -179,6 +181,8 @@ class SceneSync:
             if ob.type == "LIGHT":
                 lid = _oid(key)
                 seen_l.add(lid)
+                if inst.is_instance:
+                    self.light_inst.add(lid)
                 self._sync_light(cli, lid, ob, inst.matrix_world)
                 continue
             if ob.type not in ("MESH", "CURVE", "SURFACE", "META", "FONT"):
@@ -232,12 +236,8 @@ class SceneSync:
         for lid in [l for l in self.lights if l not in seen_l]:
             cli.send("light.remove", lid=lid)
             del self.lights[lid]
-        if self._sun_frame != self.sun:
-            if self._sun_frame is None:
-                cli.request("sun", off=1)
-            else:
-                cli.request("sun", **self._sun_frame)
-            self.sun = self._sun_frame
+        self.light_inst &= seen_l
+        self._send_sun(cli)
         t_end = time.perf_counter()
         if puts or t_end - t_all > 1.0:
             log("sync: объектов %d (отправлено %d, уникальных мешей %d, треугольников %d, %.1f МБ); "
@@ -245,6 +245,30 @@ class SceneSync:
                     len(seen), len(puts), len(by_mesh), tris, sum(len(p[1]) for p in puts) / 1048576.0,
                     t_mesh - self.t_tex, self.t_tex, t_ogf, t_end - t_send, t_end - t_all))
         return len(puts)
+
+    def sync_lights(self, cli, depsgraph):
+        """Быстрый проход, когда поменялись только лампы: без обхода 1000+ экземпляров мешей."""
+        with self.lock:
+            self._sun_frame = None
+            seen = set()
+            for ob in depsgraph.objects:
+                if ob.type != "LIGHT":
+                    continue
+                lid = _oid(ob.name)
+                seen.add(lid)
+                self._sync_light(cli, lid, ob, ob.matrix_world)
+            for lid in [l for l in self.lights if l not in seen and l not in self.light_inst]:
+                cli.send("light.remove", lid=lid)
+                del self.lights[lid]
+            self._send_sun(cli)
+
+    def _send_sun(self, cli):
+        if self._sun_frame != self.sun:
+            if self._sun_frame is None:
+                cli.send("sun", off=1)
+            else:
+                cli.send("sun", **self._sun_frame)
+            self.sun = self._sun_frame
 
     def _sync_light(self, cli, lid, ob, mw):
         L = ob.data
@@ -271,7 +295,7 @@ class SceneSync:
             "shadow": 1 if L.use_shadow else 0,
         }
         if self.lights.get(lid) != p:
-            cli.request("light.put", lid=lid, **p)
+            cli.send("light.put", lid=lid, **p)                     # без ожидания: перетаскивание лампы не ждёт кадр
             self.lights[lid] = p
 
 

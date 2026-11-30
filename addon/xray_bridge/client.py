@@ -84,90 +84,128 @@ class FrameMapping:
 
 
 class XrbClient:
-    """Одно соединение с хостом. Запросы с id ждут ответа; потокобезопасно."""
+    """Одно соединение с хостом, потокобезопасно.
+
+    Ответы читает отдельный поток и раздаёт по id: долгий запрос (кадр с адаптацией R2) не блокирует
+    другие команды — сдвиг лампы уходит в хост сразу, а не после готового кадра."""
 
     def __init__(self, port, host="127.0.0.1", timeout=5.0):
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.sock.settimeout(None)
         self._rfile = self.sock.makefile("rb")
-        self._lock = threading.Lock()
+        self._wlock = threading.Lock()          # запись в сокет
+        self._plock = threading.Lock()          # _pending, _next_id
+        self._pending = {}                      # id -> [Event, ответ]
+        self._closed = None                     # причина обрыва
         self._next_id = 1
         self.frames = FrameMapping()
+        self._reader = threading.Thread(target=self._read_loop, name="xrb-reader", daemon=True)
+        self._reader.start()
 
     def close(self):
         try:
-            self.sock.close()
+            self.sock.shutdown(socket.SHUT_RDWR)     # будит поток чтения
         except OSError:
             pass
+        for f in (self._rfile, self.sock):
+            try:
+                f.close()
+            except OSError:
+                pass
         self.frames.close()
+
+    def _read_loop(self):
+        try:
+            while True:
+                line = self._rfile.readline()
+                if not line:
+                    break
+                try:
+                    reply = json.loads(line.decode("utf-8", "replace"))
+                except ValueError:
+                    continue
+                with self._plock:
+                    slot = self._pending.pop(reply.get("id"), None)
+                if slot is not None:
+                    slot[1] = reply
+                    slot[0].set()
+        except OSError:
+            pass
+        with self._plock:
+            self._closed = "host closed connection"
+            pending, self._pending = self._pending, {}
+        for slot in pending.values():
+            slot[0].set()
 
     def _send(self, msg, data=None):
         if data is not None:
             msg["bytes"] = len(data)
         line = (json.dumps(msg, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")
-        self.sock.sendall(line if data is None else line + bytes(data))
+        with self._wlock:
+            self.sock.sendall(line if data is None else line + bytes(data))
+
+    def _register(self):
+        with self._plock:
+            if self._closed:
+                raise XrbError(self._closed)
+            rid = self._next_id
+            self._next_id += 1
+            slot = [threading.Event(), None]
+            self._pending[rid] = slot
+            return rid, slot
 
     def send(self, cmd, data=None, **fields):
         """Команда без ответа."""
         fields["cmd"] = cmd
-        with self._lock:
-            self._send(fields, data)
+        self._send(fields, data)
 
     def request(self, cmd, data=None, timeout=30.0, **fields):
         """Команда с ответом; бросает XrbError при ok=false."""
-        with self._lock:
-            rid = self._next_id
-            self._next_id += 1
-            fields["cmd"] = cmd
-            fields["id"] = rid
+        rid, slot = self._register()
+        fields["cmd"] = cmd
+        fields["id"] = rid
+        try:
             self._send(fields, data)
-            self.sock.settimeout(timeout)
-            try:
-                while True:
-                    line = self._rfile.readline()
-                    if not line:
-                        raise XrbError("host closed connection")
-                    reply = json.loads(line.decode("utf-8", "replace"))
-                    if reply.get("id") != rid:
-                        continue        # ответ на «потерянный» прошлый запрос
-                    if not reply.get("ok", False):
-                        raise XrbError(reply.get("error", "error"))
-                    return reply
-            except socket.timeout:
-                raise XrbError("timeout waiting for '%s'", cmd)
-            finally:
-                self.sock.settimeout(None)
+        except OSError as e:
+            with self._plock:
+                self._pending.pop(rid, None)
+            raise XrbError("host closed connection") from e
+        if not slot[0].wait(timeout):
+            with self._plock:
+                self._pending.pop(rid, None)
+            raise XrbError("timeout waiting for '%s'", cmd)
+        reply = slot[1]
+        if reply is None:
+            raise XrbError("host closed connection")
+        if not reply.get("ok", False):
+            raise XrbError(reply.get("error", "error"))
+        return reply
 
     def pipeline(self, reqs, timeout=300.0):
         """Пачка запросов без ожидания каждого: reqs = [(cmd, data, fields)]. Возвращает список ошибок."""
-        errors = []
-        with self._lock:
-            ids = set()
-            for cmd, data, fields in reqs:
-                rid = self._next_id
-                self._next_id += 1
-                f = dict(fields)
-                f["cmd"] = cmd
-                f["id"] = rid
-                self._send(f, data)
-                ids.add(rid)
-            self.sock.settimeout(timeout)
-            try:
-                while ids:
-                    line = self._rfile.readline()
-                    if not line:
-                        raise XrbError("host closed connection")
-                    reply = json.loads(line.decode("utf-8", "replace"))
-                    rid = reply.get("id")
-                    if rid in ids:
-                        ids.discard(rid)
-                        if not reply.get("ok", False):
-                            errors.append(reply.get("error", "error"))
-            except socket.timeout:
-                raise XrbError("timeout: the host did not answer %d of %d requests", len(ids), len(reqs))
-            finally:
-                self.sock.settimeout(None)
+        slots = []
+        for cmd, data, fields in reqs:
+            rid, slot = self._register()
+            f = dict(fields)
+            f["cmd"] = cmd
+            f["id"] = rid
+            self._send(f, data)
+            slots.append((rid, slot))
+        t_end = time.time() + timeout
+        errors, left = [], 0
+        for rid, slot in slots:
+            if not slot[0].wait(max(0.0, t_end - time.time())):
+                with self._plock:
+                    self._pending.pop(rid, None)
+                left += 1
+                continue
+            if slot[1] is None:
+                raise XrbError("host closed connection")
+            if not slot[1].get("ok", False):
+                errors.append(slot[1].get("error", "error"))
+        if left:
+            raise XrbError("timeout: the host did not answer %d of %d requests", left, len(reqs))
         return errors
 
     # --- удобные обёртки

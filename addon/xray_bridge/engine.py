@@ -48,7 +48,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.3.0"
+ADDON_VERSION = "0.3.1"
 _log_path = None
 
 
@@ -117,18 +117,28 @@ def current_session():
 
 _dirty_full = True      # перепроверить геометрию всех объектов
 _dirty_geom = set()     # имена объектов, у которых поменялась геометрия
+_dirty_other = True     # поменялось что-то кроме ламп (матрицы объектов, видимость, состав сцены)
 
 
 def mark_updates(depsgraph):
     """Что поменялось по depsgraph.updates: перемещение — только матрицы, правка меша — только этот объект."""
-    global _dirty_full, _sync_dirty
+    global _dirty_full, _sync_dirty, _dirty_other
     _sync_dirty = True
     for u in depsgraph.updates:
         idt = u.id
+        if isinstance(idt, bpy.types.Light):
+            continue                                             # параметры лампы — быстрый проход
         if isinstance(idt, bpy.types.Object):
-            if u.is_updated_geometry and idt.type != "LIGHT":
+            if idt.type == "LIGHT":
+                continue
+            _dirty_other = True
+            if u.is_updated_geometry:
                 _dirty_geom.add(idt.name)
-        elif isinstance(idt, bpy.types.Mesh):
+            continue
+        if isinstance(idt, (bpy.types.Scene, bpy.types.ViewLayer)):
+            continue                     # приходит почти с любым изменением; видимость объектов проверит sync_scene
+        _dirty_other = True                                      # коллекции, меши, материалы — полный (без мешей) проход
+        if isinstance(idt, bpy.types.Mesh):
             orig = idt.original
             _dirty_geom.update(o.name for o in depsgraph.objects if o.type == "MESH" and o.data.original == orig)
         elif isinstance(idt, (bpy.types.Material, bpy.types.Image, bpy.types.NodeTree)):
@@ -137,16 +147,22 @@ def mark_updates(depsgraph):
 
 def sync_scene(depsgraph, force=False):
     """Отправить сцену хосту (меши, лампы). Только когда хост готов. force — полная перепроверка (F12)."""
-    global _sync_dirty, _dirty_full
+    global _sync_dirty, _dirty_full, _dirty_other
     sess = _session
     if sess is None or sess.state != Session.READY or _sync is None or not sess.cli:
         return False
     if not (force or _sync_dirty):
         return False
     dirty = None if (force or _dirty_full or not _sync.objects) else set(_dirty_geom)
-    _sync.sync(sess.cli, depsgraph, dirty=dirty)
+    n_obj = sum(1 for o in depsgraph.objects if o.type != "LIGHT")     # скрыли/показали объект — полный проход
+    if dirty is not None and not dirty and not _dirty_other and n_obj == _sync.n_obj:
+        _sync.sync_lights(sess.cli, depsgraph)                  # двигали/меняли только лампы
+    else:
+        _sync.sync(sess.cli, depsgraph, dirty=dirty)
+        _sync.n_obj = n_obj
     _sync_dirty = False
     _dirty_full = False
+    _dirty_other = False
     _dirty_geom.clear()
     return True
 
