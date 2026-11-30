@@ -4,6 +4,7 @@
 """
 import hashlib
 import math
+import time
 import os
 import zlib
 
@@ -28,6 +29,8 @@ def _oid(name):
 class SceneSync:
     def __init__(self, gamedata):
         self.gamedata = gamedata
+        self.image_names = {}           # (имя, путь, размер) -> имя текстуры: не конвертировать повторно
+        self.t_tex = 0.0
         self.objects = {}          # oid -> (geom_hash, xform)
         self.lights = {}           # lid -> params
         self.textures = set()      # уже записанные имена текстур
@@ -70,6 +73,14 @@ class SceneSync:
         return name
 
     def _image(self, img):
+        key = (img.name, img.filepath_raw, tuple(img.size))
+        if not img.is_dirty and key in self.image_names:
+            return self.image_names[key]
+        name = self._image_convert(img)
+        self.image_names[key] = name
+        return name
+
+    def _image_convert(self, img):
         w, h = img.size
         px = np.empty(w * h * 4, np.float32)
         img.pixels.foreach_get(px)
@@ -118,15 +129,15 @@ class SceneSync:
                                  np.stack([uv[:, 0], 1.0 - uv[:, 1]], axis=1)], axis=1)
             parts = []
             mats = ob.material_slots
+            vx = vx.astype(np.float32)
             for mi in np.unique(tm):
                 loops = tl[tm == mi].reshape(-1)
-                used, inv = np.unique(loops, return_inverse=True)
-                verts = [tuple(r) for r in vx[used].tolist()]
-                idx = inv.astype(np.int64).tolist()
                 mat = mats[mi].material if mi < len(mats) else None
+                t0 = time.perf_counter()
                 tex = self._texture_for(mat)
+                self.t_tex += time.perf_counter() - t0
                 sh = str(mat.get("xray_shader", DEFAULT_SHADER)) if mat else DEFAULT_SHADER
-                for v, i in xf.split_u16(verts, idx):
+                for v, i in xf.split_u16(vx, loops):
                     parts.append((tex, sh, v, i))
             return parts
         finally:
@@ -135,8 +146,17 @@ class SceneSync:
     # --- синхронизация ------------------------------------------------------------------------
 
     def sync(self, cli, depsgraph):
-        """Отправить изменившееся. Возвращает число отправленных объектов."""
-        seen, seen_l, sent = set(), set(), 0
+        """Отправить изменившееся. Возвращает число отправленных объектов.
+
+        Сначала собирается всё (меши -> OGF, текстуры -> DDS), потом object.put уходят пачкой без ожидания
+        ответа на каждый: хост разбирает очередь раз в кадр, и запрос-ответ на объект стоил бы кадр движка."""
+        from .engine import log
+        t_all = time.perf_counter()
+        self.t_tex = 0.0
+        t_mesh = t_ogf = 0.0
+        seen, seen_l = set(), set()
+        puts, by_mesh = [], {}
+        tris = 0
         for inst in depsgraph.object_instances:
             ob = inst.object
             if inst.is_instance:
@@ -153,27 +173,54 @@ class SceneSync:
             oid = _oid(key)
             seen.add(oid)
             xform = coords.matrix(inst.matrix_world)
-            parts = self._mesh_parts(ob)
-            if not parts:
+            # одинаковые меши (связанные копии, инстансы) собираем один раз за проход
+            mkey = ob.data.as_pointer() if ob.type == "MESH" and not ob.modifiers else None
+            if mkey is not None and mkey in by_mesh:
+                ogf, h = by_mesh[mkey]
+            else:
+                t0 = time.perf_counter()
+                parts = self._mesh_parts(ob)
+                t1 = time.perf_counter()
+                ogf = xf.ogf_model(parts) if parts else None
+                t_ogf += time.perf_counter() - t1
+                t_mesh += t1 - t0
+                h = hashlib.sha1(ogf).digest() if ogf else None
+                if parts:
+                    tris += sum(len(p[3]) for p in parts) // 3
+                if mkey is not None:
+                    by_mesh[mkey] = (ogf, h)
+            if ogf is None:
                 continue
-            ogf = xf.ogf_model(parts)
-            h = hashlib.sha1(ogf).digest()
             old = self.objects.get(oid)
             if old is None or old[0] != h:
-                cli.request("object.put", data=ogf, oid=oid, xform=xform, rescan=1 if self.new_textures else 0)
-                self.new_textures = False
+                puts.append((oid, ogf, xform))
                 self.objects[oid] = (h, xform)
-                sent += 1
             elif old[1] != xform:
                 cli.send("object.xform", oid=oid, xform=xform)
                 self.objects[oid] = (h, xform)
+        t_send = time.perf_counter()
+        reqs = []
+        for n, (oid, ogf, xform) in enumerate(puts):
+            fields = {"oid": oid, "xform": xform, "rescan": 1 if (n == 0 and self.new_textures) else 0}
+            reqs.append(("object.put", ogf, fields))
+        if reqs:
+            errors = cli.pipeline(reqs, timeout=600.0)
+            self.new_textures = False
+            for e in errors[:5]:
+                log("object.put: %s" % e)
         for oid in [o for o in self.objects if o not in seen]:
             cli.send("object.remove", oid=oid)
             del self.objects[oid]
         for lid in [l for l in self.lights if l not in seen_l]:
             cli.send("light.remove", lid=lid)
             del self.lights[lid]
-        return sent
+        t_end = time.perf_counter()
+        if puts or t_end - t_all > 1.0:
+            log("sync: объектов %d (отправлено %d, уникальных мешей %d, треугольников %d, %.1f МБ); "
+                "меши %.1f с (из них текстуры %.1f с), OGF %.1f с, хост %.1f с, всего %.1f с" % (
+                    len(seen), len(puts), len(by_mesh), tris, sum(len(p[1]) for p in puts) / 1048576.0,
+                    t_mesh - self.t_tex, self.t_tex, t_ogf, t_end - t_send, t_end - t_all))
+        return len(puts)
 
     def _sync_light(self, cli, lid, ob, mw):
         L = ob.data

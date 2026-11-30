@@ -84,11 +84,14 @@ def write_stage(level_dir, ground_y, extent=10000.0):
 # --- OGF модели -----------------------------------------------------------------------------------
 
 def ogf_mesh_part(texture, shader, verts, indices):
-    """verts: список (px,py,pz, nx,ny,nz, u,v) в X-Ray; indices: u16, уже в порядке обхода X-Ray."""
-    xs, ys, zs = [v[0] for v in verts], [v[1] for v in verts], [v[2] for v in verts]
-    bmin, bmax = (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
-    vb = struct.pack("<II", D3DFVF_XYZ_NORMAL_TEX1, len(verts)) + b"".join(struct.pack("<8f", *v) for v in verts)
-    ib = struct.pack("<I", len(indices)) + struct.pack("<%dH" % len(indices), *indices)
+    """verts: numpy float32 (N, 8) — px,py,pz, nx,ny,nz, u,v в X-Ray; indices: numpy uint16, обход X-Ray."""
+    import numpy as np
+    verts = np.ascontiguousarray(verts, dtype=np.float32)
+    indices = np.ascontiguousarray(indices, dtype=np.uint16)
+    bmin = tuple(float(x) for x in verts[:, :3].min(axis=0))
+    bmax = tuple(float(x) for x in verts[:, :3].max(axis=0))
+    vb = struct.pack("<II", D3DFVF_XYZ_NORMAL_TEX1, len(verts)) + verts.tobytes()
+    ib = struct.pack("<I", len(indices)) + indices.tobytes()
     return (chunk(OGF_HEADER, ogf_header(MT_NORMAL, bmin, bmax)) +
             chunk(OGF_TEXTURE, texture.encode("cp1251") + b"\0" + shader.encode("cp1251") + b"\0") +
             chunk(OGF_VERTICES, vb) +
@@ -97,7 +100,7 @@ def ogf_mesh_part(texture, shader, verts, indices):
 
 def ogf_model(parts):
     """parts: [(texture, shader, verts, indices)]. Одна часть — MT_NORMAL, несколько — MT_HIERRARHY (как SDK)."""
-    built = [ogf_mesh_part(*p) for p in parts if p[3]]
+    built = [ogf_mesh_part(*p) for p in parts if len(p[3])]
     if not built:
         return None
     if len(built) == 1:
@@ -108,24 +111,21 @@ def ogf_model(parts):
     return chunk(OGF_HEADER, ogf_header(MT_HIERRARHY, bmin, bmax)) + chunk(OGF_CHILDREN, children)
 
 
-def split_u16(verts, indices):
-    """OGF индексирует u16: части больше 65535 вершин режутся по треугольникам."""
-    if len(verts) <= 65535:
-        return [(verts, indices)]
-    out, remap, cv, ci = [], {}, [], []
-    for t in range(0, len(indices), 3):
-        tri = indices[t:t + 3]
-        need = sum(1 for i in tri if i not in remap)
-        if len(cv) + need > 65535:
-            out.append((cv, ci))
-            remap, cv, ci = {}, [], []
-        for i in tri:
-            if i not in remap:
-                remap[i] = len(cv)
-                cv.append(verts[i])
-            ci.append(remap[i])
-    if ci:
-        out.append((cv, ci))
+U16_TRIS = 65535 // 3       # столько треугольников гарантированно умещается в u16-индексы
+
+
+def split_u16(vx, loops):
+    """vx: (L, 8) атрибуты по углам; loops: (T*3,) индексы углов. Возвращает [(verts, u16 indices)];
+    части больше 65535 вершин режутся по треугольникам (numpy, без циклов по вершинам)."""
+    import numpy as np
+    used, inv = np.unique(loops, return_inverse=True)
+    if len(used) <= 65535:
+        return [(vx[used], inv.astype(np.uint16))]
+    out = []
+    for t0 in range(0, len(loops), U16_TRIS * 3):
+        part = loops[t0:t0 + U16_TRIS * 3]
+        u, i = np.unique(part, return_inverse=True)
+        out.append((vx[u], i.astype(np.uint16)))
     return out
 
 

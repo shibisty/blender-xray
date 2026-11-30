@@ -135,6 +135,37 @@ class XrbClient:
             finally:
                 self.sock.settimeout(None)
 
+    def pipeline(self, reqs, timeout=300.0):
+        """Пачка запросов без ожидания каждого: reqs = [(cmd, data, fields)]. Возвращает список ошибок."""
+        errors = []
+        with self._lock:
+            ids = set()
+            for cmd, data, fields in reqs:
+                rid = self._next_id
+                self._next_id += 1
+                f = dict(fields)
+                f["cmd"] = cmd
+                f["id"] = rid
+                self._send(f, data)
+                ids.add(rid)
+            self.sock.settimeout(timeout)
+            try:
+                while ids:
+                    line = self._rfile.readline()
+                    if not line:
+                        raise XrbError("host closed connection")
+                    reply = json.loads(line.decode("utf-8", "replace"))
+                    rid = reply.get("id")
+                    if rid in ids:
+                        ids.discard(rid)
+                        if not reply.get("ok", False):
+                            errors.append(reply.get("error", "error"))
+            except socket.timeout:
+                raise XrbError("timeout: хост не ответил на %d из %d запросов" % (len(ids), len(reqs)))
+            finally:
+                self.sock.settimeout(None)
+        return errors
+
     # --- удобные обёртки
 
     def hello(self):
