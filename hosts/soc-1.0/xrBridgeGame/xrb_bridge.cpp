@@ -105,7 +105,28 @@ void CXrbBridge::OnFrame()
 		if (m_env_time_set) g_pGamePersistent->Environment().SetGameTime(m_env_time_sec, m_env_time_factor);
 	}
 
+	drop_stale_parallel();
+
 	if (m_quit) { m_quit = false; Console->Execute("quit"); }
+}
+
+// R2 (CRender::OnFrame, приоритет выше нашего) ставит в seqParallel Details->MT_CALC и HOM.MT_RENDER
+// с текущим указателем. Если уровень загрузился позже в этом же кадре (наш stage), в очереди остаётся
+// делегат с this == NULL, а MT_CALC уже видит RImplementation.Details != 0 и падает (AV по [0+0x440]).
+// В игре загрузка идёт через экран загрузки и так не совпадает. Выкидываем такие делегаты до старта
+// второго потока (он стартует после seqFrame). Раскладка FastDelegate0: [m_pthis, m_pFunction].
+void CXrbBridge::drop_stale_parallel()
+{
+	typedef fastdelegate::FastDelegate0<> dlg;
+	static_assert(sizeof(dlg) == 2 * sizeof(void*), "FastDelegate0 layout");
+	xr_vector<dlg>& q = Device.seqParallel;
+	for (u32 i = 0; i < q.size(); )
+	{
+		void* self = *reinterpret_cast<void* const*>(&q[i]);
+		if (self == 0) { q.erase(q.begin() + i); ++m_dropped_parallel; }
+		else ++i;
+	}
+	if (m_dropped_parallel && !m_dropped_logged) { Msg("* [xrb] dropped stale MT delegate(s) with this==NULL"); m_dropped_logged = true; }
 }
 
 void CXrbBridge::OnRender()

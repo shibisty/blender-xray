@@ -24,6 +24,9 @@ private:
 	xrb_frame_shm		m_shm;
 	bool				m_show_window;
 	bool				m_quit;
+	u32					m_dropped_parallel = 0;
+	bool				m_dropped_logged = false;
+	void				drop_stale_parallel();
 
 	// камера (пространство X-Ray)
 	bool				m_cam_set;
