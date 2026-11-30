@@ -218,6 +218,23 @@ if ($gameData) {
     if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
     Copy-Item -Recurse (Join-Path $Gsc 'trunk\resources\config') $dst
 }
+# правки копии конфигов 1.0006 под движок 1.0007rc1 (игра не меняется):
+# CGameFont::Initialize читает [string_table] font_prefix — в System.ltx 1.0006 ключа нет (fatal «Can't find variable»)
+$sysLtx = Join-Path $gd 'config\system.ltx'
+if (Test-Path $sysLtx) {
+    $t = [IO.File]::ReadAllText($sysLtx, $Cp1251)
+    $m = [regex]::Match($t, '(?m)^\[string_table\][^\r\n]*\r?\n')
+    if ($m.Success) {
+        $rest = $t.Substring($m.Index + $m.Length)
+        $next = [regex]::Match($rest, '(?m)^\[')
+        $block = if ($next.Success) { $rest.Substring(0, $next.Index) } else { $rest }
+        if ($block -notmatch '(?m)^\s*font_prefix\s*=') {
+            $t = $t.Insert($m.Index + $m.Length, "font_prefix`t`t= ; xrb: ключ движка 1.0007rc1, в конфиге 1.0006 его нет`r`n")
+            [IO.File]::WriteAllText($sysLtx, $t, $Cp1251)
+            Ok 'config\system.ltx: добавлен [string_table] font_prefix'
+        }
+    }
+}
 # шейдеры HLSL и *.s — под этот движок (GSC 1.0007rc1), поверх шейдеров игры
 New-Item -ItemType Directory -Force (Join-Path $gd 'shaders') | Out-Null
 Copy-Item -Recurse -Force (Join-Path $Gsc 'trunk\resources\shaders\*') (Join-Path $gd 'shaders')
