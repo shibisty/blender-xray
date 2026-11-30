@@ -36,8 +36,10 @@ June 2010), а релизный ТЧ — через свою, более ран�
 
 1. **Проверка:** git; Visual Studio 2022 или новее с C++ (`vswhere`), MSBuild, набор инструментов **v143 Win32**.
    Больше ничего ставить не нужно: DirectX SDK и прочие зависимости — в дереве.
-2. **Исходники:** `museum\soc-1.0` (xrmodder, `2472299`) и `museum\soc-1.0-gsc` (GSC `ff6e880`, только
-   `trunk/resources`); каждый запуск — `checkout -f` + `clean` (сборка в `Output\` не стирается).
+2. **Исходники — подмодули git** (коммиты закреплены в репозитории, `.gitmodules`): `museum\soc-1.0` —
+   xrmodder `2472299`, `museum\soc-1.0-gsc` — GSC `ff6e880` (целиком: шейдеры и конфиги из `trunk/resources`,
+   оригинал для сверки, xrLC для запекания). Каждый запуск — `submodule update --init --force` и сброс прошлых
+   правок (`reset --hard` + `clean`; `Output\` остаётся).
 3. **Правки:** `hosts\soc-1.0\patches\*.patch` (`git apply`); мост — в `Sources\xrEngine\xrBridgeGame`.
 4. **Сборка:** `MSBuild X-Ray.sln /t:xrEngine;xrRender_R1;xrRender_R2` (зависимости по решению), затем
    `xrBridgeGame.vcxproj` → `Output\Bridge\xrGame.dll`. Логи — `museum\soc-1.0\Output\build_*.log`.

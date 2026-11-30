@@ -1,0 +1,6 @@
+[submodule "museum/soc-1.0"]
+	path = museum/soc-1.0
+	url = https://github.com/xrmodder/x-ray
+[submodule "museum/soc-1.0-gsc"]
+	path = museum/soc-1.0-gsc
+	url = https://github.com/OpenXRay/xray

@@ -4,12 +4,13 @@
 
 .DESCRIPTION
   1. Проверяет git и Visual Studio 2022 (или новее) с C++ (MSBuild; набор v143, а без него — самый новый: VS2026 — v145).
-  2. Исходники:
+  2. Исходники — подмодули git (коммиты закреплены в этом репозитории):
        museum\soc-1.0       — xrmodder/x-ray: исходники GSC 1.0007rc1, переведённые на VS2022 (v143, Win32),
                               со своими зависимостями (DirectX SDK Aug2007 + Jun2010, boost, Xiph, OpenAL...)
                               в Sources\Externals. Код рендеров совпадает с GSC (сверка — doc\soc-1.0.md).
-       museum\soc-1.0-gsc   — OpenXRay/xray, коммит GSC ff6e880, только trunk\resources: шейдеры и конфиги.
-     Каждый запуск возвращает деревья к закреплённым коммитам (checkout -f + clean), Output\ не трогается.
+       museum\soc-1.0-gsc   — OpenXRay/xray, коммит GSC ff6e880: шейдеры и конфиги (trunk\resources),
+                              оригинал для сверки и xrLC для запекания.
+     Каждый запуск: submodule update + сброс правок (reset --hard, clean), Output\ не трогается.
   3. Накладывает свои правки (hosts\soc-1.0\patches) и кладёт мост xrBridgeGame в дерево.
   4. Собирает xrEngine.exe, xrRender_R1.dll, xrRender_R2.dll (+ зависимости) и мост (xrGame.dll).
   5. Раскладывает runtime\soc-1.0: bin\, gamedata\ (шейдеры и конфиги GSC), fsgame.ltx, appdata\.
@@ -34,11 +35,6 @@ $Gsc     = Join-Path $Museum 'soc-1.0-gsc'
 $Runtime = Join-Path $Root 'runtime\soc-1.0'
 $Cp1251  = [Text.Encoding]::GetEncoding(1251)
 
-$TreeRepo   = 'https://github.com/xrmodder/x-ray'
-$TreeCommit = '24722995ca7a79b4aea80d05ee4217e2979d5439'    # 18.05.2025, "Update"
-$GscRepo    = 'https://github.com/OpenXRay/xray'
-$GscCommit  = 'ff6e880'                                     # GSC "Patch 1.0007rc1"
-
 function Step($text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
 function Ok($text)   { Write-Host "   $text" -ForegroundColor Green }
 function Info($text) { Write-Host "   $text" }
@@ -53,22 +49,10 @@ function Run($exe, [string[]] $argv) {
     return $LASTEXITCODE
 }
 
-function Sync-Repo($dir, $url, $commit, [string[]] $sparse) {
-    if (-not (Test-Path (Join-Path $dir '.git'))) {
-        if ($NoFetch) { Fail "нет $dir (запусти без -NoFetch)" }
-        New-Item -ItemType Directory -Force (Split-Path $dir) | Out-Null
-        $a = @('clone', '--filter=blob:none', '--no-checkout', $url, $dir)
-        if ((Run 'git' $a) -ne 0) { Fail "git clone $url" }
-        if ($sparse) {
-            Run 'git' (@('-C', $dir, 'sparse-checkout', 'set', '--no-cone') + $sparse) | Out-Null
-        }
-    }
-    if ((Run 'git' @('-C', $dir, 'checkout', '-q', '-f', $commit)) -ne 0) {
-        if ($NoFetch) { Fail "в $dir нет коммита $commit" }
-        Run 'git' @('-C', $dir, 'fetch', '-q', 'origin') | Out-Null
-        if ((Run 'git' @('-C', $dir, 'checkout', '-q', '-f', $commit)) -ne 0) { Fail "не удалось взять $commit в $dir" }
-    }
-    Run 'git' @('-C', $dir, 'clean', '-q', '-f', '-d') | Out-Null       # игнорируемое (Output\) остаётся
+function Reset-Submodule($dir) {
+    # подмодуль на закреплённом коммите и без наших правок прошлого запуска (Output\ в .gitignore — остаётся)
+    if ((Run 'git' @('-C', $dir, 'reset', '-q', '--hard')) -ne 0) { Fail "git reset в $dir" }
+    Run 'git' @('-C', $dir, 'clean', '-q', '-f', '-d') | Out-Null
     Ok "$(Split-Path $dir -Leaf): $(git -C $dir log -1 --format='%h %ad %s' --date=short)"
 }
 
@@ -98,8 +82,18 @@ Ok "набор инструментов: $Toolset (Win32)$(if ($Toolset -ne 'v14
 # ------------------------------------------------------------------------------------------------
 Step 'Исходники'
 
-Sync-Repo $Tree $TreeRepo $TreeCommit
-Sync-Repo $Gsc  $GscRepo  $GscCommit @('/trunk/resources/', '/License.txt')
+if (-not (Test-Path (Join-Path $Root '.git'))) { Fail "$Root — не репозиторий git: нужен git clone (подмодули), а не архив" }
+foreach ($d in @($Tree, $Gsc)) {
+    # клон 3-й стороны без нашей правки sparse — подмодуль целиком
+    if ((Test-Path (Join-Path $d '.git')) -and ((git -C $d config core.sparseCheckout) -eq 'true')) {
+        Run 'git' @('-C', $d, 'sparse-checkout', 'disable') | Out-Null
+    }
+}
+$a = @('-C', $Root, 'submodule', 'update', '--init', '--checkout', '--force')
+if ($NoFetch) { $a += '--no-fetch' }
+if ((Run 'git' ($a + @('--', 'museum/soc-1.0', 'museum/soc-1.0-gsc'))) -ne 0) { Fail 'git submodule update не удался' }
+Reset-Submodule $Tree
+Reset-Submodule $Gsc
 
 # ------------------------------------------------------------------------------------------------
 Step 'Правки и мост'
