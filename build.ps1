@@ -102,6 +102,15 @@ foreach ($p in Get-ChildItem (Join-Path $Root 'hosts\soc-1.0\patches') -Filter '
     if ((Run 'git' @('-C', $Tree, 'apply', '--ignore-whitespace', '--whitespace=nowarn', $p.FullName)) -ne 0) { Fail "не применилась правка $($p.Name)" }
     Ok "правка: $($p.Name)"
 }
+# afxres.h — заголовок MFC, его ждут .rc дерева; без компонента MFC в студии — своя замена рядом с .rc
+$mfc = Get-ChildItem -Path (Join-Path $vsPath 'VC\Tools\MSVC') -Recurse -Filter 'afxres.h' -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $mfc) {
+    $shim = Join-Path $Root 'hosts\soc-1.0\compat\afxres.h'
+    Get-ChildItem -Path (Join-Path $Tree 'Sources') -Recurse -Filter '*.rc' |
+        Where-Object { Select-String -Path $_.FullName -Pattern 'afxres\.h' -Quiet } |
+        ForEach-Object { Copy-Item $shim (Join-Path $_.DirectoryName 'afxres.h') -Force }
+    Ok 'MFC не установлен — afxres.h заменён на winres.h рядом с .rc'
+}
 $bridge = Join-Path $Tree 'Sources\xrEngine\xrBridgeGame'
 Copy-Item -Recurse -Force (Join-Path $Root 'hosts\soc-1.0\xrBridgeGame') $bridge
 Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common') (Join-Path $bridge 'common')
