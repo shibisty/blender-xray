@@ -36,8 +36,6 @@ class HostConfig:
                 self.renderer, self.show_window, self.extra_args, stage)
 
 
-# r2_mt off: в сборке VS2022+ вызов CDetailManager::MT_CALC (__stdcall) через FastDelegate из второго потока
-# падает (неверный this) — тот же расчёт травы идёт в основном потоке (штатная ветка R2, r2_R_render.cpp)
 SOC_USER_LTX = """\
 rs_fullscreen off
 rs_v_sync off
@@ -45,8 +43,12 @@ rs_stats off
 renderer renderer_{renderer}
 snd_volume_eff 0
 snd_volume_music 0
-r2_mt off
 """
+
+# Команды консоли после старта: команды рендера регистрируются при создании устройства — из user.ltx их не задать.
+# r2_mt off: в сборке VS2022+ вызов CDetailManager::MT_CALC (__stdcall) через FastDelegate из второго потока
+# падает (неверный this) — тот же расчёт травы и HOM идут в основном потоке (штатная ветка R2, r2_R_render.cpp).
+SOC_START_CONSOLE = {"r2": ["r2_mt off"], "r2a": ["r2_mt off"], "r1": []}
 
 
 def _free_port(start):
@@ -220,6 +222,8 @@ class Session:
             self._set(self.STARTING, "подключение…")
             self.cli = client.connect(self.cfg.run_port or self.cfg.port, wait=120.0, process=self.process)
             self.info = self.cli.hello()
+            for cmd in SOC_START_CONSOLE.get(self.cfg.renderer, []):
+                self.cli.request("console", cmd=cmd)
             if self.cfg.level and self.info.get("level") != self.cfg.level:
                 self._load_level(self.cfg.level)
             else:
