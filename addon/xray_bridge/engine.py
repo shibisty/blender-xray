@@ -48,6 +48,22 @@ def build_config_for(scene, p):
     return cfg
 
 
+ADDON_VERSION = "0.2.0"
+_log_path = None
+
+
+def log(msg):
+    """Журнал аддона: runtime\\soc-1.0\\appdata\\xrb_addon.log (и консоль Blender)."""
+    line = "%s %s" % (time.strftime("%H:%M:%S"), msg)
+    print("X-Ray:", line)
+    if _log_path:
+        try:
+            with open(_log_path, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
+
+
 def gamedata_dir(p):
     """gamedata хоста: каталог игры (если указан) или runtime\\soc-1.0\\gamedata рядом с bin\\xrEngine.exe."""
     if p.soc_game_root:
@@ -68,8 +84,11 @@ def session(context, start=True):
 
 def session_for(cfg, start=True):
     """Сессия под настройки cfg; при смене движка/рендера — перезапуск хоста."""
-    global _session, _sync, _sync_dirty
+    global _session, _sync, _sync_dirty, _log_path
+    if cfg.gamedata:
+        _log_path = os.path.join(os.path.dirname(cfg.gamedata), "appdata", "xrb_addon.log")
     if _session is not None and _session.cfg.key() != cfg.key():
+        log("перезапуск хоста: %r -> %r" % (_session.cfg.key(), cfg.key()))
         stop_session()
     if _session is None and start:
         gd = cfg.gamedata
@@ -78,6 +97,9 @@ def session_for(cfg, start=True):
                 raise RuntimeError("нет gamedata хоста: %s" % gd)
             # уровень пишется до запуска: движок читает список файлов один раз при старте
             xray_formats.write_stage(os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground)
+            log("подставка %s записана (земля %.2f)" % (os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground))
+        log("аддон %s: запуск хоста %s, рендер %s, уровень %r, gamedata %s" % (
+            ADDON_VERSION, cfg.exe, cfg.renderer, cfg.level, gd))
         _sync = scene_sync.SceneSync(gd)
         _sync_dirty = True
         _session = Session(cfg)
@@ -176,6 +198,7 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
             self.report({"ERROR"}, "X-Ray: %s" % e)
             return
         want = build_config_for(scene, p).level
+        log("F12: сцена %r, уровень %r, состояние %s, загружен %r" % (s.stage, want, sess.state, sess.loaded_level))
         while not (sess.state == Session.READY and (not want or sess.loaded_level == want)) and \
                 sess.state not in (Session.ERROR, Session.STOPPED):
             if self.test_break():
@@ -183,6 +206,7 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
             self.update_stats("", "X-Ray: " + (sess.message or sess.state))
             time.sleep(0.2)
         if sess.state != Session.READY:
+            log("F12: хост не готов: %s %s" % (sess.state, sess.message))
             self.report({"ERROR"}, "X-Ray: " + (sess.message or "хост не запустился"))
             return
         proj = cam_ob.calc_matrix_camera(depsgraph, x=w, y=h, scale_x=r.pixel_aspect_x, scale_y=r.pixel_aspect_y)
@@ -194,7 +218,9 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         self.update_stats("", "X-Ray: сцена…")
         try:
             sync_scene(depsgraph, force=True)
+            log("F12: сцена отправлена, объектов %d" % len(_sync.objects if _sync else {}))
         except Exception as e:    # noqa: BLE001
+            log("F12: ошибка отправки сцены: %s" % e)
             self.report({"ERROR"}, "X-Ray: отправка сцены: %s" % e)
             return
         self.update_stats("", "X-Ray: рендер %dx%d, %d кадров…" % (w, h, s.settle_final))

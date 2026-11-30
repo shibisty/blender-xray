@@ -227,6 +227,11 @@ class Session:
         except Exception as e:      # noqa: BLE001 — показываем любую ошибку в UI
             if not self._stop:
                 self._set(self.ERROR, str(e))
+                try:
+                    from .engine import log
+                    log("хост: ошибка: %s" % e)
+                except Exception:   # noqa: BLE001
+                    pass
 
     def _load_level(self, level):
         self._set(self.LOADING, "загрузка уровня %s…" % level)

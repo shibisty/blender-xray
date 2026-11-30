@@ -189,6 +189,7 @@ class XRB_PT_render(bpy.types.Panel):
             box.operator("xrb.color_standard", icon="COLOR")
 
         box = lay.box()
+        box.label(text="аддон %s" % engine.ADDON_VERSION)
         sess = engine.current_session()
         if sess is None:
             box.label(text="Хост не запущен", icon="RADIOBUT_OFF")
@@ -198,7 +199,7 @@ class XRB_PT_render(bpy.types.Panel):
             box.label(text="%s %s" % (sess.state, sess.message), icon=icon)
             if sess.info:
                 box.label(text="движок %s, рендер %s, уровень %s" % (
-                    sess.info.get("engine", "?"), sess.info.get("renderer", "?"), sess.info.get("level") or "—"))
+                    sess.info.get("engine", "?"), sess.info.get("renderer", "?"), sess.loaded_level or "—"))
             if s.stage == "LEVEL":
                 box.operator("xrb.camera_to_level", icon="CAMERA_DATA")
             row = box.row(align=True)
