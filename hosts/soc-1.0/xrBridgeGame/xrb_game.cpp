@@ -1,0 +1,125 @@
+#include "stdafx.h"
+#include "xrb_game.h"
+#include "xrb_bridge.h"
+
+#include "../x_ray.h"
+#include "../Render.h"
+#include "../Environment.h"
+
+// ---------------------------------------------------------------------------------------------
+// CXrbPersistent
+
+CXrbPersistent::CXrbPersistent()
+{
+	g_xrb = xr_new<CXrbBridge>();
+}
+
+CXrbPersistent::~CXrbPersistent()
+{
+	xr_delete(g_xrb);
+}
+
+void CXrbPersistent::LoadTitle(LPCSTR str)
+{
+	Msg("* [xrb] %s", str);
+}
+
+// ---------------------------------------------------------------------------------------------
+// CXrbLevel
+
+CXrbLevel::CXrbLevel()
+{
+}
+
+CXrbLevel::~CXrbLevel()
+{
+	// объекты сцены держат визуалы и узлы g_SpatialSpace — снимаем их раньше уровня
+	if (g_xrb) g_xrb->on_level_unload();
+}
+
+// op_server: "<уровень>/xrb", как у оригинала "<уровень>/single/alife/new"
+BOOL CXrbLevel::net_Start(LPCSTR op_server, LPCSTR op_client)
+{
+	string256 level;
+	_GetItem(op_server, 0, level, '/');
+	m_name = level;
+
+	int id = pApp->Level_ID(level);
+	if (id < 0)
+	{
+		Msg("! [xrb] level '%s' not found in $game_levels$", level);
+		return FALSE;
+	}
+	Msg("* [xrb] loading level '%s' (#%d)", level, id);
+	if (!Load(u32(id)))
+		return FALSE;
+
+	IR_Release();		// окно скрыто, ввод не нужен
+	if (g_xrb) g_xrb->on_level_loaded();
+	return TRUE;
+}
+
+void CXrbLevel::OnFrame()
+{
+	IGame_Level::OnFrame();
+}
+
+// ---------------------------------------------------------------------------------------------
+// CXrbObject
+
+CXrbObject::CXrbObject(u32 _oid) : ISpatial(g_SpatialSpace), oid(_oid), m_registered(false)
+{
+	// IRenderable ставит STYPE_RENDERABLE через dynamic_cast в своём конструкторе — у нас ISpatial
+	// ещё не виден оттуда, ставим сами
+	spatial.type		|= STYPE_RENDERABLE;
+	renderable.pROS_Allowed = TRUE;
+}
+
+CXrbObject::~CXrbObject()
+{
+	if (m_registered) spatial_unregister();
+	if (renderable.visual) ::Render->model_Delete(renderable.visual, TRUE);
+}
+
+bool CXrbObject::create(LPCSTR unique_name, const u8* data, u32 size)
+{
+	ogf.assign(data, data + size);
+	IReader R(&*ogf.begin(), int(ogf.size()));
+	renderable.visual = ::Render->model_Create(unique_name, &R);
+	if (!renderable.visual) return false;
+	update_sphere();
+	spatial_register();
+	m_registered = true;
+	return true;
+}
+
+void CXrbObject::update_sphere()
+{
+	if (!renderable.visual) return;
+	const vis_data& V = renderable.visual->vis;
+	renderable.xform.transform_tiny(spatial.sphere.P, V.sphere.P);
+	Fvector sx, sy, sz;
+	sx.set(renderable.xform._11, renderable.xform._12, renderable.xform._13);
+	sy.set(renderable.xform._21, renderable.xform._22, renderable.xform._23);
+	sz.set(renderable.xform._31, renderable.xform._32, renderable.xform._33);
+	float k = _max(sx.magnitude(), _max(sy.magnitude(), sz.magnitude()));
+	spatial.sphere.R = V.sphere.R * k;
+}
+
+void CXrbObject::spatial_move()
+{
+	update_sphere();
+	ISpatial::spatial_move();
+}
+
+void CXrbObject::set_xform(const Fmatrix& M)
+{
+	renderable.xform = M;
+	if (m_registered) spatial_move();
+}
+
+void CXrbObject::renderable_Render()
+{
+	::Render->set_Transform(&renderable.xform);
+	::Render->add_Visual(renderable.visual);
+}

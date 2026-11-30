@@ -1,0 +1,269 @@
+"""Сессия с хостом: запуск процесса движка, подключение, загрузка уровня, кадры в фоне.
+
+Сеть и ожидание — в рабочем потоке; текстуры GPU создаются только в главном потоке Blender (poll_frame).
+Без bpy — проверяется вне Blender.
+"""
+import os
+import subprocess
+import threading
+import time
+
+from . import client
+
+
+class HostConfig:
+    """Что и как запускать. Заполняется из настроек аддона и сцены (prefs.py / props.py)."""
+
+    def __init__(self):
+        self.profile = "soc-1.0"
+        self.mode = "launch"          # launch — запустить хост; attach — подключиться к уже запущенному
+        self.exe = ""                 # ...\binaries_xrb\xr_3da.exe
+        self.game_root = ""           # каталог с fsgame.ltx (игра ТЧ)
+        self.appdata = ""             # отдельный $app_data_root$ хоста: user.ltx, логи
+        self.port = 47001
+        self.renderer = "r2"          # r1 | r2a | r2
+        self.level = ""
+        self.show_window = False
+        self.extra_args = ""
+
+    def key(self):
+        return (self.profile, self.mode, self.exe, self.game_root, self.appdata, self.port,
+                self.renderer, self.show_window, self.extra_args)
+
+
+SOC_USER_LTX = """\
+rs_fullscreen off
+rs_v_sync off
+rs_stats off
+renderer renderer_{renderer}
+snd_volume_eff 0
+snd_volume_music 0
+"""
+
+
+def _launch_soc(cfg):
+    for name, path in (("exe", cfg.exe), ("game_root", cfg.game_root)):
+        if not path:
+            raise client.XrbError("не задан путь: %s" % name)
+    if not os.path.isfile(cfg.exe):
+        raise client.XrbError("нет файла хоста: %s" % cfg.exe)
+    if not os.path.isfile(os.path.join(cfg.game_root, "fsgame.ltx")):
+        raise client.XrbError("в каталоге игры нет fsgame.ltx: %s" % cfg.game_root)
+    appdata = os.path.abspath(cfg.appdata)
+    if " " in appdata:
+        raise client.XrbError("путь к appdata хоста не должен содержать пробелов (ключ -overlaypath): %s" % appdata)
+    os.makedirs(appdata, exist_ok=True)
+    with open(os.path.join(appdata, "user.ltx"), "w", encoding="cp1251") as f:
+        f.write(SOC_USER_LTX.format(renderer=cfg.renderer))
+
+    args = [cfg.exe, "-xrb_port", str(cfg.port), "-overlaypath", appdata.rstrip("\\/") + "\\", "-nosound", "-noprefetch"]
+    if cfg.renderer == "r2":
+        args.append("-r2")
+    elif cfg.renderer == "r2a":
+        args.append("-r2a")
+    if cfg.show_window:
+        args.append("-xrb_show")
+    if cfg.extra_args.strip():
+        args += cfg.extra_args.split()
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return subprocess.Popen(args, cwd=cfg.game_root, creationflags=flags)
+
+
+class Session:
+    STOPPED, STARTING, LOADING, READY, ERROR = "stopped", "starting", "loading", "ready", "error"
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.state = self.STOPPED
+        self.message = ""
+        self.info = {}                # ответ hello
+        self.process = None
+        self.cli = None
+        self._lock = threading.Lock()
+        self._wake = threading.Event()
+        self._stop = False
+        self._thread = None
+        # запрос вида (главный поток -> рабочий)
+        self._want = None             # dict(w, h, cam, settle, gamma)
+        self._want_rev = 0
+        self._busy_until = 0.0        # после изменения ещё сколько-то кадров (адаптация яркости R2)
+        # готовый кадр (рабочий -> главный)
+        self._frame = None            # (w, h, memoryview, reply)
+        self._frame_rev = 0
+        self._consumed = True
+        self.on_frame = None          # вызывается из рабочего потока, когда кадр готов
+        self._still = False
+        self._level_pending = None
+
+    # --- управление
+
+    def start(self):
+        if self._thread:
+            return
+        self._stop = False
+        self.state = self.STARTING
+        self.message = "запуск хоста…"
+        self._thread = threading.Thread(target=self._run, name="xrb-session", daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stop = True
+        self._wake.set()
+        cli = self.cli
+        if cli is not None:
+            try:
+                if self.cfg.mode == "launch":
+                    cli.request("quit", timeout=2.0)
+            except Exception:
+                pass
+            cli.close()
+        if self._thread:
+            self._thread.join(3.0)
+        self._thread = None
+        if self.process is not None and self.process.poll() is None:
+            try:
+                self.process.wait(3.0)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+        self.process = None
+        self.cli = None
+        self.state = self.STOPPED
+
+    def alive(self):
+        return self._thread is not None and self.state not in (self.STOPPED, self.ERROR)
+
+    # --- главный поток
+
+    def request_view(self, w, h, cam, settle=1, gamma=True, env=None):
+        """Запросить кадр с камерой cam (dict pos/dir/up/fov/near/far в пространстве X-Ray)."""
+        want = {"w": int(w), "h": int(h), "cam": cam, "settle": settle, "gamma": bool(gamma), "env": env}
+        with self._lock:
+            if want != self._want:
+                self._want = want
+                self._want_rev += 1
+                self._busy_until = time.time() + 1.5
+        self._wake.set()
+
+    def poll_frame(self):
+        """Новый кадр (w, h, memoryview float32 RGBA) или None. Вызвавший должен вызвать release_frame()."""
+        with self._lock:
+            if self._frame is None or self._consumed:
+                return None
+            return self._frame[:3]
+
+    def last_frame(self):
+        with self._lock:
+            return self._frame[:3] if self._frame else None
+
+    def release_frame(self):
+        with self._lock:
+            self._consumed = True
+        self._wake.set()
+
+    def call(self, cmd, **fields):
+        """Синхронная команда из главного потока (кнопки UI)."""
+        if not self.cli:
+            raise client.XrbError("нет соединения с хостом")
+        return self.cli.request(cmd, **fields)
+
+    # --- рабочий поток
+
+    def _set(self, state, message=""):
+        self.state = state
+        self.message = message
+
+    def _run(self):
+        try:
+            if self.cfg.mode == "launch":
+                if self.cfg.profile != "soc-1.0":
+                    raise client.XrbError("профиль %s пока не поддерживается" % self.cfg.profile)
+                self.process = _launch_soc(self.cfg)
+            self._set(self.STARTING, "подключение…")
+            self.cli = client.connect(self.cfg.port, wait=120.0, process=self.process)
+            self.info = self.cli.hello()
+            if self.cfg.level and self.info.get("level") != self.cfg.level:
+                self._load_level(self.cfg.level)
+            self.info = self.cli.hello()
+            self._set(self.READY, "")
+            self._loop()
+        except Exception as e:      # noqa: BLE001 — показываем любую ошибку в UI
+            if not self._stop:
+                self._set(self.ERROR, str(e))
+
+    def _load_level(self, level):
+        self._set(self.LOADING, "загрузка уровня %s…" % level)
+        self.cli.request("stage", level=level)
+        t_end = time.time() + 300
+        while not self._stop:
+            st = self.cli.request("status")
+            if st.get("level_ready") and st.get("level") == level:
+                break
+            if time.time() > t_end:
+                raise client.XrbError("уровень не загрузился за 5 минут")
+            if self.process is not None and self.process.poll() is not None:
+                raise client.XrbError("хост завершился (код %s) — см. лог в appdata" % self.process.returncode)
+            time.sleep(0.5)
+        with self._lock:
+            self._busy_until = time.time() + 1.5
+        self._set(self.READY, "")
+
+    def set_level(self, level):
+        """Сменить уровень без перезапуска хоста."""
+        self.cfg.level = level
+        with self._lock:
+            self._level_pending = level
+        self._wake.set()
+
+    def _loop(self):
+        sent_rev, sent_env = -1, None
+        while not self._stop:
+            self._wake.wait(0.1)
+            self._wake.clear()
+            if self.process is not None and self.process.poll() is not None:
+                raise client.XrbError("хост завершился (код %s)" % self.process.returncode)
+            with self._lock:
+                want, rev, busy = self._want, self._want_rev, time.time() < self._busy_until
+                consumed = self._consumed
+                level, self._level_pending = self._level_pending, None
+            if level:
+                self._load_level(level)
+                sent_env = None
+                continue
+            if want is None or not consumed or self._still:
+                continue
+            if rev == sent_rev and not busy:
+                continue
+            if want["env"] is not None and want["env"] != sent_env:
+                self.cli.request("env", **want["env"])
+                sent_env = want["env"]
+            self.cli.send("camera", **want["cam"])
+            w, h, mv, reply = self.cli.frame(want["w"], want["h"], settle=want["settle"], gamma=want["gamma"])
+            with self._lock:
+                self._frame = (w, h, mv, reply)
+                self._frame_rev += 1
+                self._consumed = False
+            sent_rev = rev
+            cb = self.on_frame
+            if cb:
+                cb()
+
+    # --- кадр для F12 (синхронно, в потоке рендера Blender)
+
+    def render_still(self, w, h, cam, settle=30, gamma=True, env=None):
+        """Кадр для F12 через то же соединение (хост обслуживает одного клиента). Возвращает (w, h, bytes)."""
+        if not self.cli or self.state != self.READY:
+            raise client.XrbError("хост не готов: %s" % (self.message or self.state))
+        self._still = True
+        try:
+            if env:
+                self.cli.request("env", **env)
+            self.cli.send("camera", **cam)
+            fw, fh, mv, _ = self.cli.frame(w, h, settle=settle, gamma=gamma, timeout=300.0)
+            data = bytes(mv)
+            del mv
+            return fw, fh, data
+        finally:
+            self._still = False
+            with self._lock:
+                self._busy_until = time.time() + 1.5     # вьюпорт: вернуть свою камеру и размер
+            self._wake.set()

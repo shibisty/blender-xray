@@ -1,0 +1,71 @@
+// Классы, которые движок создаёт через фабрику xrGame.dll:
+// CLSID_GAME_PERSISTANT -> CXrbPersistent, CLSID_GAME_LEVEL -> CXrbLevel, CLSID_HUDMANAGER -> CXrbHUD.
+#pragma once
+
+#include "../IGame_Persistent.h"
+#include "../IGame_Level.h"
+#include "../CustomHUD.h"
+#include "../ISpatial.h"
+#include "../IRenderable.h"
+
+// --- «игра»: окружение (погода, время) из базового класса, без префетча объектов игры, без паузы
+class CXrbPersistent : public IGame_Persistent
+{
+public:
+						CXrbPersistent		();
+	virtual				~CXrbPersistent		();
+	virtual void		OnGameStart			()			{}		// базовый делает ObjectPool.prefetch — объектов игры у нас нет
+	virtual bool		CanBePaused			()			{ return false; }
+	virtual void		LoadTitle			(LPCSTR str);
+};
+
+// --- уровень: геометрия, CForm, секторы и свет уровня грузит базовый IGame_Level::Load
+class CXrbLevel : public IGame_Level
+{
+	shared_str			m_name;
+public:
+						CXrbLevel			();
+	virtual				~CXrbLevel			();
+
+	virtual shared_str	name				() const	{ return m_name; }
+	virtual void		GetLevelInfo		(CServerInfo* si)	{}
+	virtual BOOL		net_Start			(LPCSTR op_server, LPCSTR op_client);
+	virtual void		net_Load			(LPCSTR name)		{}
+	virtual void		net_Save			(LPCSTR name)		{}
+	virtual void		net_Update			()					{}
+	virtual void		Load_GameSpecific_CFORM	(CDB::TRI* T, u32 count)	{}
+	virtual void		OnFrame				();
+};
+
+// --- HUD: рендеры зовут pHUD->Render_First/Render_Last — пусто
+class CXrbHUD : public CCustomHUD
+{
+public:
+	virtual IC CUI*		GetUI				()	{ return 0; }
+	virtual void		OnScreenRatioChanged()	{}
+	virtual void		OnDisconnected		()	{}
+	virtual void		OnConnected			()	{}
+	virtual void		net_Relcase			(CObject* object)	{}
+};
+
+// --- объект сцены из Blender: визуал (OGF из памяти) + матрица, зарегистрирован в g_SpatialSpace
+class CXrbObject : public ISpatial, public IRenderable
+{
+public:
+	u32					oid;
+	xr_vector<u8>		ogf;		// данные визуала держим, пока жив объект
+
+						CXrbObject			(u32 _oid);
+	virtual				~CXrbObject			();
+	bool				create				(LPCSTR unique_name, const u8* data, u32 size);
+	void				set_xform			(const Fmatrix& M);
+
+	virtual void		renderable_Render	();
+	virtual BOOL		renderable_ShadowGenerate	()	{ return TRUE; }
+	virtual BOOL		renderable_ShadowReceive	()	{ return TRUE; }
+	virtual IRenderable*	dcast_Renderable	()	{ return this; }
+	virtual void		spatial_move		();
+private:
+	void				update_sphere		();
+	bool				m_registered;
+};

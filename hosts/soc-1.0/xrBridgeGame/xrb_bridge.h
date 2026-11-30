@@ -1,0 +1,69 @@
+// Мост XRB: команды из Blender -> движок, кадр -> разделяемая память.
+#pragma once
+
+class CXrbObject;
+
+class CXrbBridge : public pureFrame, public pureRender
+{
+public:
+						CXrbBridge			();
+	virtual				~CXrbBridge			();
+
+	virtual void		OnFrame				();		// REG_PRIORITY_HIGH+2: раньше «игры» и уровня
+	virtual void		OnRender			();		// REG_PRIORITY_LOW: после рендера уровня, до консоли
+
+	void				on_level_loaded		();
+	void				on_level_unload		();		// объекты удаляются до уровня
+
+	bool				level_ready			() const;
+
+private:
+	xrb_server			m_srv;
+	xrb_frame_shm		m_shm;
+	bool				m_show_window;
+	bool				m_quit;
+
+	// камера (пространство X-Ray)
+	bool				m_cam_set;
+	Fvector				m_cam_pos, m_cam_dir, m_cam_up;
+	float				m_cam_fov, m_cam_near, m_cam_far;
+
+	// окружение
+	bool				m_env_time_set;
+	float				m_env_time_sec, m_env_time_factor;
+	shared_str			m_env_weather;
+
+	// запрос кадра
+	struct frame_req
+	{
+		bool			active;
+		int				id;
+		u32				w, h;
+		u32				target_frame;
+		bool			gamma;
+		bool			linear;
+		u32				t_start;
+	}					m_frame;
+
+	// поверхности чтения кадра
+	IDirect3DSurface9*	m_rt;
+	IDirect3DSurface9*	m_sys;
+	u32					m_surf_w, m_surf_h;
+	D3DFORMAT			m_surf_fmt;
+
+	// объекты
+	typedef xr_map<u32, CXrbObject*>	objects_t;
+	objects_t			m_objects;
+	u32					m_rev;
+
+	void				dispatch			(xrb_server::message* m);
+	void				reply				(xrb_json_writer& w);
+	void				reply_error			(int id, LPCSTR text);
+	void				apply_camera		();
+	void				apply_env			();
+	void				release_surfaces	();
+	bool				grab				(xrb_json_writer& w);
+	void				objects_clear		();
+};
+
+extern CXrbBridge*	g_xrb;

@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+
+id = "xray_bridge"
+version = "0.1.0"
+name = "X-Ray Bridge"
+tagline = "Viewport and render through original X-Ray engine renderers"
+maintainer = "xray-1.7"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+platforms = ["windows-x64"]
+
+[permissions]
+network = "Local TCP connection to the X-Ray host process (127.0.0.1)"
+files = "Launch the X-Ray host and write its user.ltx and logs"

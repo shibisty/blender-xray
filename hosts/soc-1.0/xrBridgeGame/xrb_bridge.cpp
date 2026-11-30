@@ -1,0 +1,417 @@
+#include "stdafx.h"
+#include "xrb_bridge.h"
+#include "xrb_game.h"
+
+#include "../x_ray.h"
+#include "../Render.h"
+#include "../Environment.h"
+#include "../IGame_Persistent.h"
+#include "../IGame_Level.h"
+#include "../XR_IOConsole.h"
+#include "../HW.h"
+#include "../xr_effgamma.h"
+
+CXrbBridge*	g_xrb = 0;
+
+#define XRB_ENGINE_NAME		"soc-1.0"
+
+static LPCSTR renderer_name()
+{
+	if (!psDeviceFlags.test(rsR2))	return "r1";
+	return strstr(Core.Params, "-r2a") ? "r2a" : "r2";
+}
+
+static unsigned short param_port()
+{
+	LPCSTR p = strstr(Core.Params, "-xrb_port ");
+	return p ? (unsigned short)atoi(p + 10) : 47001;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+CXrbBridge::CXrbBridge()
+	: m_show_window(strstr(Core.Params, "-xrb_show") != 0), m_quit(false),
+	  m_cam_set(false), m_cam_fov(67.5f), m_cam_near(0.2f), m_cam_far(300.f),
+	  m_env_time_set(false), m_env_time_sec(12.f * 3600.f), m_env_time_factor(0.f),
+	  m_rt(0), m_sys(0), m_surf_w(0), m_surf_h(0), m_surf_fmt(D3DFMT_UNKNOWN), m_rev(0)
+{
+	m_cam_pos.set(0, 2, 0); m_cam_dir.set(0, 0, 1); m_cam_up.set(0, 1, 0);
+	m_frame.active = false;
+	m_env_weather = "default";
+
+	unsigned short port = param_port();
+	string64 prefix; sprintf_s(prefix, sizeof(prefix), "xrb_%u", (u32)port);
+	m_shm.set_prefix(prefix);
+
+	if (m_srv.start(port))	Msg("* [xrb] listening on 127.0.0.1:%u", (u32)port);
+	else					Msg("! [xrb] can't listen on 127.0.0.1:%u", (u32)port);
+
+	Device.seqFrame.Add		(this, REG_PRIORITY_HIGH + 2);
+	Device.seqRender.Add	(this, REG_PRIORITY_LOW);
+}
+
+CXrbBridge::~CXrbBridge()
+{
+	Device.seqFrame.Remove	(this);
+	Device.seqRender.Remove	(this);
+	objects_clear			();
+	release_surfaces		();
+	m_srv.stop				();
+}
+
+bool CXrbBridge::level_ready() const
+{
+	return g_pGameLevel && g_pGameLevel->bReady;
+}
+
+void CXrbBridge::on_level_loaded()
+{
+	apply_env();
+}
+
+void CXrbBridge::on_level_unload()
+{
+	objects_clear();
+}
+
+void CXrbBridge::objects_clear()
+{
+	for (objects_t::iterator it = m_objects.begin(); it != m_objects.end(); ++it)
+		xr_delete(it->second);
+	m_objects.clear();
+}
+
+// ---------------------------------------------------------------------------------------------
+
+void CXrbBridge::OnFrame()
+{
+	// хост работает в фоне: окно скрыто, но движок считает себя активным (иначе Device::Run не рисует)
+	if (!m_show_window && Device.m_hWnd && IsWindowVisible(Device.m_hWnd))
+		ShowWindow(Device.m_hWnd, SW_HIDE);
+	Device.b_is_Active = TRUE;
+
+	xrb_server::message* m;
+	while ((m = m_srv.pop()) != 0)
+	{
+		dispatch(m);
+		xrb_server::free_message(m);
+	}
+
+	if (level_ready())
+	{
+		apply_camera();
+		if (m_env_time_set) g_pGamePersistent->Environment().SetGameTime(m_env_time_sec, m_env_time_factor);
+	}
+
+	if (m_quit) { m_quit = false; Console->Execute("quit"); }
+}
+
+void CXrbBridge::OnRender()
+{
+	if (!m_frame.active || Device.dwFrame < m_frame.target_frame) return;
+	// ждём Reset; если размер так и не совпал (драйвер не дал) — отдаём кадр как есть
+	if ((m_frame.w != Device.dwWidth || m_frame.h != Device.dwHeight) && Device.dwFrame < m_frame.target_frame + 10) return;
+
+	xrb_json_writer w;
+	w.i("id", m_frame.id);
+	if (!grab(w)) return;
+	m_frame.active = false;
+	reply(w);
+}
+
+// ---------------------------------------------------------------------------------------------
+
+void CXrbBridge::reply(xrb_json_writer& w)
+{
+	m_srv.send_line(w.line());
+}
+
+void CXrbBridge::reply_error(int id, LPCSTR text)
+{
+	if (id < 0) { Msg("! [xrb] %s", text); return; }
+	xrb_json_writer w;
+	w.i("id", id).b("ok", false).s("error", text);
+	reply(w);
+}
+
+static void to_matrix(const float* m, Fmatrix& M)
+{
+	M._11 = m[0];  M._12 = m[1];  M._13 = m[2];  M._14 = m[3];
+	M._21 = m[4];  M._22 = m[5];  M._23 = m[6];  M._24 = m[7];
+	M._31 = m[8];  M._32 = m[9];  M._33 = m[10]; M._34 = m[11];
+	M._41 = m[12]; M._42 = m[13]; M._43 = m[14]; M._44 = m[15];
+}
+
+void CXrbBridge::dispatch(xrb_server::message* m)
+{
+	xrb_json j;
+	if (!j.parse(m->json)) { reply_error(-1, "bad json"); return; }
+	const char*	cmd	= j.str("cmd");
+	int			id	= j.has("id") ? int(j.num("id")) : -1;
+
+	if (!xr_strcmp(cmd, "hello"))
+	{
+		xrb_json_writer w;
+		w.i("id", id).b("ok", true).s("engine", XRB_ENGINE_NAME).i("proto", XRB_PROTO_VERSION)
+		 .s("renderer", renderer_name()).s("level", level_ready() ? *g_pGameLevel->name() : "");
+		w.begin_arr("levels");
+		for (u32 i = 0; i < pApp->Levels.size(); ++i)
+		{
+			string256 n; strcpy_s(n, sizeof(n), pApp->Levels[i].folder);
+			if (xr_strlen(n) && n[xr_strlen(n) - 1] == '\\') n[xr_strlen(n) - 1] = 0;
+			w.item(n);
+		}
+		w.end_arr();
+		w.begin_arr("weathers");
+		if (pSettings->section_exist("weathers"))
+		{
+			u32 cnt = pSettings->line_count("weathers");
+			for (u32 i = 0; i < cnt; ++i) { LPCSTR k, v; if (pSettings->r_line("weathers", i, &k, &v)) w.item(k); }
+		}
+		w.end_arr();
+		reply(w);
+	}
+	else if (!xr_strcmp(cmd, "status"))
+	{
+		xrb_json_writer w;
+		w.i("id", id).b("ok", true).s("level", g_pGameLevel ? *g_pGameLevel->name() : "")
+		 .b("level_ready", level_ready()).i("frame", int(Device.dwFrame))
+		 .i("w", int(Device.dwWidth)).i("h", int(Device.dwHeight)).i("objects", int(m_objects.size()));
+		reply(w);
+	}
+	else if (!xr_strcmp(cmd, "stage"))
+	{
+		LPCSTR level = j.str("level");
+		if (pApp->Level_ID(level) < 0) { reply_error(id, "level not found"); return; }
+		string256 op; sprintf_s(op, sizeof(op), "%s/xrb", level);
+		if (g_pGameLevel) Engine.Event.Defer("KERNEL:disconnect");
+		Engine.Event.Defer("KERNEL:start", u64(xr_strdup(op)), u64(xr_strdup("localhost")));
+		xrb_json_writer w; w.i("id", id).b("ok", true); reply(w);
+	}
+	else if (!xr_strcmp(cmd, "camera"))
+	{
+		float v[3];
+		if (j.arr("pos", v, 3) == 3) m_cam_pos.set(v[0], v[1], v[2]);
+		if (j.arr("dir", v, 3) == 3) m_cam_dir.set(v[0], v[1], v[2]);
+		if (j.arr("up",  v, 3) == 3) m_cam_up.set(v[0], v[1], v[2]);
+		m_cam_fov	= float(j.num("fov",  m_cam_fov));
+		m_cam_near	= float(j.num("near", m_cam_near));
+		m_cam_far	= float(j.num("far",  m_cam_far));
+		m_cam_dir.normalize_safe(); m_cam_up.normalize_safe();
+		m_cam_set	= true;
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "env"))
+	{
+		if (j.has("weather"))	m_env_weather = j.str("weather");
+		if (j.has("time"))		{ m_env_time_sec = float(j.num("time")) * 3600.f; m_env_time_set = true; }
+		if (j.has("time_factor")) m_env_time_factor = float(j.num("time_factor"));
+		apply_env();
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "frame"))
+	{
+		if (m_frame.active) reply_error(m_frame.id, "superseded");
+		u32 w = u32(j.num("w", Device.dwWidth)), h = u32(j.num("h", Device.dwHeight));
+		clamp(w, u32(16), u32(8192)); clamp(h, u32(16), u32(8192));
+		u32 settle = u32(j.num("settle", 1));
+		m_frame.active			= true;
+		m_frame.id				= id;
+		m_frame.w				= w;
+		m_frame.h				= h;
+		m_frame.gamma			= j.num("gamma", 1) != 0;
+		m_frame.linear			= j.num("linear", 0) != 0;
+		m_frame.t_start			= timeGetTime();
+		m_frame.target_frame	= Device.dwFrame + (settle ? settle - 1 : 0);
+		if (w != Device.dwWidth || h != Device.dwHeight)
+		{
+			// окно: размер буфера кадра берётся из psCurrentVidMode (CHW::selectResolution)
+			release_surfaces();
+			psCurrentVidMode[0] = w;
+			psCurrentVidMode[1] = h;
+			Device.Reset(false);
+			m_frame.target_frame = Device.dwFrame + 1 + settle;
+		}
+	}
+	else if (!xr_strcmp(cmd, "object.put"))
+	{
+		if (!level_ready())		{ reply_error(id, "no level"); return; }
+		if (!m->data)			{ reply_error(id, "no data"); return; }
+		u32 oid = u32(j.num("oid"));
+		objects_t::iterator it = m_objects.find(oid);
+		if (it != m_objects.end()) { xr_delete(it->second); m_objects.erase(it); }
+
+		CXrbObject* O = xr_new<CXrbObject>(oid);
+		float xf[16];
+		Fmatrix M; M.identity();
+		if (j.arr("xform", xf, 16) == 16) to_matrix(xf, M);
+		O->renderable.xform = M;
+		// уникальное имя ревизии: ModelPool кэширует визуалы по имени
+		string128 name; sprintf_s(name, sizeof(name), "xrb\\o%u_r%u", oid, ++m_rev);
+		if (!O->create(name, m->data, m->data_size))
+		{
+			xr_delete(O);
+			reply_error(id, "model_Create failed");
+			return;
+		}
+		m_objects[oid] = O;
+		xrb_json_writer w; w.i("id", id).b("ok", true); reply(w);
+	}
+	else if (!xr_strcmp(cmd, "object.xform"))
+	{
+		objects_t::iterator it = m_objects.find(u32(j.num("oid")));
+		float xf[16];
+		if (it != m_objects.end() && j.arr("xform", xf, 16) == 16)
+		{
+			Fmatrix M; to_matrix(xf, M);
+			it->second->set_xform(M);
+		}
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", it != m_objects.end()); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "object.remove"))
+	{
+		objects_t::iterator it = m_objects.find(u32(j.num("oid")));
+		if (it != m_objects.end()) { xr_delete(it->second); m_objects.erase(it); }
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "scene.clear"))
+	{
+		objects_clear();
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "console"))
+	{
+		Console->Execute(j.str("cmd"));
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "quit"))
+	{
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+		m_quit = true;
+	}
+	else
+	{
+		string256 t; sprintf_s(t, sizeof(t), "unknown cmd '%s'", cmd);
+		reply_error(id, t);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+
+// как CCameraManager::ApplyDevice, без эффекторов
+void CXrbBridge::apply_camera()
+{
+	Fvector right;
+	right.crossproduct(m_cam_up, m_cam_dir).normalize_safe();
+	Fvector up; up.crossproduct(m_cam_dir, right);
+
+	Device.vCameraPosition.set	(m_cam_pos);
+	Device.vCameraDirection.set	(m_cam_dir);
+	Device.vCameraTop.set		(up);
+	Device.vCameraRight.set		(right);
+	Device.mView.build_camera_dir(m_cam_pos, m_cam_dir, up);
+
+	float aspect = float(Device.dwHeight) / float(Device.dwWidth);		// у X-Ray: высота/ширина
+	Device.fFOV		= m_cam_fov;
+	Device.fASPECT	= aspect;
+	Device.mProject.build_projection(deg2rad(m_cam_fov), aspect, m_cam_near, m_cam_far);
+}
+
+void CXrbBridge::apply_env()
+{
+	if (!g_pGamePersistent) return;
+	CEnvironment& E = g_pGamePersistent->Environment();
+	if (m_env_weather.size()) E.SetWeather(m_env_weather, true);
+	E.SetGameTime(m_env_time_sec, m_env_time_factor);
+}
+
+// ---------------------------------------------------------------------------------------------
+
+void CXrbBridge::release_surfaces()
+{
+	_RELEASE(m_rt);
+	_RELEASE(m_sys);
+	m_surf_w = m_surf_h = 0;
+}
+
+bool CXrbBridge::grab(xrb_json_writer& w)
+{
+	IDirect3DSurface9* src = HW.pBaseRT;
+	if (!src) { w.b("ok", false).s("error", "no backbuffer"); return true; }
+
+	D3DSURFACE_DESC d; src->GetDesc(&d);
+	if (d.Format != D3DFMT_X8R8G8B8 && d.Format != D3DFMT_A8R8G8B8)
+	{
+		w.b("ok", false).s("error", "backbuffer format is not X8R8G8B8/A8R8G8B8");
+		return true;
+	}
+	if (!m_rt || m_surf_w != d.Width || m_surf_h != d.Height || m_surf_fmt != d.Format)
+	{
+		release_surfaces();
+		// StretchRect в обычную цель снимает MSAA, затем GetRenderTargetData в системную память
+		if (FAILED(HW.pDevice->CreateRenderTarget(d.Width, d.Height, d.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &m_rt, 0)) ||
+			FAILED(HW.pDevice->CreateOffscreenPlainSurface(d.Width, d.Height, d.Format, D3DPOOL_SYSTEMMEM, &m_sys, 0)))
+		{
+			release_surfaces();
+			w.b("ok", false).s("error", "can't create readback surfaces");
+			return true;
+		}
+		m_surf_w = d.Width; m_surf_h = d.Height; m_surf_fmt = d.Format;
+	}
+	if (FAILED(HW.pDevice->StretchRect(src, 0, m_rt, 0, D3DTEXF_NONE)) ||
+		FAILED(HW.pDevice->GetRenderTargetData(m_rt, m_sys)))
+	{
+		w.b("ok", false).s("error", "readback failed");
+		return true;
+	}
+
+	D3DLOCKED_RECT lr;
+	if (FAILED(m_sys->LockRect(&lr, 0, D3DLOCK_READONLY))) { w.b("ok", false).s("error", "lock failed"); return true; }
+
+	// гамма-рампа игры (в окне D3D9 её не применяет — делаем сами, как CGammaControl::GenLUT)
+	float lut[3][256];
+	{
+		D3DGAMMARAMP G; Device.Gamma.GenLUT(G);
+		for (int i = 0; i < 256; ++i)
+		{
+			if (m_frame.gamma)
+			{
+				lut[0][i] = G.red[i]   / 65535.f;
+				lut[1][i] = G.green[i] / 65535.f;
+				lut[2][i] = G.blue[i]  / 65535.f;
+			}
+			else lut[0][i] = lut[1][i] = lut[2][i] = i / 255.f;
+		}
+		// linear: экранные значения -> линейные (sRGB EOTF): Blender 4.2+ сам применяет вид сцены
+		if (m_frame.linear)
+			for (int c = 0; c < 3; ++c)
+				for (int i = 0; i < 256; ++i)
+				{
+					float v = lut[c][i];
+					lut[c][i] = (v <= 0.04045f) ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+				}
+	}
+
+	u32 W = d.Width, H = d.Height;
+	float* dst = m_shm.begin(W, H);
+	if (!dst) { m_sys->UnlockRect(); w.b("ok", false).s("error", "shared memory"); return true; }
+	for (u32 y = 0; y < H; ++y)
+	{
+		const u8* row = (const u8*)lr.pBits + (H - 1 - y) * lr.Pitch;	// снизу вверх
+		float* o = dst + y * W * 4;
+		for (u32 x = 0; x < W; ++x, row += 4, o += 4)
+		{
+			o[0] = lut[0][row[2]];
+			o[1] = lut[1][row[1]];
+			o[2] = lut[2][row[0]];
+			o[3] = 1.f;
+		}
+	}
+	m_sys->UnlockRect();
+
+	float ms = float(timeGetTime() - m_frame.t_start);
+	u32 buf = m_shm.end(ms);
+	w.b("ok", true).s("shm", m_shm.name()).i("buf", int(buf)).i("w", int(W)).i("h", int(H))
+	 .i("seq", int(m_shm.seq())).n("ms", ms).i("frame", int(Device.dwFrame));
+	return true;
+}

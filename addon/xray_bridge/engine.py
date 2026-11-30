@@ -1,0 +1,223 @@
+"""RenderEngine «X-Ray»: вьюпорт и F12 рисует настоящий движок через хост (session.py)."""
+import math
+
+import blf
+import bpy
+import gpu
+import numpy as np
+from gpu_extras.presets import draw_texture_2d
+
+from . import coords, prefs, props
+from .session import HostConfig, Session
+
+ENGINE_ID = "XRAY_BRIDGE"
+
+_session = None
+_texture = None          # (rev, GPUTexture)
+_tex_rev = 0
+_new_frame = False
+
+
+# --- сессия ------------------------------------------------------------------------------------
+
+def build_config(context):
+    p = prefs.get(context)
+    s = context.scene.xrb
+    cfg = HostConfig()
+    cfg.profile = s.profile
+    cfg.mode = p.mode
+    cfg.exe = bpy.path.abspath(p.soc_exe)
+    cfg.game_root = bpy.path.abspath(p.soc_game_root)
+    cfg.appdata = p.appdata()
+    cfg.port = p.port
+    cfg.renderer = s.renderer
+    cfg.level = s.level
+    cfg.show_window = p.show_window
+    cfg.extra_args = p.extra_args
+    return cfg
+
+
+def _frame_ready():
+    # рабочий поток: только флаг, перерисовку просит таймер в главном потоке
+    global _new_frame
+    _new_frame = True
+
+
+def session(context, start=True):
+    """Сессия под текущие настройки; при смене движка/рендера — перезапуск хоста."""
+    global _session
+    cfg = build_config(context)
+    if _session is not None and _session.cfg.key() != cfg.key():
+        stop_session()
+    if _session is None and start:
+        _session = Session(cfg)
+        _session.on_frame = _frame_ready
+        _session.start()
+    elif _session is not None and cfg.level and cfg.level != _session.cfg.level:
+        _session.set_level(cfg.level)
+    return _session
+
+
+def current_session():
+    return _session
+
+
+def stop_session():
+    global _session, _texture
+    if _session is not None:
+        _session.stop()
+    _session = None
+    _texture = None
+
+
+def on_settings_changed(context):
+    if _session is not None:
+        session(context, start=False)
+    _tag_redraw()
+
+
+def _tag_redraw():
+    wm = bpy.context.window_manager
+    if not wm:
+        return
+    for win in wm.windows:
+        for area in win.screen.areas:
+            if area.type == "VIEW_3D":
+                area.tag_redraw()
+            elif area.type == "PROPERTIES":
+                area.tag_redraw()
+
+
+def _timer():
+    global _new_frame
+    s = _session
+    if s is not None and (_new_frame or s.state != Session.READY):
+        _new_frame = False
+        _tag_redraw()
+    return 1.0 / 30.0 if s is not None else 0.25
+
+
+# --- движок ------------------------------------------------------------------------------------
+
+class XRB_RenderEngine(bpy.types.RenderEngine):
+    bl_idname = ENGINE_ID
+    bl_label = "X-Ray (музей)"
+    bl_use_preview = False
+    bl_use_postprocess = False
+    bl_use_eevee_viewport = False
+
+    # F12: кадр движка камерой сцены
+    def render(self, depsgraph):
+        scene = depsgraph.scene
+        s = scene.xrb
+        r = scene.render
+        w = int(r.resolution_x * r.resolution_percentage / 100)
+        h = int(r.resolution_y * r.resolution_percentage / 100)
+        cam_ob = scene.camera
+        if cam_ob is None:
+            self.report({"ERROR"}, "В сцене нет камеры")
+            return
+        sess = _session
+        if sess is None or sess.state != Session.READY:
+            self.report({"ERROR"}, "Хост X-Ray не готов: включите вид Rendered во вьюпорте или кнопку «Запустить»")
+            return
+        proj = cam_ob.calc_matrix_camera(depsgraph, x=w, y=h, scale_x=r.pixel_aspect_x, scale_y=r.pixel_aspect_y)
+        cam = coords.camera_from_view(cam_ob.matrix_world.inverted(), proj,
+                                      cam_ob.data.clip_start, cam_ob.data.clip_end)
+        if cam is None:
+            self.report({"ERROR"}, "Ортографическая камера: у X-Ray только перспектива")
+            return
+        self.update_stats("", "X-Ray: рендер %dx%d, %d кадров…" % (w, h, s.settle_final))
+        try:
+            fw, fh, data = sess.render_still(w, h, cam, settle=s.settle_final, gamma=s.gamma, env=s.env())
+        except Exception as e:    # noqa: BLE001
+            self.report({"ERROR"}, "X-Ray: %s" % e)
+            return
+        px = np.frombuffer(data, np.float32)     # уже линейные (linear=1), строки снизу вверх — как Render Result
+        result = self.begin_result(0, 0, fw, fh)
+        result.layers[0].passes["Combined"].rect.foreach_set(px)
+        self.end_result(result)
+
+    def view_update(self, context, depsgraph):
+        session(context)
+
+    def view_draw(self, context, depsgraph):
+        global _texture, _tex_rev
+        region, rv3d, space = context.region, context.region_data, context.space_data
+        s = context.scene.xrb
+        sess = session(context)
+
+        cam = coords.camera_from_view(rv3d.view_matrix, rv3d.window_matrix, space.clip_start, space.clip_end)
+        if rv3d.view_perspective == "CAMERA" and context.scene.camera:
+            cd = context.scene.camera.data
+            cam = cam and dict(cam, near=cd.clip_start, far=cd.clip_end)
+        if sess.state == Session.READY:
+            if cam is not None:
+                w = max(16, int(region.width * s.viewport_scale))
+                h = max(16, int(region.height * s.viewport_scale))
+                sess.request_view(w, h, cam, settle=s.settle_viewport, gamma=s.gamma, env=s.env())
+            props.set_host_lists(sess.info)
+
+        f = sess.poll_frame()
+        if f is not None:
+            fw, fh, mv = f
+            try:
+                buf = gpu.types.Buffer("FLOAT", fw * fh * 4, mv)
+                _texture = gpu.types.GPUTexture((fw, fh), format="RGBA32F", data=buf)
+                _tex_rev += 1
+                del buf
+            finally:
+                del mv
+                sess.release_frame()
+
+        if _texture is not None:
+            # хост отдаёт линейные значения (linear=1); вид сцены Standard даёт на экране ровно пиксели игры
+            gpu.state.blend_set("NONE")
+            self.bind_display_space_shader(context.scene)
+            draw_texture_2d(_texture, (0, 0), region.width, region.height)
+            self.unbind_display_space_shader()
+
+        text = None
+        if sess.state != Session.READY:
+            text = "X-Ray: " + (sess.message or sess.state)
+        elif cam is None:
+            text = "X-Ray: ортографический вид не поддерживается"
+        if text:
+            _draw_text(text, region)
+
+
+def _draw_text(text, region):
+    font = 0
+    blf.size(font, 14 * bpy.context.preferences.system.ui_scale)
+    blf.color(font, 1, 1, 1, 1)
+    blf.enable(font, blf.SHADOW)
+    blf.shadow(font, 3, 0, 0, 0, 0.8)
+    blf.position(font, 16, region.height - 60, 0)
+    blf.draw(font, text)
+    blf.disable(font, blf.SHADOW)
+
+
+# --- панели Blender, которые нужны и нашему движку
+
+_COMPAT_PANELS = ("RENDER_PT_format", "RENDER_PT_frame_range", "RENDER_PT_output", "RENDER_PT_color_management",
+                  "DATA_PT_camera", "DATA_PT_lens", "DATA_PT_camera_display")
+
+
+def register():
+    bpy.utils.register_class(XRB_RenderEngine)
+    for name in _COMPAT_PANELS:
+        cls = getattr(bpy.types, name, None)
+        if cls is not None and hasattr(cls, "COMPAT_ENGINES"):
+            cls.COMPAT_ENGINES.add(ENGINE_ID)
+    bpy.app.timers.register(_timer, persistent=True)
+
+
+def unregister():
+    if bpy.app.timers.is_registered(_timer):
+        bpy.app.timers.unregister(_timer)
+    stop_session()
+    for name in _COMPAT_PANELS:
+        cls = getattr(bpy.types, name, None)
+        if cls is not None and hasattr(cls, "COMPAT_ENGINES"):
+            cls.COMPAT_ENGINES.discard(ENGINE_ID)
+    bpy.utils.unregister_class(XRB_RenderEngine)
