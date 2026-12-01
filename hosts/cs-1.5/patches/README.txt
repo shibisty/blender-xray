@@ -2,3 +2,4 @@
 0001 — luabind: std::terminate; BugTrap: размещающий new (MSVC 14.5x).
 0002 — xrCore: xr_delete(T* const&).
 0003 — xrCore: объявление _set_new_handler.
+0004 — рендеры: определение std::terminate в ResourceManager_Scripting.

@@ -1,0 +1,50 @@
+Рендеры (ResourceManager_Scripting, R1/R2 и DX10): собственное определение std::terminate конфликтует с UCRT (C2883). Удалено, как в дереве ЗП 1.6.
+
+diff --git a/cs/engine/layers/xrRender/ResourceManager_Scripting.cpp b/cs/engine/layers/xrRender/ResourceManager_Scripting.cpp
+--- a/cs/engine/layers/xrRender/ResourceManager_Scripting.cpp
++++ b/cs/engine/layers/xrRender/ResourceManager_Scripting.cpp
+@@ -16,20 +16,6 @@
+ 
+ using namespace				luabind;
+ 
+-#ifdef NDEBUG
+-
+-namespace std
+-{
+-
+-void terminate	()
+-{
+-	abort();
+-}
+-
+-} // namespace std
+-
+-#endif // #ifdef NDEBUG
+-
+ #ifdef	DEBUG
+ #define MDB	Memory.dbg_check()
+ #else
+diff --git a/cs/engine/layers/xrRenderDX10/dx10ResourceManager_Scripting.cpp b/cs/engine/layers/xrRenderDX10/dx10ResourceManager_Scripting.cpp
+--- a/cs/engine/layers/xrRenderDX10/dx10ResourceManager_Scripting.cpp
++++ b/cs/engine/layers/xrRenderDX10/dx10ResourceManager_Scripting.cpp
+@@ -16,20 +16,6 @@
+ 
+ #include	"../xrRender/dxRenderDeviceRender.h"
+ 
+-#ifdef NDEBUG
+-
+-namespace std
+-{
+-
+-void terminate ()
+-{
+-	abort();
+-}
+-
+-} // namespace std
+-
+-#endif // #ifdef NDEBUG
+-
+ using namespace				luabind;
+ 
+ #ifdef	DEBUG
