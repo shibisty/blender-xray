@@ -1,0 +1,38 @@
+Рендеры R2/R3/R4: метод light::export — 'export' зарезервированное слово C++, новый MSVC его не пропускает (C2059). Переименован в _export, как в дереве ТЧ; поведение не меняется.
+
+diff --git a/src/Layers/xrRender/Light_DB.cpp b/src/Layers/xrRender/Light_DB.cpp
+--- a/src/Layers/xrRender/Light_DB.cpp
++++ b/src/Layers/xrRender/Light_DB.cpp
+@@ -190,7 +190,7 @@ void			CLight_DB::add_light		(light* L)
+ 	L->frame_render							=	Device.dwFrame		;
+ 	if (RImplementation.o.noshadows)		L->flags.bShadow		= FALSE;
+ 	if (L->flags.bStatic && !ps_r2_ls_flags.test(R2FLAG_R1LIGHTS))	return;
+-	L->export								(package);
++	L->_export								(package);
+ }
+ #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
+ 
+diff --git a/src/Layers/xrRender/light.cpp b/src/Layers/xrRender/light.cpp
+--- a/src/Layers/xrRender/light.cpp
++++ b/src/Layers/xrRender/light.cpp
+@@ -287,7 +287,7 @@ void	light::xform_calc			()
+ static	Fvector cmNorm[6]	= {{0.f,1.f,0.f}, {0.f,1.f,0.f}, {0.f,0.f,-1.f},{0.f,0.f,1.f}, {0.f,1.f,0.f}, {0.f,1.f,0.f}};
+ static	Fvector cmDir[6]	= {{1.f,0.f,0.f}, {-1.f,0.f,0.f},{0.f,1.f,0.f}, {0.f,-1.f,0.f},{0.f,0.f,1.f}, {0.f,0.f,-1.f}};
+ 
+-void	light::export		(light_Package& package)
++void	light::_export		(light_Package& package)
+ {
+ 	if (flags.bShadow)			{
+ 		switch (flags.type)	{
+diff --git a/src/Layers/xrRender/light.h b/src/Layers/xrRender/light.h
+--- a/src/Layers/xrRender/light.h
++++ b/src/Layers/xrRender/light.h
+@@ -133,7 +133,7 @@ public:
+ 	void			xform_calc				();
+ 	void			vis_prepare				();
+ 	void			vis_update				();
+-	void			export 					(light_Package& dest);
++	void			_export 					(light_Package& dest);
+ 	void			set_attenuation_params	(float a0, float a1, float a2, float fo);
+ #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
+ 

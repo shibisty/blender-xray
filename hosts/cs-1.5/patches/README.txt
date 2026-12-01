@@ -5,3 +5,4 @@
 0004 — рендеры: определение std::terminate в ResourceManager_Scripting.
 0005 — luabind: get_class_rep<class T>.
 0006 — xrCore: _quaternion без XRCORE_API.
+0007 — рендеры: light::export -> _export.
