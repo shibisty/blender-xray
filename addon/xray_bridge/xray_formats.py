@@ -27,6 +27,9 @@ D3DLIGHT_DIRECTIONAL = 3
 OGF_HEADER, OGF_TEXTURE, OGF_VERTICES, OGF_INDICES = 1, 2, 3, 4
 OGF_CHILDREN, OGF_CHILDREN_L = 9, 10
 MT_NORMAL, MT_HIERRARHY = 0, 1
+MT_SKELETON_GEOMDEF_ST, MT_SKELETON_RIGID = 5, 10
+OGF_S_BONE_NAMES, OGF_S_IKDATA = 13, 16
+OGF_VERTEXFORMAT_FVF_1L = 0x12071980                   # vertBoned1W: P, N, T, B, u, v, u32 кость — 60 байт
 OGF_FORMAT_VERSION = 4
 D3DFVF_XYZ_NORMAL_TEX1 = 0x002 | 0x010 | (1 << 8)      # 32 байта на вершину
 
@@ -98,8 +101,11 @@ def ogf_mesh_part(texture, shader, verts, indices):
             chunk(OGF_INDICES, ib)), bmin, bmax
 
 
-def ogf_model(parts):
-    """parts: [(texture, shader, verts, indices)]. Одна часть — MT_NORMAL, несколько — MT_HIERRARHY (как SDK)."""
+def ogf_model(parts, rigid=False):
+    """parts: [(texture, shader, verts, indices)]. Одна часть — MT_NORMAL, несколько — MT_HIERRARHY (как SDK).
+    rigid=True — жёсткая модель со скелетом из одной кости (ogf_rigid): формат ЧН/ЗП для DX10."""
+    if rigid:
+        return ogf_rigid(parts)
     built = [ogf_mesh_part(*p) for p in parts if len(p[3])]
     if not built:
         return None
@@ -109,6 +115,83 @@ def ogf_model(parts):
     bmax = tuple(max(b[2][i] for b in built) for i in range(3))
     children = b"".join(chunk(i, b[0]) for i, b in enumerate(built))
     return chunk(OGF_HEADER, ogf_header(MT_HIERRARHY, bmin, bmax)) + chunk(OGF_CHILDREN, children)
+
+
+def tangents(verts, indices):
+    """Касательная и бинормаль по UV (numpy, накопление по треугольникам, ортогонализация к нормали)."""
+    import numpy as np
+    p = verts[:, 0:3].astype(np.float64)
+    n = verts[:, 3:6].astype(np.float64)
+    uv = verts[:, 6:8].astype(np.float64)
+    tri = indices.reshape(-1, 3).astype(np.int64)
+    e1 = p[tri[:, 1]] - p[tri[:, 0]]
+    e2 = p[tri[:, 2]] - p[tri[:, 0]]
+    d1 = uv[tri[:, 1]] - uv[tri[:, 0]]
+    d2 = uv[tri[:, 2]] - uv[tri[:, 0]]
+    r = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]
+    r = np.where(np.abs(r) < 1e-20, 1.0, r)[:, None]
+    ft = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / r
+    fb = (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) / r
+    t = np.zeros_like(p)
+    b = np.zeros_like(p)
+    for k in range(3):
+        np.add.at(t, tri[:, k], ft)
+        np.add.at(b, tri[:, k], fb)
+    t -= n * np.sum(n * t, axis=1, keepdims=True)
+    ln = np.linalg.norm(t, axis=1)
+    # вырожденные UV: любой перпендикуляр к нормали
+    alt = np.cross(n, np.where(np.abs(n[:, 1:2]) < 0.9, [[0.0, 1.0, 0.0]], [[1.0, 0.0, 0.0]]))
+    bad = ln < 1e-12
+    t[bad] = alt[bad]
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-12)
+    bn = np.cross(n, t)
+    sign = np.where(np.sum(bn * b, axis=1) < 0.0, -1.0, 1.0)[:, None]
+    return t.astype(np.float32), (bn * sign).astype(np.float32)
+
+
+def ogf_rigid_part(texture, shader, verts, indices):
+    """Часть жёсткой модели: MT_SKELETON_GEOMDEF_ST, вершины vertBoned1W (все на кости 0)."""
+    import numpy as np
+    verts = np.ascontiguousarray(verts, dtype=np.float32)
+    indices = np.ascontiguousarray(indices, dtype=np.uint16)
+    t, b = tangents(verts, indices)
+    vb1 = np.zeros((len(verts), 15), np.float32)        # последний столбец — u32 0 (кость), биты 0.0f
+    vb1[:, 0:6] = verts[:, 0:6]
+    vb1[:, 6:9] = t
+    vb1[:, 9:12] = b
+    vb1[:, 12:14] = verts[:, 6:8]
+    bmin = tuple(float(x) for x in verts[:, :3].min(axis=0))
+    bmax = tuple(float(x) for x in verts[:, :3].max(axis=0))
+    vb = struct.pack("<II", OGF_VERTEXFORMAT_FVF_1L, len(verts)) + vb1.tobytes()
+    ib = struct.pack("<I", len(indices)) + indices.tobytes()
+    return (chunk(OGF_HEADER, ogf_header(MT_SKELETON_GEOMDEF_ST, bmin, bmax)) +
+            chunk(OGF_TEXTURE, texture.encode("cp1251") + b"\0" + shader.encode("cp1251") + b"\0") +
+            chunk(OGF_VERTICES, vb) +
+            chunk(OGF_INDICES, ib)), bmin, bmax
+
+
+def ogf_rigid(parts):
+    """Жёсткая модель (MT_SKELETON_RIGID) с одной костью, как пропсы игры. Вершины несут касательные:
+    DX10-рендеры ЧН/ЗП (R3/R4) строят input layout по шейдеру, а он ждёт TANGENT/BINORMAL; у OGF_VERTICES
+    с FVF их нет, layout не создаётся и геометрия рисуется с чужим форматом вершин."""
+    built = [ogf_rigid_part(*p) for p in parts if len(p[3])]
+    if not built:
+        return None
+    bmin = tuple(min(b[1][i] for b in built) for i in range(3))
+    bmax = tuple(max(b[2][i] for b in built) for i in range(3))
+    c = [(bmin[i] + bmax[i]) * 0.5 for i in range(3)]
+    h = [max((bmax[i] - bmin[i]) * 0.5, 0.001) for i in range(3)]
+    obb = struct.pack("<9f3f3f", 1, 0, 0, 0, 1, 0, 0, 0, 1, *c, *h)         # Fobb: rotate, translate, halfsize
+    bones = struct.pack("<I", 1) + b"root\0" + b"\0" + obb
+    # OGF_S_IKDATA, версия 1: материал, SBoneShape (112 байт), SJointIKData (76), поворот и смещение покоя,
+    # масса, центр масс. Нулевые поворот/смещение -> bind_transform и m2b единичные.
+    shape = struct.pack("<HH", 0, 0) + struct.pack("<15f", 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0) + \
+        struct.pack("<4f", 0, 0, 0, 0) + struct.pack("<8f", 0, 0, 0, 0, 0, 0, 0, 0)
+    joint = struct.pack("<I", 0) + struct.pack("<12f", *([0.0] * 12)) + struct.pack("<2fI3f", 1.0, 1.0, 0, 0, 0, 0)
+    ik = struct.pack("<I", 1) + b"default\0" + shape + joint + struct.pack("<3f3ff3f", 0, 0, 0, 0, 0, 0, 1.0, *c)
+    children = b"".join(chunk(i, b[0]) for i, b in enumerate(built))
+    return (chunk(OGF_HEADER, ogf_header(MT_SKELETON_RIGID, bmin, bmax)) + chunk(OGF_CHILDREN, children) +
+            chunk(OGF_S_BONE_NAMES, bones) + chunk(OGF_S_IKDATA, ik))
 
 
 U16_TRIS = 65535 // 3       # столько треугольников гарантированно умещается в u16-индексы

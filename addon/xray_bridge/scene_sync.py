@@ -28,8 +28,9 @@ def _oid(name):
 
 
 class SceneSync:
-    def __init__(self, gamedata):
+    def __init__(self, gamedata, rigid=False):
         self.gamedata = gamedata
+        self.rigid = rigid              # ЧН/ЗП: модели скелетом из одной кости (касательные для DX10), см. ogf_rigid
         self.sun = None                 # отправленное солнце (None — из погоды)
         self.n_obj = -1                 # видимых не-ламп после полного прохода (engine.sync_scene)
         self.light_inst = set()         # лампы из инстансов коллекций — их видит только полный проход
@@ -204,7 +205,7 @@ class SceneSync:
                 t0 = time.perf_counter()
                 parts = self._mesh_parts(ob)
                 t1 = time.perf_counter()
-                ogf = xf.ogf_model(parts) if parts else None
+                ogf = xf.ogf_model(parts, self.rigid) if parts else None
                 t_ogf += time.perf_counter() - t1
                 t_mesh += t1 - t0
                 h = hashlib.sha1(ogf).digest() if ogf else None

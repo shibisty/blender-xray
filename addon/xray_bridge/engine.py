@@ -49,7 +49,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.5.0"
+ADDON_VERSION = "0.5.1"
 _log_path = None
 
 
@@ -104,7 +104,7 @@ def session_for(cfg, start=True):
             log("подставка %s записана (земля %.2f)" % (os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground))
         log("аддон %s: запуск хоста %s, рендер %s, уровень %r, gamedata %s" % (
             ADDON_VERSION, cfg.exe, cfg.renderer, cfg.level, gd))
-        _sync = scene_sync.SceneSync(gd)
+        _sync = scene_sync.SceneSync(gd, rigid=cfg.profile != "soc-1.0")
         _sync_dirty = True
         _session = Session(cfg)
         _session.on_frame = _frame_ready

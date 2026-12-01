@@ -72,6 +72,35 @@ class OgfTest(unittest.TestCase):
         v, _ = quad()
         self.assertIsNone(xf.ogf_model([("a", "s", v, np.array([], np.uint16))]))
 
+    def test_rigid_model(self):
+        """ЧН/ЗП: MT_SKELETON_RIGID, одна кость, вершины vertBoned1W (60 байт) с единичными касательными."""
+        import struct
+        v = np.array([[0, 0, 0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 1, 0, 1, 0], [0, 0, 1, 0, 1, 0, 0, 1]], np.float32)
+        i = np.array([0, 1, 2], np.uint16)
+        data = xf.ogf_model([("a", "models\\model", v, i)], rigid=True)
+        top = {}
+        o = 0
+        while o < len(data):
+            cid, sz = struct.unpack_from("<II", data, o)
+            top[cid] = data[o + 8:o + 8 + sz]
+            o += 8 + sz
+        self.assertEqual(top[xf.OGF_HEADER][1], xf.MT_SKELETON_RIGID)
+        self.assertEqual(struct.unpack_from("<I", top[xf.OGF_S_BONE_NAMES])[0], 1)
+        self.assertEqual(len(top[xf.OGF_S_IKDATA]), 4 + 8 + 112 + 76 + 40)
+        child = top[xf.OGF_CHILDREN][8:]
+        o, parts = 0, {}
+        while o < len(child):
+            cid, sz = struct.unpack_from("<II", child, o)
+            parts[cid] = child[o + 8:o + 8 + sz]
+            o += 8 + sz
+        self.assertEqual(parts[xf.OGF_HEADER][1], xf.MT_SKELETON_GEOMDEF_ST)
+        fvf, n = struct.unpack_from("<II", parts[xf.OGF_VERTICES])
+        self.assertEqual((fvf, n), (xf.OGF_VERTEXFORMAT_FVF_1L, 3))
+        vb = np.frombuffer(parts[xf.OGF_VERTICES][8:], np.float32).reshape(3, 15)
+        np.testing.assert_allclose(np.linalg.norm(vb[:, 6:9], axis=1), 1.0, rtol=1e-5)
+        np.testing.assert_allclose(np.sum(vb[:, 3:6] * vb[:, 6:9], axis=1), 0.0, atol=1e-6)
+        self.assertTrue(np.all(vb[:, 14].view(np.uint32) == 0))
+
 
 class SplitTest(unittest.TestCase):
     def test_small_mesh_one_part(self):
