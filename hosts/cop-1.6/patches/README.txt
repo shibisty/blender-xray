@@ -3,3 +3,4 @@
 0002 — xrCore: объявление _set_new_handler.
 0003 — xrCore: _quaternion без XRCORE_API.
 0004 — рендеры: light::export -> _export.
+0005 — R4: IID_ID3D11ShaderReflection под D3DCompiler_43 (June 2010).

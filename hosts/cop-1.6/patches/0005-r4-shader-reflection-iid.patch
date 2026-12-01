@@ -1,0 +1,14 @@
+R4 stdafx.cpp: IID_ID3D11ShaderReflection задан руками под DirectX SDK Feb 2010 (D3DCompiler_42). Собираем с June 2010 (заголовки и d3dcompiler.lib -> D3DCompiler_43), а _43 отвечает E_NOINTERFACE на старый IID: D3DReflect падает на первом шейдере. IID — из D3D11Shader.h June 2010.
+
+diff --git a/src/Layers/xrRenderPC_R4/stdafx.cpp b/src/Layers/xrRenderPC_R4/stdafx.cpp
+--- a/src/Layers/xrRenderPC_R4/stdafx.cpp
++++ b/src/Layers/xrRenderPC_R4/stdafx.cpp
+@@ -4,7 +4,7 @@
+ 
+ #include "stdafx.h"
+ 
+-EXTERN_C const GUID DECLSPEC_SELECTANY IID_ID3D11ShaderReflection = { 0x17f27486, 0xa342, 0x4d10, {0x88, 0x42, 0xab, 0x08, 0x74, 0xe7, 0xf6, 0x70 } };
++EXTERN_C const GUID DECLSPEC_SELECTANY IID_ID3D11ShaderReflection = { 0x0a233719, 0x3960, 0x4578, {0x9d, 0x7c, 0x20, 0x3b, 0x8b, 0x1d, 0x9c, 0xc1 } };	// xrb: June 2010 / D3DCompiler_43 (было 17f27486 — Feb 2010 / D3DCompiler_42)
+ 
+ // TODO: reference any additional headers you need in STDAFX.H
+ // and not in this file
