@@ -55,6 +55,7 @@ public:
 	virtual void		RenderActiveItemUI	()	{}
 	virtual bool		RenderActiveItemUIQuery()	{ return false; }
 	virtual void		net_Relcase			(CObject* object)	{}
+	virtual void		OnScreenResolutionChanged()	{}		// ЗП: pureScreenResolutionChanged (у игры — пересоздание UI)
 };
 
 // --- объект сцены из Blender: визуал (OGF из памяти) + матрица, зарегистрирован в g_SpatialSpace
