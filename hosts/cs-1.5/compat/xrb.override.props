@@ -7,7 +7,7 @@
      - без /Gm (устарел), с /MP;
      - DirectX SDK June 2010 (D3DX9/D3DX10) — через $(DXSDK_DIR), его задаёт build.ps1. -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <!-- compat\include: заголовки, которых нет в новом MSVC (typeinfo.h) -->
+  <!-- compat\include: заголовки, которых нет в новом MSVC (typeinfo.h, hash_map, hash_set); xrb_compat.h подключается ко всем файлам (std::_Construct/_Destroy) -->
   <PropertyGroup>
     <XrbCompatInclude>$(MSBuildThisFileDirectory)include</XrbCompatInclude>
   </PropertyGroup>
@@ -22,6 +22,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <TreatWarningAsError>false</TreatWarningAsError>
       <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <PreprocessorDefinitions>_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_WINSOCK_DEPRECATED_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -41,6 +42,7 @@
         <WholeProgramOptimization>false</WholeProgramOptimization>
         <MinimalRebuild>false</MinimalRebuild>
         <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+        <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       </ClCompile>
     </ItemGroup>
   </Target>
