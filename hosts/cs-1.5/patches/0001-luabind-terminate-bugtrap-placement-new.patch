@@ -1,0 +1,66 @@
+ЧН 1.5 на MSVC 14.5x: std::terminate и размещающий new уже объявлены в CRT/STL.
+- luabind: убрано собственное объявление/определение std::terminate (C2668/C2883), как в дереве ЗП 1.6;
+- BugTrap: свой placement new только если его нет в vcruntime_new.h (C2084).
+
+diff --git a/cs/3rd party/bugtrap/bugtrap/InPlaceNew.h b/cs/3rd party/bugtrap/bugtrap/InPlaceNew.h
+--- a/cs/3rd party/bugtrap/bugtrap/InPlaceNew.h	
++++ b/cs/3rd party/bugtrap/bugtrap/InPlaceNew.h	
+@@ -14,7 +14,7 @@
+ 
+ #pragma once
+ 
+-#ifndef _NEW_
++#if !defined(_NEW_) && !defined(__PLACEMENT_NEW_INLINE)
+ 
+ /**
+  * @brief In-place "new" operator.
+diff --git a/cs/3rd party/luabind/pch.cpp b/cs/3rd party/luabind/pch.cpp
+--- a/cs/3rd party/luabind/pch.cpp	
++++ b/cs/3rd party/luabind/pch.cpp	
+@@ -7,13 +7,3 @@ namespace boost
+ }
+ #endif // LUABIND_NO_EXCEPTIONS
+ 
+-#ifdef NDEBUG
+-
+-namespace std {
+-	void terminate			()
+-	{
+-		abort				();
+-	}
+-} // namespace std
+-
+-#endif // #ifdef NDEBUG
+\ No newline at end of file
+diff --git a/cs/3rd party/luabind/pch.h b/cs/3rd party/luabind/pch.h
+--- a/cs/3rd party/luabind/pch.h	
++++ b/cs/3rd party/luabind/pch.h	
+@@ -4,12 +4,4 @@
+ #include <luabind/lua_include.hpp>
+ #include <luabind/luabind.hpp>
+ 
+-#ifdef NDEBUG
+-
+-namespace std {
+-	void terminate();
+-} // namespace std
+-
+-#endif // #ifdef NDEBUG
+-
+ #endif // PCH_H
+\ No newline at end of file
+diff --git a/cs/sdk/include/luabind/config.hpp b/cs/sdk/include/luabind/config.hpp
+--- a/cs/sdk/include/luabind/config.hpp
++++ b/cs/sdk/include/luabind/config.hpp
+@@ -88,11 +88,6 @@ namespace std
+ #	define LUABIND_NO_EXCEPTIONS
+ #	define BOOST_NO_EXCEPTIONS
+ 
+-namespace std
+-{
+-	void terminate();
+-}
+-
+ #endif // NDEBUG
+ // LUABIND_NO_ERROR_CHECKING
+ // define this to remove all error checks
