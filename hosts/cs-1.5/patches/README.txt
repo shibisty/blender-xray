@@ -3,3 +3,4 @@
 0002 — xrCore: xr_delete(T* const&).
 0003 — xrCore: объявление _set_new_handler.
 0004 — рендеры: определение std::terminate в ResourceManager_Scripting.
+0005 — luabind: get_class_rep<class T>.

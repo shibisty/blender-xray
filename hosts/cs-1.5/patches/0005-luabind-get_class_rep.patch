@@ -1,0 +1,23 @@
+luabind policy.hpp: 'get_class_rep<class T>(L)' — новый MSVC видит в 'class T' объявление нового неполного типа (C2027). get_class_rep<T>, как в sdk ЗП 1.6 (больше заголовки luabind ЧН и ЗП не отличаются).
+
+diff --git a/cs/sdk/include/luabind/detail/policy.hpp b/cs/sdk/include/luabind/detail/policy.hpp
+--- a/cs/sdk/include/luabind/detail/policy.hpp
++++ b/cs/sdk/include/luabind/detail/policy.hpp
+@@ -670,7 +670,7 @@ namespace luabind { namespace detail
+ 			if (back_reference<T>::extract(L, ptr))
+ 				return;
+ 
+-			class_rep* crep = get_class_rep<class T>(L);
++			class_rep* crep = get_class_rep<T>(L);
+ 
+ 			// if you get caught in this assert you are
+ 			// trying to use an unregistered type
+@@ -1117,7 +1117,7 @@ namespace luabind { namespace detail
+ 			// special case if we get nil in, try to match the holder type
+ 			if (lua_isnil(L, index))
+ 			{
+-				class_rep* crep = get_class_rep<class T>(L);
++				class_rep* crep = get_class_rep<T>(L);
+ 				if (crep == 0) return -1;
+ 				if ((LUABIND_TYPE_INFO_EQUAL(crep->holder_type(), LUABIND_TYPEID(T))))
+ 					return 0;
