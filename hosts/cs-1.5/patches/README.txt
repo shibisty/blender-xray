@@ -4,3 +4,4 @@
 0003 — xrCore: объявление _set_new_handler.
 0004 — рендеры: определение std::terminate в ResourceManager_Scripting.
 0005 — luabind: get_class_rep<class T>.
+0006 — xrCore: _quaternion без XRCORE_API.
