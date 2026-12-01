@@ -7,6 +7,7 @@
 #include "../CustomHUD.h"
 #include "../ISpatial.h"
 #include "../IRenderable.h"
+#include "../../Include/xrRender/UIRender.h"	// UIRender->CreateUIGeom (ЗП)
 
 // --- «игра»: окружение (погода, время) из базового класса, без префетча объектов игры, без паузы
 class CXrbPersistent : public IGame_Persistent
@@ -15,6 +16,10 @@ public:
 						CXrbPersistent		();
 	virtual				~CXrbPersistent		();
 	virtual void		OnGameStart			()			{}		// базовый делает ObjectPool.prefetch — объектов игры у нас нет
+	// ЗП: консоль и экран загрузки рисуют через UIRender, его геометрию создаёт игра (init_game_globals ->
+	// CreateUIGeom в CGamePersistent::OnAppStart). Без неё — AV в dxUIRender::StartPrimitive.
+	virtual void		OnAppStart			()			{ UIRender->CreateUIGeom(); IGame_Persistent::OnAppStart(); }
+	virtual void		OnAppEnd			()			{ IGame_Persistent::OnAppEnd(); UIRender->DestroyUIGeom(); }
 	virtual bool		CanBePaused			()			{ return false; }
 	virtual void		LoadTitle			(bool change_tip, shared_str map_name)	{}	// ЗП: экран загрузки — у нас не нужен
 	virtual void _BCL	OnFrame				();		// погода смешивается здесь; после неё — солнце из Blender
