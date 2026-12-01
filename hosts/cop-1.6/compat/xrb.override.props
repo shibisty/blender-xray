@@ -33,6 +33,8 @@
       <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
       <!-- dxerr.lib (VS2010) ссылается на старые функции stdio CRT -->
       <AdditionalDependencies>%(AdditionalDependencies);legacy_stdio_definitions.lib</AdditionalDependencies>
+      <!-- ogg_static.lib из дерева ТЧ собран с /MT, дерево ЗП — /MD: без LIBCMT, иначе LNK4098/LNK2005 -->
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries);libcmt.lib</IgnoreSpecificDefaultLibraries>
     </Link>
     <Lib>
       <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>

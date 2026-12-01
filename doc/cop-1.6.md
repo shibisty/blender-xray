@@ -28,6 +28,15 @@
 Как у ЧН (`doc/cs-1.5.md`), отличия ЗП: `OnFrame` — `__stdcall` (`_BCL`), `LoadTitle(bool, shared_str)`, у уровня —
 `OpenDemoFile`/`net_StartPlayDemo`, у HUD нет `GetUI`; R4 — та же обрезка ширины до кратной 64 (DX11 `Map` без `RowPitch`).
 
+## Совместимость с MSVC 14.5x (VS2026)
+
+Учтено всё, что понадобилось ЧН (`doc/cs-1.5.md`), кроме того, что в дереве ЗП уже исправлено OpenXRay
+(luabind `std::terminate`/`get_class_rep`, `std::terminate` в рендерах): патчи 0001 `xr_delete`, 0002
+`_set_new_handler`, 0003 `_quaternion` без `XRCORE_API`, 0004 `light::export`; `compat/` — те же `typeinfo.h`,
+`hash_map`/`hash_set`, `xrb_compat.h`, `xrb_iob.cpp` (здесь `oalib.lib` линкуют и `xrEngine`, и `xrRender_R1..R4`),
+DXSDK и `legacy_stdio_definitions.lib`; плюс `libcmt.lib` в игнорируемых: `ogg_static.lib` из дерева ТЧ собран с `/MT`,
+а дерево ЗП — `/MD`. Мост задаёт `luabind::allocator` так же, как у ЧН.
+
 ## Сборка
 
 `build.bat -Exhibit cop-1.6 -CopGame "C:\games\stalker\Call of Pripyat"`.

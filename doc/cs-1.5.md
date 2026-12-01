@@ -36,6 +36,28 @@
 - `CurrentEnv` — указатель; солнце из Blender — поверх него после `CEnvironment::OnFrame`;
 - те же делегаты `seqParallel` с `this == NULL` после загрузки уровня в кадре — `drop_stale_parallel()`.
 
+## Совместимость с MSVC 14.5x (VS2026): что понадобилось
+
+Патчи (`hosts/cs-1.5/patches`, код рендеров не меняется по смыслу):
+0001 luabind `std::terminate` и размещающий `new` BugTrap; 0002 `xr_delete(T* const&)` (объявление вместо вызова);
+0003 объявление `_set_new_handler` (уже в UCRT); 0004 `std::terminate` в `ResourceManager_Scripting` R1/R2/DX10;
+0005 luabind `get_class_rep<class T>`; 0006 `_quaternion` без `XRCORE_API` (шаблон в заголовке; иначе LNK2019);
+0007 `light::export` → `_export` (`export` — ключевое слово).
+
+`compat/` (подключается ко всем проектам через props, исходники не трогает): `include/typeinfo.h`, `include/hash_map`
+и `include/hash_set` (stdext убран из STL 14.50) на `std::unordered_*`; `include/xrb_compat.h` — `std::_Construct`/
+`std::_Destroy` для аллокаторов `xalloc`/`doug_lea_alloc`; `xrb_iob.cpp` — `__iob_func` для `oalibmt.lib`
+(OpenAutomate, CRT VS2008); DirectX SDK в путях поиска (`dxerr.h`) и `legacy_stdio_definitions.lib`.
+
+Мост: `luabind::allocator` задаётся в `DllMain`, как у `xrGame.dll` (`setup_luabind_allocator`) — без него рендер
+падает на нулевом указателе при загрузке скриптов шейдеров.
+
+Аддон: модели ЧН/ЗП — жёсткий скелет из одной кости (`MT_SKELETON_RIGID`, вершины с касательными): DX10 строит
+input layout по шейдеру, а он ждёт `TANGENT/BINORMAL`. Движок сжимает такие вершины в `vertHW_1W` (позиция ±12 м,
+UV ±16), поэтому меши режутся на куски по 10 м (масштаб объекта — в вершины), каждый кусок — объект хоста со смещением.
+
+DX10.1: не отдельный рендер, а режим R3 — `r3_use_dx10_1 on` (SM 4.1, гибридный MSAA и MSAA alpha-test при `r3_msaa`).
+
 ## Сборка
 
 `build.bat -Exhibit cs-1.5 -CsGame "C:\games\stalker\Clear Sky"` (каталог запоминается в `runtime\cs-1.5\game_path.txt`).
