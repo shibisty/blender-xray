@@ -230,20 +230,24 @@ def write_dds_bgra(path, w, h, bgra_top_down):
 # на целое число повторов (для тайлящихся текстур картинка та же).
 RIGID_CELL = 10.0       # м: вершины куска — не дальше CELL/2 + RIGID_EDGE от центра ячейки (< 12)
 RIGID_EDGE = 5.0        # м: самый длинный край треугольника после деления
-RIGID_UV_EDGE = 8.0     # повторов UV на край треугольника после деления
+RIGID_UV_EDGE = 30.0    # повторов UV на край: длиннее не влезает в ±16 даже со своим сдвигом у треугольника
 RIGID_UV_SPAN = 28.0    # размах UV куска, который ещё помещается в ±16 одним сдвигом
+RIGID_TRI_BUDGET = 4    # деление не больше чем в столько раз (+ 50 тыс.) по числу треугольников части
 
 
 def _tessellate(v, t, lp, luv, max_iter=12):
-    """Делит треугольники с краем длиннее lp (позиция) или luv (UV) на 4, пока такие есть. v: (N, 8)."""
+    """Делит треугольники с краем длиннее lp (позиция) или luv (UV) на 4, пока такие есть. v: (N, 8).
+    Рост числа треугольников ограничен (RIGID_TRI_BUDGET): огромные треугольники дальше не делятся,
+    их вершины за пределами сжатия движок обрежет, но аддон не уйдёт в миллионы треугольников."""
     import numpy as np
+    budget = len(t) * RIGID_TRI_BUDGET + 50000
     for _ in range(max_iter):
         p = v[t][:, :, 0:3]
         uv = v[t][:, :, 6:8]
         ep = np.stack([p[:, 1] - p[:, 0], p[:, 2] - p[:, 1], p[:, 0] - p[:, 2]], axis=1)
         eu = np.stack([uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 1], uv[:, 0] - uv[:, 2]], axis=1)
         big = (np.linalg.norm(ep, axis=2).max(axis=1) > lp) | (np.abs(eu).max(axis=(1, 2)) > luv)
-        if not big.any():
+        if not big.any() or len(t) + 3 * int(big.sum()) > budget:
             break
         tb = t[big]
         a, b, c = tb[:, 0], tb[:, 1], tb[:, 2]
@@ -306,8 +310,10 @@ def rigid_pieces(parts):
             keys = np.floor(v[t][:, :, 0:3].mean(axis=1) / RIGID_CELL).astype(np.int64)
         uk, inv = np.unique(keys, axis=0, return_inverse=True)
         inv = inv.reshape(-1)
+        order = np.argsort(inv, kind="stable")
+        bounds = np.concatenate([[0], np.cumsum(np.bincount(inv, minlength=len(uk)))])
         for ci, key in enumerate(uk):
-            tc = t[inv == ci]
+            tc = t[order[bounds[ci]:bounds[ci + 1]]]
             u, li = np.unique(tc.reshape(-1), return_inverse=True)
             lv = v[u].copy()
             lt = li.reshape(-1, 3)

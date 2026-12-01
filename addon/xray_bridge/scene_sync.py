@@ -50,6 +50,7 @@ class SceneSync:
         self.t_tex = 0.0
         self.objects = {}          # oid -> (geom_hash, xform)
         self.subs = {}             # oid -> [(oid на хосте, смещение куска)]: жёсткие модели режутся на куски
+        self.scales = {}           # oid -> масштаб, запечённый в вершины (жёсткие модели)
         self.lights = {}           # lid -> params
         self.textures = set()      # уже записанные имена текстур
         self.new_textures = False
@@ -115,7 +116,8 @@ class SceneSync:
 
     # --- меши ---------------------------------------------------------------------------------
 
-    def _mesh_parts(self, ob):
+    def _mesh_parts(self, ob, scale=None):
+        """scale: (x, y, z) X-Ray — запечь масштаб объекта в вершины (жёсткие модели ЧН/ЗП, см. _sync)."""
         me = ob.to_mesh()
         try:
             me.calc_loop_triangles()
@@ -139,6 +141,8 @@ class SceneSync:
             tl = np.empty(nt * 3, np.int32)
             me.loop_triangles.foreach_get("loops", tl)
             tl = tl.reshape(-1, 3)[:, [0, 2, 1]]                    # смена «руки» осей -> обратный обход
+            if scale is not None and scale[0] * scale[1] * scale[2] < 0.0:
+                tl = tl[:, [0, 2, 1]]                               # зеркальный масштаб в вершинах — обход обратно
             tm = np.empty(nt, np.int32)
             me.loop_triangles.foreach_get("material_index", tm)
 
@@ -148,6 +152,11 @@ class SceneSync:
             parts = []
             mats = ob.material_slots
             vx = vx.astype(np.float32)
+            if scale is not None and scale != (1.0, 1.0, 1.0):
+                sc = np.array(scale, np.float32)
+                vx[:, 0:3] *= sc
+                n = vx[:, 3:6] / np.where(sc == 0.0, 1.0, sc)
+                vx[:, 3:6] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
             for mi in np.unique(tm):
                 loops = tl[tm == mi].reshape(-1)
                 mat = mats[mi].material if mi < len(mats) else None
@@ -201,20 +210,28 @@ class SceneSync:
                 continue
             oid = _oid(key)
             seen.add(oid)
-            xform = coords.matrix(inst.matrix_world)
+            mw = inst.matrix_world
+            scl = None
+            if self.rigid:
+                # ЧН/ЗП: масштаб — в вершины (сжатие vertHW_1W считает метры модели: меш в сантиметрах
+                # с масштабом 0.01 иначе резался бы на куски по 10 см), в матрице — только поворот и сдвиг
+                loc, rot, sv = mw.decompose()
+                mw = mathutils.Matrix.LocRotScale(loc, rot, None)
+                scl = (round(float(sv.x), 6), round(float(sv.z), 6), round(float(sv.y), 6))
+            xform = coords.matrix(mw)
             old = self.objects.get(oid)
-            if dirty is not None and old is not None and ob.name not in dirty:
+            if dirty is not None and old is not None and ob.name not in dirty and self.scales.get(oid) == scl:
                 if old[1] != xform:
                     self._send_xform(cli, oid, xform)
                     self.objects[oid] = (old[0], xform)
                 continue
             # одинаковые меши (связанные копии, инстансы) собираем один раз за проход
-            mkey = ob.data.as_pointer() if ob.type == "MESH" and not ob.modifiers else None
+            mkey = (ob.data.as_pointer(), scl) if ob.type == "MESH" and not ob.modifiers else None
             if mkey is not None and mkey in by_mesh:
                 pieces, h = by_mesh[mkey]
             else:
                 t0 = time.perf_counter()
-                parts = self._mesh_parts(ob)
+                parts = self._mesh_parts(ob, scl)
                 t1 = time.perf_counter()
                 pieces = xf.ogf_pieces(parts, self.rigid) if parts else []
                 t_ogf += time.perf_counter() - t1
@@ -230,9 +247,11 @@ class SceneSync:
                 for sub in self._set_pieces(cli, oid, key, [p[0] for p in pieces]):
                     puts.append((sub[0], pieces[sub[2]][1], _offset(xform, sub[1])))
                 self.objects[oid] = (h, xform)
+                self.scales[oid] = scl
             elif old[1] != xform:
                 self._send_xform(cli, oid, xform)
                 self.objects[oid] = (h, xform)
+                self.scales[oid] = scl
         t_send = time.perf_counter()
         reqs = []
         for n, (oid, ogf, xform) in enumerate(puts):
@@ -247,6 +266,7 @@ class SceneSync:
             for sub, _ in self.subs.pop(oid, [(oid, None)]):
                 cli.send("object.remove", oid=sub)
             del self.objects[oid]
+            self.scales.pop(oid, None)
         for lid in [l for l in self.lights if l not in seen_l]:
             cli.send("light.remove", lid=lid)
             del self.lights[lid]

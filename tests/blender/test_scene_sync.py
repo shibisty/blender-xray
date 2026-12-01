@@ -66,6 +66,25 @@ class SceneSyncTest(unittest.TestCase):
         self.flush()
         self.assertEqual(sorted(r["oid"] for r in cmds(self.state, "object.remove")), sorted(p["oid"] for p in put))
 
+    def test_rigid_bakes_scale(self):
+        """Меш в сантиметрах с масштабом 0.01: масштаб уходит в вершины, куски считаются в метрах."""
+        sync = scene_sync.SceneSync(self.tmp.name, rigid=True)
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.object.delete()
+        bpy.ops.mesh.primitive_plane_add(size=1500.0)
+        bpy.context.active_object.scale = (0.01, 0.01, 0.01)
+        sync.sync(self.cli, depsgraph())
+        self.flush()
+        put = cmds(self.state, "object.put")
+        self.assertEqual(len(put), 1)                               # 15 м — один кусок
+        x = put[0]["xform"]
+        self.assertAlmostEqual(math.sqrt(x[0] ** 2 + x[1] ** 2 + x[2] ** 2), 1.0, places=5)
+        self.clear_log()
+        bpy.context.active_object.scale = (0.02, 0.02, 0.02)     # смена масштаба — новая геометрия, не xform
+        sync.sync(self.cli, depsgraph(), dirty=set())
+        self.flush()
+        self.assertGreater(len(cmds(self.state, "object.put")), 1)  # 30 м — уже куски
+
     # --- полный проход
 
     def test_first_sync_sends_cube_and_light(self):
