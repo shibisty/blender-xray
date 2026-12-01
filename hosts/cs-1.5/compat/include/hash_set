@@ -1,0 +1,25 @@
+// <hash_set>: stdext::hash_set was removed from the MSVC STL (14.50+, VS2026). Compatibility on top of std::unordered_set.
+#pragma once
+#include <hash_map>
+#include <unordered_set>
+
+namespace stdext
+{
+    template <class K, class Tr = hash_compare<K, std::less<K> >, class A = std::allocator<K> >
+    class hash_set : public std::unordered_set<K, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>, xrb_detail::rebind<A, K> >
+    {
+        typedef std::unordered_set<K, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>, xrb_detail::rebind<A, K> > base;
+    public:
+        using base::base;
+        hash_set() {}
+    };
+
+    template <class K, class Tr = hash_compare<K, std::less<K> >, class A = std::allocator<K> >
+    class hash_multiset : public std::unordered_multiset<K, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>, xrb_detail::rebind<A, K> >
+    {
+        typedef std::unordered_multiset<K, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>, xrb_detail::rebind<A, K> > base;
+    public:
+        using base::base;
+        hash_multiset() {}
+    };
+}
