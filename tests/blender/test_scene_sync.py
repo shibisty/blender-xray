@@ -38,6 +38,34 @@ class SceneSyncTest(unittest.TestCase):
     def flush(self):
         self.cli.request("status")          # send() без ответа: дождаться, что хост всё принял
 
+    # --- ЧН/ЗП: жёсткие модели кусками
+
+    def test_rigid_big_mesh_sent_in_pieces(self):
+        """Плоскость 60 м режется на куски (каждый — объект хоста со смещением); перемещение двигает все,
+        удаление убирает все."""
+        sync = scene_sync.SceneSync(self.tmp.name, rigid=True)
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.object.delete()
+        bpy.ops.mesh.primitive_plane_add(size=60.0)
+        n = sync.sync(self.cli, depsgraph())
+        self.flush()
+        put = cmds(self.state, "object.put")
+        self.assertGreater(len(put), 4)
+        self.assertEqual(n, len(put))
+        self.assertEqual(len({p["oid"] for p in put}), len(put))
+        xs = sorted({round(p["xform"][12], 3) for p in put})
+        self.assertGreater(len(xs), 1)                              # разные смещения кусков
+        self.clear_log()
+        bpy.context.active_object.location.x += 1.0
+        sync.sync(self.cli, depsgraph(), dirty=set())
+        self.flush()
+        self.assertEqual(len(cmds(self.state, "object.xform")), len(put))
+        self.clear_log()
+        bpy.ops.object.delete()
+        sync.sync(self.cli, depsgraph())
+        self.flush()
+        self.assertEqual(sorted(r["oid"] for r in cmds(self.state, "object.remove")), sorted(p["oid"] for p in put))
+
     # --- полный проход
 
     def test_first_sync_sends_cube_and_light(self):

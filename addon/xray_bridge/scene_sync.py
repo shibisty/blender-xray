@@ -27,6 +27,16 @@ def _oid(name):
     return zlib.crc32(name.encode("utf-8")) & 0x7FFFFFFF
 
 
+def _offset(xform, off):
+    """Fmatrix (16 чисел по строкам) со сдвигом начала координат модели на off (в её осях)."""
+    if not off or off == (0.0, 0.0, 0.0):
+        return xform
+    m = list(xform)
+    for k in range(3):
+        m[12 + k] += off[0] * m[k] + off[1] * m[4 + k] + off[2] * m[8 + k]
+    return m
+
+
 class SceneSync:
     def __init__(self, gamedata, rigid=False):
         self.gamedata = gamedata
@@ -39,6 +49,7 @@ class SceneSync:
         self.image_names = {}           # (имя, путь, размер) -> имя текстуры: не конвертировать повторно
         self.t_tex = 0.0
         self.objects = {}          # oid -> (geom_hash, xform)
+        self.subs = {}             # oid -> [(oid на хосте, смещение куска)]: жёсткие модели режутся на куски
         self.lights = {}           # lid -> params
         self.textures = set()      # уже записанные имена текстур
         self.new_textures = False
@@ -194,32 +205,33 @@ class SceneSync:
             old = self.objects.get(oid)
             if dirty is not None and old is not None and ob.name not in dirty:
                 if old[1] != xform:
-                    cli.send("object.xform", oid=oid, xform=xform)
+                    self._send_xform(cli, oid, xform)
                     self.objects[oid] = (old[0], xform)
                 continue
             # одинаковые меши (связанные копии, инстансы) собираем один раз за проход
             mkey = ob.data.as_pointer() if ob.type == "MESH" and not ob.modifiers else None
             if mkey is not None and mkey in by_mesh:
-                ogf, h = by_mesh[mkey]
+                pieces, h = by_mesh[mkey]
             else:
                 t0 = time.perf_counter()
                 parts = self._mesh_parts(ob)
                 t1 = time.perf_counter()
-                ogf = xf.ogf_model(parts, self.rigid) if parts else None
+                pieces = xf.ogf_pieces(parts, self.rigid) if parts else []
                 t_ogf += time.perf_counter() - t1
                 t_mesh += t1 - t0
-                h = hashlib.sha1(ogf).digest() if ogf else None
+                h = hashlib.sha1(b"".join(o for _, o in pieces)).digest() if pieces else None
                 if parts:
                     tris += sum(len(p[3]) for p in parts) // 3
                 if mkey is not None:
-                    by_mesh[mkey] = (ogf, h)
-            if ogf is None:
+                    by_mesh[mkey] = (pieces, h)
+            if not pieces:
                 continue
             if old is None or old[0] != h:
-                puts.append((oid, ogf, xform))
+                for sub in self._set_pieces(cli, oid, key, [p[0] for p in pieces]):
+                    puts.append((sub[0], pieces[sub[2]][1], _offset(xform, sub[1])))
                 self.objects[oid] = (h, xform)
             elif old[1] != xform:
-                cli.send("object.xform", oid=oid, xform=xform)
+                self._send_xform(cli, oid, xform)
                 self.objects[oid] = (h, xform)
         t_send = time.perf_counter()
         reqs = []
@@ -232,7 +244,8 @@ class SceneSync:
             for e in errors[:5]:
                 log("object.put: %s" % e)
         for oid in [o for o in self.objects if o not in seen]:
-            cli.send("object.remove", oid=oid)
+            for sub, _ in self.subs.pop(oid, [(oid, None)]):
+                cli.send("object.remove", oid=sub)
             del self.objects[oid]
         for lid in [l for l in self.lights if l not in seen_l]:
             cli.send("light.remove", lid=lid)
@@ -246,6 +259,21 @@ class SceneSync:
                     len(seen), len(puts), len(by_mesh), tris, sum(len(p[1]) for p in puts) / 1048576.0,
                     t_mesh - self.t_tex, self.t_tex, t_ogf, t_end - t_send, t_end - t_all))
         return len(puts)
+
+    def _set_pieces(self, cli, oid, key, offsets):
+        """Куски объекта на хосте: первый — под oid объекта, остальные — под oid от «ключ#n». Лишние старые
+        куски удаляются. Возвращает [(oid куска, смещение, номер куска)]."""
+        subs = [(oid if n == 0 else _oid("%s#%d" % (key, n)), off) for n, off in enumerate(offsets)]
+        new = {s for s, _ in subs}
+        for s, _ in self.subs.get(oid, []):
+            if s not in new:
+                cli.send("object.remove", oid=s)
+        self.subs[oid] = subs
+        return [(s, off, n) for n, (s, off) in enumerate(subs)]
+
+    def _send_xform(self, cli, oid, xform):
+        for sub, off in self.subs.get(oid, [(oid, None)]):
+            cli.send("object.xform", oid=sub, xform=_offset(xform, off))
 
     def sync_lights(self, cli, depsgraph):
         """Быстрый проход, когда поменялись только лампы: без обхода 1000+ экземпляров мешей."""

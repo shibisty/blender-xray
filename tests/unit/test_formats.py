@@ -72,6 +72,29 @@ class OgfTest(unittest.TestCase):
         v, _ = quad()
         self.assertIsNone(xf.ogf_model([("a", "s", v, np.array([], np.uint16))]))
 
+    def test_rigid_pieces_fit_hw_quantization(self):
+        """Куски жёсткой модели: позиции в ±12 м, UV в ±16 (vertHW_1W), площадь сохраняется."""
+        v = np.array([[-50, 0, -50, 0, 1, 0, 0, 0], [50, 0, -50, 0, 1, 0, 50, 0],
+                      [50, 0, 50, 0, 1, 0, 50, 50], [-50, 0, 50, 0, 1, 0, 0, 50]], np.float32)
+        i = np.array([0, 1, 2, 0, 2, 3], np.uint16)
+        pieces = xf.rigid_pieces([("a", "s", v, i)])
+        self.assertGreater(len(pieces), 1)
+        area = 0.0
+        for off, parts in pieces:
+            for _, _, pv, pi in parts:
+                self.assertLess(np.abs(pv[:, 0:3]).max(), 12.0)
+                self.assertLess(np.abs(pv[:, 6:8]).max(), 16.0)
+                tri = pv[pi.reshape(-1, 3).astype(np.int64)][:, :, 0:3] + np.array(off, np.float32)
+                self.assertTrue(np.all(np.abs(tri) <= 50.0001))
+                area += 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum()
+        self.assertAlmostEqual(area, 10000.0, places=1)
+
+    def test_rigid_small_model_single_piece(self):
+        v = np.array([[100, 5, 100, 0, 1, 0, 3, 3], [101, 5, 100, 0, 1, 0, 4, 3], [100, 5, 101, 0, 1, 0, 3, 4]], np.float32)
+        pieces = xf.ogf_pieces([("a", "s", v, np.array([0, 1, 2], np.uint16))], rigid=True)
+        self.assertEqual(len(pieces), 1)
+        np.testing.assert_allclose(pieces[0][0], (100.5, 5.0, 100.5))
+
     def test_rigid_model(self):
         """ЧН/ЗП: MT_SKELETON_RIGID, одна кость, вершины vertBoned1W (60 байт) с единичными касательными."""
         import struct

@@ -221,3 +221,114 @@ def write_dds_bgra(path, w, h, bgra_top_down):
     caps = struct.pack("<IIII", 0x1000, 0, 0, 0) + struct.pack("<I", 0)
     with open(path, "wb") as f:
         f.write(hdr + pf + caps + bytes(bgra_top_down))
+
+
+# --- жёсткие модели ЧН/ЗП: куски в пределах сжатия вершин -----------------------------------------
+# Движок переводит vertBoned1W в формат GPU vertHW_1W (FSkinned.cpp): позиция — s16 с диапазоном ±12 м,
+# UV — s16 с диапазоном ±16. Всё, что дальше, обрезается. Поэтому модель режется на куски по 10 м
+# (каждый — отдельный объект хоста со своим смещением), крупные треугольники делятся, UV сдвигаются
+# на целое число повторов (для тайлящихся текстур картинка та же).
+RIGID_CELL = 10.0       # м: вершины куска — не дальше CELL/2 + RIGID_EDGE от центра ячейки (< 12)
+RIGID_EDGE = 5.0        # м: самый длинный край треугольника после деления
+RIGID_UV_EDGE = 8.0     # повторов UV на край треугольника после деления
+RIGID_UV_SPAN = 28.0    # размах UV куска, который ещё помещается в ±16 одним сдвигом
+
+
+def _tessellate(v, t, lp, luv, max_iter=12):
+    """Делит треугольники с краем длиннее lp (позиция) или luv (UV) на 4, пока такие есть. v: (N, 8)."""
+    import numpy as np
+    for _ in range(max_iter):
+        p = v[t][:, :, 0:3]
+        uv = v[t][:, :, 6:8]
+        ep = np.stack([p[:, 1] - p[:, 0], p[:, 2] - p[:, 1], p[:, 0] - p[:, 2]], axis=1)
+        eu = np.stack([uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 1], uv[:, 0] - uv[:, 2]], axis=1)
+        big = (np.linalg.norm(ep, axis=2).max(axis=1) > lp) | (np.abs(eu).max(axis=(1, 2)) > luv)
+        if not big.any():
+            break
+        tb = t[big]
+        a, b, c = tb[:, 0], tb[:, 1], tb[:, 2]
+
+        def mid(x, y):
+            m = (v[x] + v[y]) * 0.5
+            n = m[:, 3:6]
+            m[:, 3:6] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+            return m
+
+        k = len(tb)
+        base = len(v)
+        v = np.concatenate([v, mid(a, b), mid(b, c), mid(c, a)]).astype(np.float32)
+        ab = base + np.arange(k)
+        bc = ab + k
+        ca = bc + k
+        new = np.concatenate([np.stack([a, ab, ca], 1), np.stack([ab, b, bc], 1),
+                              np.stack([ca, bc, c], 1), np.stack([ab, bc, ca], 1)])
+        t = np.concatenate([t[~big], new])
+    return v, t
+
+
+def _uv_fit(v, t):
+    """Сдвиг UV куска на целые повторы в ±16. v, t — локальные (вершины только этого куска)."""
+    import numpy as np
+    uv = v[:, 6:8]
+    lo, hi = uv.min(axis=0), uv.max(axis=0)
+    if np.all(hi - lo <= RIGID_UV_SPAN):
+        v = v.copy()
+        v[:, 6:8] -= np.round((lo + hi) * 0.5)
+        return v, t
+    # большой размах: у каждого треугольника свои вершины и свой сдвиг
+    v = v[t.reshape(-1)].copy()
+    tuv = v[:, 6:8].reshape(-1, 3, 2)
+    shift = np.round((tuv.min(axis=1) + tuv.max(axis=1)) * 0.5)
+    v[:, 6:8] = (tuv - shift[:, None, :]).reshape(-1, 2)
+    return v, np.arange(len(v), dtype=np.int64).reshape(-1, 3)
+
+
+def rigid_pieces(parts):
+    """parts: [(texture, shader, verts, indices)] в координатах объекта (X-Ray). Возвращает
+    [(offset xyz, [(texture, shader, verts, u16 indices)])]: вершины куска — относительно offset, в пределах
+    сжатия vertHW_1W. Маленькие модели (до 20 м) — один кусок с центром в центре рамки."""
+    import numpy as np
+    parts = [(tx, sh, np.asarray(v, np.float32), np.asarray(i).reshape(-1, 3).astype(np.int64))
+             for tx, sh, v, i in parts if len(i)]
+    if not parts:
+        return []
+    used = [p[2][np.unique(p[3])][:, 0:3] for p in parts]
+    lo = np.min([u.min(axis=0) for u in used], axis=0)
+    hi = np.max([u.max(axis=0) for u in used], axis=0)
+    single = bool(np.all(hi - lo <= 2.0 * RIGID_CELL))
+    cells = {}
+    for tx, sh, v, t in parts:
+        if single:
+            v, t = _tessellate(v, t, float("inf"), RIGID_UV_EDGE)
+            keys = np.zeros((len(t), 3), np.int64)
+        else:
+            v, t = _tessellate(v, t, RIGID_EDGE, RIGID_UV_EDGE)
+            keys = np.floor(v[t][:, :, 0:3].mean(axis=1) / RIGID_CELL).astype(np.int64)
+        uk, inv = np.unique(keys, axis=0, return_inverse=True)
+        inv = inv.reshape(-1)
+        for ci, key in enumerate(uk):
+            tc = t[inv == ci]
+            u, li = np.unique(tc.reshape(-1), return_inverse=True)
+            lv = v[u].copy()
+            lt = li.reshape(-1, 3)
+            off = (lo + hi) * 0.5 if single else (key.astype(np.float64) + 0.5) * RIGID_CELL
+            lv[:, 0:3] -= off.astype(np.float32)
+            lv, lt = _uv_fit(lv, lt)
+            k = tuple(int(x) for x in key)
+            cell = cells.setdefault(k, (tuple(float(x) for x in off), []))
+            for sv, si in split_u16(lv, lt.reshape(-1)):
+                cell[1].append((tx, sh, sv, si))
+    return [cells[k] for k in sorted(cells)]
+
+
+def ogf_pieces(parts, rigid=False):
+    """[(offset, ogf)]: одна модель как раньше или (rigid) куски жёсткой модели со смещениями."""
+    if not rigid:
+        ogf = ogf_model(parts)
+        return [((0.0, 0.0, 0.0), ogf)] if ogf else []
+    out = []
+    for off, cparts in rigid_pieces(parts):
+        ogf = ogf_rigid(cparts)
+        if ogf:
+            out.append((off, ogf))
+    return out
