@@ -51,4 +51,13 @@
       </ClCompile>
     </ItemGroup>
   </Target>
+
+  <!-- oalibmt.lib (OpenAutomate, CRT VS2008) импортирует __iob_func, которого нет в UCRT: заглушка в модулях, которые его линкуют -->
+  <ItemGroup Condition="'$(MSBuildProjectName)'=='xrEngine' Or '$(MSBuildProjectName)'=='xrRender_R1' Or '$(MSBuildProjectName)'=='xrRender_R2' Or '$(MSBuildProjectName)'=='xrRender_R3' Or '$(MSBuildProjectName)'=='xrRender_R4'">
+    <ClCompile Include="$(MSBuildThisFileDirectory)xrb_iob.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ObjectFileName>$(IntDir)xrb_iob.obj</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
 </Project>
