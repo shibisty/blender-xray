@@ -1,0 +1,14 @@
+xrCore xr_delete(T* const&): в оригинале 'xr_special_free<..>(ptr);' разбирается как объявление переменной (C2440 на MSVC 14.5x). Вызов функтора, как в дереве ТЧ.
+
+diff --git a/src/xrCore/xrMemory_subst_msvc.h b/src/xrCore/xrMemory_subst_msvc.h
+--- a/src/xrCore/xrMemory_subst_msvc.h
++++ b/src/xrCore/xrMemory_subst_msvc.h
+@@ -159,7 +159,7 @@ IC	void	xr_delete	(T* const &ptr)
+ {
+ 	if (ptr) 
+ 	{
+-		xr_special_free<is_polymorphic<T>::result,T>(ptr);
++		xr_special_free<is_polymorphic<T>::result,T>()(const_cast<T*&>(ptr));
+ 		const_cast<T*&>(ptr) = NULL;
+ 	}
+ }

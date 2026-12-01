@@ -10,6 +10,9 @@
   <!-- compat\include: заголовки, которых нет в новом MSVC (typeinfo.h, hash_map, hash_set); xrb_compat.h подключается ко всем файлам (std::_Construct/_Destroy) -->
   <PropertyGroup>
     <XrbCompatInclude>$(MSBuildThisFileDirectory)include</XrbCompatInclude>
+    <!-- DirectX SDK June 2010 последним в путях поиска: проекты xrCore и др. ждали его в глобальных каталогах VC++ (dxerr.h, dxerr.lib) -->
+    <IncludePath>$(IncludePath);$(DXSDK_DIR)Include</IncludePath>
+    <LibraryPath>$(LibraryPath);$(DXSDK_DIR)Lib\x86</LibraryPath>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -28,6 +31,8 @@
     <Link>
       <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
       <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
+      <!-- dxerr.lib (VS2010) ссылается на старые функции stdio CRT -->
+      <AdditionalDependencies>%(AdditionalDependencies);legacy_stdio_definitions.lib</AdditionalDependencies>
     </Link>
     <Lib>
       <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
