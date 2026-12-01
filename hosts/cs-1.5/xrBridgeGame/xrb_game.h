@@ -62,7 +62,6 @@ class CXrbObject : public ISpatial, public IRenderable
 {
 public:
 	u32					oid;
-	xr_vector<u8>		ogf;		// данные визуала держим, пока жив объект
 
 						CXrbObject			(u32 _oid);
 	virtual				~CXrbObject			();

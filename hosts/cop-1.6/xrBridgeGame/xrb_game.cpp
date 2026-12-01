@@ -86,8 +86,9 @@ CXrbObject::~CXrbObject()
 
 bool CXrbObject::create(LPCSTR unique_name, const u8* data, u32 size)
 {
-	ogf.assign(data, data + size);
-	IReader R(&*ogf.begin(), int(ogf.size()));
+	// данные OGF движок копирует при загрузке (VB/IB, кости, у DX10 — копия vertBoned1W): буфер не держим,
+	// иначе в 32-битном процессе сцена занимает адресное пространство дважды
+	IReader R(const_cast<u8*>(data), int(size));
 	renderable.visual = ::Render->model_Create(unique_name, &R);
 	if (!renderable.visual) return false;
 	update_sphere();
