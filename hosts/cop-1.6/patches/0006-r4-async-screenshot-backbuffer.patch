@@ -1,0 +1,22 @@
+R4 DoAsyncScreenshot: GetBuffer запрашивает у цепочки DX11 буфер с IID ID3D10Texture2D (копия кода R3), получает E_NOINTERFACE и копирует из неинициализированного указателя — AV в d3d11. Игра этим путём не пользуется (только бенчмарк), мост берёт им кадр. IID — ID3DTexture2D (= ID3D11Texture2D в R4), буфер освобождается.
+
+diff --git a/src/Layers/xrRenderPC_R4/r4_rendertarget_phase_combine.cpp b/src/Layers/xrRenderPC_R4/r4_rendertarget_phase_combine.cpp
+--- a/src/Layers/xrRenderPC_R4/r4_rendertarget_phase_combine.cpp
++++ b/src/Layers/xrRenderPC_R4/r4_rendertarget_phase_combine.cpp
+@@ -26,8 +26,14 @@ void CRenderTarget::DoAsyncScreenshot()
+ 
+ 		//HW.pDevice->CopyResource( t_ss_async, pTex );
+ 		ID3DTexture2D*	pBuffer;
+-		hr = HW.m_pSwapChain->GetBuffer( 0, __uuidof( ID3D10Texture2D ), (LPVOID*)&pBuffer );
+-		HW.pContext->CopyResource( t_ss_async, pBuffer );
++		//	xrb: у цепочки DX11 буфер — ID3D11Texture2D; с IID DX10 GetBuffer не отдаёт его и pBuffer остаётся мусором
++		pBuffer = 0;
++		hr = HW.m_pSwapChain->GetBuffer( 0, __uuidof( ID3DTexture2D ), (LPVOID*)&pBuffer );
++		if (SUCCEEDED(hr) && pBuffer)
++		{
++			HW.pContext->CopyResource( t_ss_async, pBuffer );
++			pBuffer->Release();
++		}
+ 		
+ 
+ 		RImplementation.m_bMakeAsyncSS = false;

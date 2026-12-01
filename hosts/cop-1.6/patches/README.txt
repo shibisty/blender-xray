@@ -4,3 +4,4 @@
 0003 — xrCore: _quaternion без XRCORE_API.
 0004 — рендеры: light::export -> _export.
 0005 — R4: IID_ID3D11ShaderReflection под D3DCompiler_43 (June 2010).
+0006 — R4: асинхронный снимок кадра (IID буфера DX11).
