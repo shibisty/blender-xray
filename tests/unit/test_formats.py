@@ -237,7 +237,7 @@ class StaticLevelTest(unittest.TestCase):
             with open(os.path.join(d, "level.cform"), "rb") as f:
                 cf = f.read()
             ver, nv, nt = struct.unpack_from("<III", cf)
-            self.assertEqual((nv, nt), (4 + 8, 2 + 4))
+            self.assertEqual((nv, nt), (4 + 4, 2 + 2))             # альфа-тест (второй куб) лучи не держит
             self.assertEqual(len(cf), 36 + nv * 12 + nt * 16)
             tri = np.frombuffer(cf, np.uint32, offset=36 + nv * 12).reshape(-1, 4)
             self.assertEqual(int(tri[:, :3].max()), nv - 1)

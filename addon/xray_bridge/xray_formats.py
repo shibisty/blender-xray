@@ -164,9 +164,12 @@ class StaticLevel:
             idx = np.asarray(idx).reshape(-1, 3).astype(np.int64)
             if not len(idx):
                 continue
-            cfv.append(verts[:, 0:3])
-            cft.append(idx + nverts)
-            nverts += len(verts)
+            if shader != STATIC_ALPHA_SHADER:
+                # листва, гирлянды и прочее с альфа-тестом: xrLC пропускает свет сквозь прозрачные текселы
+                # (rayTrace смотрит альфу текстуры), у нас текстуры в CForm нет — такие грани лучи не задерживают
+                cfv.append(verts[:, 0:3])
+                cft.append(idx + nverts)
+                nverts += len(verts)
             if edge > 0.0:
                 verts, idx = _tessellate(verts, idx, float(edge), float("inf"), STATIC_EDGE_ITER,
                                          budget=int(len(idx) * STATIC_TRI_BUDGET) + 64, partial=True)
