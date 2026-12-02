@@ -302,10 +302,10 @@ class StaticLevelTest(unittest.TestCase):
         done, first = st.refine()
         self.assertEqual(done, 8)                                  # столбец квадратов x 1…2
         self.assertEqual(first, 1)
-        self.assertEqual([n for _, n in st.buffers], [25, 25 + 17])   # 17 рёбер столбца: середины общие
-        self.assertEqual(b"".join(st.buffers[0][0]), far_bytes)              # запечённое не пересчитывается
+        self.assertEqual([n for _, n in st.buffers], [25 + 25, 10 + 17])   # запечённое: второй квадрат и остаток первого; полоса: 10 углов + 17 середин
+        self.assertTrue(b"".join(st.buffers[0][0]).startswith(far_bytes))              # запечённое не пересчитывается
         gcs = [struct.unpack_from("<I", chunks(x)[xf.OGF_GCONTAINER])[0] for x in st.visuals]
-        self.assertEqual(gcs, [0, 1])
+        self.assertEqual(gcs, [0, 0, 1])
         self.assertEqual(st.icount // 3, 32 + 32 + 8 * 3)
         st.read_baked(self._fake_bake(st, sun))
         done2, _ = st.refine()

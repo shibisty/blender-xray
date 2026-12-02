@@ -333,10 +333,18 @@ class StaticLevel:
         for k, m, _ in cand:
             if not m.any():
                 continue
-            sid, sv, st = self.vis[k][:3]
-            v, t = _split_tris(sv, st, m)
+            sid, sv, st, bk = self.vis[k][:4]
             done += int(m.sum())
             refined.add(k)
+            # остальные треугольники визуала остаются запечёнными (свой визуал с байтами хоста), заново печётся
+            # только поделённая полоса — иначе почти каждый визуал Bistro с краем тени уходил бы в допекание целиком
+            keep = st[~m]
+            if len(keep):
+                u, inv = np.unique(keep.reshape(-1), return_inverse=True)
+                rows = np.frombuffer(bk, np.uint8).reshape(-1, 32)[u]
+                out.append([sid, sv[u], inv.astype(np.int64).reshape(-1, 3), rows.tobytes()])
+            u, inv = np.unique(st[m].reshape(-1), return_inverse=True)
+            v, t = _split_tris(sv[u], inv.astype(np.int64).reshape(-1, 3), np.ones(int(m.sum()), bool))
             for nv, ni in split_u16(v, t.reshape(-1)):
                 out.append([sid, nv, ni.astype(np.int64).reshape(-1, 3), None])
         self.vis = [x[:4] for k, x in enumerate(self.vis) if k not in refined] + out
