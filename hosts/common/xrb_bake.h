@@ -49,6 +49,7 @@ namespace xrb_bake_detail
 		int				samples;
 		bool			sun;
 		Fvector			sun_to;		// к солнцу
+		u32				seed0;		// номер первой вершины блока (случайные нормали не зависят от разбиения)
 	};
 
 	inline u32 rnd(u32& s) { s = s * 1664525u + 1013904223u; return s; }
@@ -65,7 +66,7 @@ namespace xrb_bake_detail
 			Fvector P; memcpy(&P, p, 12);
 			// D3DCOLOR (A<<24 | R<<16 | G<<8 | B), в памяти B G R A; u8_vec4(N, hemi): R=x, G=y, B=z, A=hemi
 			Fvector vN; vN.set(unpack(p[14]), unpack(p[13]), unpack(p[12])); vN.normalize_safe();
-			u32 seed = u32(v) * 2654435761u + 12345u;
+			u32 seed = (J.seed0 + u32(v)) * 2654435761u + 12345u;
 			float hemi = 0.f, sun = 0.f;
 			for (int s = 0; s < J.samples; ++s)
 			{
@@ -115,39 +116,45 @@ inline xrb_bake_result xrb_bake_hemi(int quality, int samples, const Fvector* su
 	const CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
 	if (!model) { R.error = "no CForm"; return R; }
 
-	IReader* F = FS.r_open("$level$", "level.geom");
-	if (!F) { R.error = "level.geom not found"; return R; }
-	std::vector<u8> file((const u8*)F->pointer(), (const u8*)F->pointer() + F->length());
-	FS.r_close(F);
+	// файл правится на месте кусками: копия 0.5 ГБ в 32-битном процессе рядом с загруженным уровнем не помещается
+	string_path fn;
+	FS.update_path(fn, "$level$", "level.geom");
+	FILE* F = fopen(fn, "r+b");
+	if (!F) { R.error = "can't open level.geom"; return R; }
 
 	// чанки верхнего уровня: u32 id, u32 size; fsL_VB = 9
-	size_t pos = 0;
-	u8* vb = 0; u32 vb_size = 0;
-	while (pos + 8 <= file.size())
+	long pos = 0, vb_pos = -1; u32 vb_size = 0;
+	for (;;)
 	{
-		u32 id, size; memcpy(&id, &file[pos], 4); memcpy(&size, &file[pos + 4], 4);
-		if ((id & 0x7fffffff) == 9) { vb = &file[pos + 8]; vb_size = size; break; }
-		pos += 8 + size;
+		u32 hdr[2];
+		if (fseek(F, pos, SEEK_SET) || fread(hdr, 4, 2, F) != 2) break;
+		if ((hdr[0] & 0x7fffffff) == 9) { vb_pos = pos + 8; vb_size = hdr[1]; break; }
+		pos += 8 + long(hdr[1]);
 	}
-	if (!vb) { R.error = "no VB chunk"; return R; }
+	if (vb_pos < 0) { fclose(F); R.error = "no VB chunk"; return R; }
 
 	int nthreads = int(std::thread::hardware_concurrency()); if (nthreads < 1) nthreads = 1; if (nthreads > 32) nthreads = 32;
 	const float (*dirs)[3] = quality >= 2 ? xrb_hemi_2 : xrb_hemi_1;
 	int ndirs = quality >= 2 ? 91 : 26;
 	if (samples < 1) samples = 1; if (samples > 16) samples = 16;
 
-	u8* p = vb; u8* end = vb + vb_size;
-	u32 count; memcpy(&count, p, 4); p += 4;
+	const u32 BLOCK = 256 * 1024;			// вершин за раз (8 МБ)
+	std::vector<u8> buf;
+	long p = vb_pos, end = vb_pos + long(vb_size);
+	u32 count = 0;
+	fseek(F, p, SEEK_SET); fread(&count, 4, 1, F); p += 4;
 	for (u32 b = 0; b < count && p < end; ++b)
 	{
 		elem e[65]; int n = 0;
+		fseek(F, p, SEEK_SET);
 		for (;;)
 		{
-			memcpy(&e[n], p, 8); p += 8;
+			if (fread(&e[n], 8, 1, F) != 1) { fclose(F); R.error = "bad declaration"; return R; }
+			p += 8;
 			if (e[n].stream == 0xFF) break;			// D3DDECL_END
-			if (++n >= 64) { R.error = "bad declaration"; return R; }
+			if (++n >= 64) { fclose(F); R.error = "bad declaration"; return R; }
 		}
-		u32 vcount; memcpy(&vcount, p, 4); p += 4;
+		u32 vcount = 0; fread(&vcount, 4, 1, F); p += 4;
 		u32 stride = 0;
 		for (int i = 0; i < n; ++i)
 		{
@@ -157,25 +164,32 @@ inline xrb_bake_result xrb_bake_hemi(int quality, int samples, const Fvector* su
 		}
 		if (is_r1v_vert(e, n) && stride == 32)
 		{
-			std::vector<std::thread> th;
-			int per = (int(vcount) + nthreads - 1) / nthreads;
-			for (int t = 0; t < nthreads; ++t)
+			for (u32 v0 = 0; v0 < vcount; v0 += BLOCK)
 			{
-				job J = { p, t * per, _min(int(vcount), (t + 1) * per), model, dirs, ndirs, samples, sun_to != 0, Fvector() };
-				if (sun_to) J.sun_to = *sun_to; else J.sun_to.set(0, 1, 0);
-				if (J.first < J.last) th.push_back(std::thread(run, J));
+				u32 nv = _min(BLOCK, vcount - v0);
+				long at = p + long(v0) * 32;
+				buf.resize(size_t(nv) * 32);
+				fseek(F, at, SEEK_SET);
+				if (fread(&buf[0], 32, nv, F) != nv) { fclose(F); R.error = "short read"; return R; }
+				std::vector<std::thread> th;
+				int per = (int(nv) + nthreads - 1) / nthreads;
+				for (int t = 0; t < nthreads; ++t)
+				{
+					job J = { &buf[0], t * per, _min(int(nv), (t + 1) * per), model, dirs, ndirs, samples, sun_to != 0, Fvector() };
+					if (sun_to) J.sun_to = *sun_to; else J.sun_to.set(0, 1, 0);
+					J.seed0 = v0;
+					if (J.first < J.last) th.push_back(std::thread(run, J));
+				}
+				for (size_t t = 0; t < th.size(); ++t) th[t].join();
+				fseek(F, at, SEEK_SET);
+				fwrite(&buf[0], 32, nv, F);
 			}
-			for (size_t t = 0; t < th.size(); ++t) th[t].join();
 			R.vertices += int(vcount);
 			R.buffers++;
 		}
-		p += size_t(vcount) * stride;
+		p += long(vcount) * long(stride);
 	}
-
-	IWriter* W = FS.w_open("$level$", "level.geom");
-	if (!W) { R.error = "can't write level.geom"; return R; }
-	W->w(&file[0], u32(file.size()));
-	FS.w_close(W);
+	fclose(F);
 	R.seconds = T.GetElapsed_sec();
 	return R;
 }

@@ -114,6 +114,7 @@ STATIC_SHADER = "def_shaders\\def_vertex"   # вершинное освещен�
 STATIC_ALPHA_SHADER = "def_shaders\\def_aref_v"   # то же с альфа-тестом
 STATIC_UV_SPAN = 60.0                         # s24_tc_base: UV в ±32
 STATIC_EDGE_ITER = 4                          # делений треугольника для hemi (×256 треугольников максимум)
+STATIC_TRI_BUDGET = 1.5                       # но всего треугольников части не больше чем ×1.5: процесс 32-битный
 
 
 def _u8n(v):
@@ -164,7 +165,8 @@ class StaticLevel:
             cft.append(idx + nverts)
             nverts += len(verts)
             if edge > 0.0:
-                verts, idx = _tessellate(verts, idx, float(edge), float("inf"), STATIC_EDGE_ITER)
+                verts, idx = _tessellate(verts, idx, float(edge), float("inf"), STATIC_EDGE_ITER,
+                                         budget=int(len(idx) * STATIC_TRI_BUDGET) + 64, partial=True)
             v, t = _uv_fit(verts, idx, STATIC_UV_SPAN)
             key = "%s/%s" % (shader, tex)
             if key not in sid:
@@ -349,18 +351,27 @@ RIGID_UV_SPAN = 28.0    # размах UV куска, который ещё по
 RIGID_TRI_BUDGET = 4    # деление не больше чем в столько раз (+ 50 тыс.) по числу треугольников части
 
 
-def _tessellate(v, t, lp, luv, max_iter=12):
+def _tessellate(v, t, lp, luv, max_iter=12, budget=None, partial=False):
     """Делит треугольники с краем длиннее lp (позиция) или luv (UV) на 4, пока такие есть. v: (N, 8).
     Рост числа треугольников ограничен (RIGID_TRI_BUDGET): огромные треугольники дальше не делятся,
     их вершины за пределами сжатия движок обрежет, но аддон не уйдёт в миллионы треугольников."""
     import numpy as np
-    budget = len(t) * RIGID_TRI_BUDGET + 50000
+    if budget is None:
+        budget = len(t) * RIGID_TRI_BUDGET + 50000
     for _ in range(max_iter):
         p = v[t][:, :, 0:3]
         uv = v[t][:, :, 6:8]
         ep = np.stack([p[:, 1] - p[:, 0], p[:, 2] - p[:, 1], p[:, 0] - p[:, 2]], axis=1)
         eu = np.stack([uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 1], uv[:, 0] - uv[:, 2]], axis=1)
-        big = (np.linalg.norm(ep, axis=2).max(axis=1) > lp) | (np.abs(eu).max(axis=(1, 2)) > luv)
+        elen = np.linalg.norm(ep, axis=2).max(axis=1)
+        big = (elen > lp) | (np.abs(eu).max(axis=(1, 2)) > luv)
+        room = (budget - len(t)) // 3
+        if partial and big.any() and int(big.sum()) > room > 0:
+            # бюджет кончается: делим только самые длинные
+            idx = np.flatnonzero(big)
+            keep = idx[np.argsort(-elen[idx], kind="stable")[:room]]
+            big = np.zeros_like(big)
+            big[keep] = True
         if not big.any() or len(t) + 3 * int(big.sum()) > budget:
             break
         tb = t[big]
@@ -393,12 +404,16 @@ def _uv_fit(v, t, span=None):
         v = v.copy()
         v[:, 6:8] -= np.round((lo + hi) * 0.5)
         return v, t
-    # большой размах: у каждого треугольника свои вершины и свой сдвиг
-    v = v[t.reshape(-1)].copy()
-    tuv = v[:, 6:8].reshape(-1, 3, 2)
-    shift = np.round((tuv.min(axis=1) + tuv.max(axis=1)) * 0.5)
-    v[:, 6:8] = (tuv - shift[:, None, :]).reshape(-1, 2)
-    return v, np.arange(len(v), dtype=np.int64).reshape(-1, 3)
+    # большой размах: у каждого треугольника свой сдвиг; вершины с одинаковым сдвигом остаются общими
+    tuv = v[t][:, :, 6:8]
+    # статика (±32): сдвиг шагом 16, чтобы соседние треугольники чаще попадали в один и делили вершины
+    q = 16.0 if span is not None and span >= 60.0 else 1.0
+    shift = (np.round((tuv.min(axis=1) + tuv.max(axis=1)) * 0.5 / q) * q).astype(np.int64)      # (T, 2)
+    key = np.stack([t.reshape(-1), np.repeat(shift[:, 0], 3), np.repeat(shift[:, 1], 3)], axis=1)
+    uk, inv = np.unique(key, axis=0, return_inverse=True)
+    nv = v[uk[:, 0]].copy()
+    nv[:, 6:8] -= uk[:, 1:3].astype(np.float32)
+    return nv, inv.reshape(-1).astype(np.int64).reshape(-1, 3)
 
 
 def rigid_pieces(parts):

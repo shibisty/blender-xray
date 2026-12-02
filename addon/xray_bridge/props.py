@@ -135,7 +135,7 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                               default=1, min=1, max=16)
     hemi_edge: FloatProperty(name="Max edge", description="Split triangles with longer edges before baking: hemi is "
                              "stored per vertex, so big faces need extra vertices for shading detail (0 = as is)",
-                             default=1.0, min=0.0, soft_max=10.0, unit="LENGTH")
+                             default=2.0, min=0.0, soft_max=10.0, unit="LENGTH")
     gfx: CollectionProperty(type=XRB_GfxItem)
     gfx_show_adv: BoolProperty(name="Advanced", default=False)
 

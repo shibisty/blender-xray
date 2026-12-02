@@ -242,6 +242,32 @@ class StaticLevelTest(unittest.TestCase):
             tri = np.frombuffer(cf, np.uint32, offset=36 + nv * 12).reshape(-1, 4)
             self.assertEqual(int(tri[:, :3].max()), nv - 1)
 
+    def test_uv_fit_big_span_shares_vertices(self):
+        """Полоса из 200 квадратов с UV 0…200: сдвиг по треугольникам, но общие вершины не размножаются втрое."""
+        n = 200
+        v = np.array([[x, 0, z, 0, 1, 0, x, z] for x in range(n + 1) for z in (0, 1)], np.float32)
+        t = np.array([[2 * i, 2 * i + 2, 2 * i + 1] for i in range(n)] +
+                     [[2 * i + 1, 2 * i + 2, 2 * i + 3] for i in range(n)], np.int64)
+        nv, nt = xf._uv_fit(v, t, xf.STATIC_UV_SPAN)
+        self.assertLess(len(nv), (n + 1) * 2 + 40)
+        tuv = nv[nt][:, :, 6:8]
+        self.assertLessEqual(float(np.abs(tuv).max()), 32.0)
+        # позиции и UV по модулю сдвига совпадают с исходными
+        self.assertTrue(np.allclose(nv[nt][:, :, 0:3], v[t][:, :, 0:3]))
+        d = v[t][:, :, 6:8] - tuv
+        self.assertTrue(np.allclose(d, np.round(d)))
+
+    def test_static_edge_budget(self):
+        """Большая плоскость: делятся самые длинные треугольники, всего не больше ×1.5."""
+        v = np.array([[x, 0, z, 0, 1, 0, 0, 0] for x in (0, 100) for z in (0, 100)], np.float32)
+        parts = [("t", xf.STATIC_SHADER, v, np.array([0, 1, 2, 1, 3, 2]))] * 1
+        many = [("t", xf.STATIC_SHADER, np.concatenate([v + [i * 200, 0, 0, 0, 0, 0, 0, 0] for i in range(40)]),
+                 np.concatenate([np.array([0, 1, 2, 1, 3, 2]) + 4 * i for i in range(40)]))]
+        st = xf.StaticLevel(many, edge=1.0)
+        self.assertLessEqual(st.icount // 3, int(80 * xf.STATIC_TRI_BUDGET) + 64)
+        self.assertGreater(st.icount // 3, 80)
+        self.assertTrue(parts)
+
     def test_static_edge_split(self):
         st0 = xf.StaticLevel([self._cube_part()])
         st1 = xf.StaticLevel([self._cube_part()], edge=0.3)

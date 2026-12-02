@@ -51,7 +51,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.7.0"
+ADDON_VERSION = "0.7.1"
 _log_path = None
 
 
@@ -316,6 +316,8 @@ def bake_static(depsgraph, sess, progress=None, cancel=None):
     digest = st.digest(extra)
     if digest == _static_digest:
         return False
+    if "loads" not in sess.cli.request("status"):
+        raise client.XrbError("the host is older than the add-on (no bake.hemi): rebuild the hosts with build.ps1")
     t1 = time.perf_counter()
     gd = sess.cfg.gamedata
     xray_formats.write_stage(os.path.join(gd, "levels", STAGE_LEVEL), ground, static=st)
