@@ -106,8 +106,9 @@ namespace xrb_bake_detail
 	}
 }
 
-// quality: 1 или 2 (полусфера xrLC), samples: 1..16, sun_to: направление к солнцу (или 0 — не трогать C.a)
-inline xrb_bake_result xrb_bake_hemi(int quality, int samples, const Fvector* sun_to)
+// quality: 1 или 2 (полусфера xrLC), samples: 1..16, sun_to: направление к солнцу (или 0 — не трогать C.a),
+// first_buffer: считать только буферы с этого номера (уточнение: новые вершины — в отдельных буферах)
+inline xrb_bake_result xrb_bake_hemi(int quality, int samples, const Fvector* sun_to, int first_buffer = 0)
 {
 	using namespace xrb_bake_detail;
 	xrb_bake_result R = { 0, 0, 0.f, 0 };
@@ -162,7 +163,7 @@ inline xrb_bake_result xrb_bake_hemi(int quality, int samples, const Fvector* su
 			u32 s = e[i].offset + (e[i].type < sizeof(sz) / sizeof(sz[0]) ? sz[e[i].type] : 4);
 			if (s > stride) stride = s;
 		}
-		if (is_r1v_vert(e, n) && stride == 32)
+		if (is_r1v_vert(e, n) && stride == 32 && int(b) >= first_buffer)
 		{
 			for (u32 v0 = 0; v0 < vcount; v0 += BLOCK)
 			{

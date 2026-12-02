@@ -133,6 +133,9 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                                       ("2", "High (91 directions)", "xrLC -hemi quality 2")], default="1")
     hemi_samples: IntProperty(name="Samples", description="Jittered normals per vertex (xrLC MU models use 6)",
                               default=1, min=1, max=16)
+    hemi_refine: IntProperty(name="Refine passes", description="After baking, split triangles where hemi or sun "
+                             "visibility changes sharply along them (shadow edges) and bake the new vertices; "
+                             "per-vertex light otherwise draws shadows as triangles", default=3, min=0, max=8)
     hemi_edge: FloatProperty(name="Max edge", description="Split triangles with longer edges before baking: hemi is "
                              "stored per vertex, so big faces need extra vertices for shading detail (0 = as is)",
                              default=2.0, min=0.0, soft_max=10.0, unit="LENGTH")

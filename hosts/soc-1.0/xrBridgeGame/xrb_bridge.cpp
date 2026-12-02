@@ -66,14 +66,25 @@ bool CXrbBridge::level_ready() const
 	return g_pGameLevel && g_pGameLevel->bReady;
 }
 
+// R2 (OnFrame, приоритет выше нашего и CApplication) уже поставил в seqParallel Details->MT_CALC и HOM с указателями
+// этого кадра; уровень меняется позже в том же кадре (CApplication::OnFrame -> Event: disconnect/start), и при
+// перезагрузке уровня (stage той же подставки) Details уже удалён — указатель висячий, не NULL. Задачи второго
+// потока этого кадра выкидываем: он стартует после seqFrame, один кадр без пересчёта травы ничего не стоит.
+static void xrb_drop_parallel()
+{
+	Device.seqParallel.clear();
+}
+
 void CXrbBridge::on_level_loaded()
 {
+	xrb_drop_parallel();
 	++m_loads;
 	apply_env();
 }
 
 void CXrbBridge::on_level_unload()
 {
+	xrb_drop_parallel();
 	objects_clear();
 }
 
@@ -445,7 +456,7 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 			else sun_to.invert(g_pGamePersistent->Environment().CurrentEnv.sun_dir);
 			sun_to.normalize_safe(); ps = &sun_to;
 		}
-		xrb_bake_result r = xrb_bake_hemi(int(j.num("quality", 1)), int(j.num("samples", 1)), ps);
+		xrb_bake_result r = xrb_bake_hemi(int(j.num("quality", 1)), int(j.num("samples", 1)), ps, int(j.num("from", 0)));
 		if (r.error) { reply_error(id, r.error); return; }
 		Msg("* [xrb] bake.hemi: %d vertices (%d buffers), %.1f s", r.vertices, r.buffers, r.seconds);
 		xrb_json_writer w; w.i("id", id).b("ok", true).i("vertices", r.vertices).n("seconds", r.seconds); reply(w);

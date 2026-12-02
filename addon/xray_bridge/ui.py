@@ -315,6 +315,7 @@ class XRB_PT_hemi(bpy.types.Panel):
         col.prop(s, "hemi_quality")
         col.prop(s, "hemi_samples")
         col.prop(s, "hemi_edge")
+        col.prop(s, "hemi_refine")
         row = col.row()
         row.operator("xrb.bake_hemi", icon="LIGHT_SUN")
         if s.hemi_bake:

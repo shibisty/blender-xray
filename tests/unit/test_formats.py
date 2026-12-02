@@ -268,6 +268,51 @@ class StaticLevelTest(unittest.TestCase):
         self.assertGreater(st.icount // 3, 80)
         self.assertTrue(parts)
 
+    def _fake_bake(self, st, fn):
+        """Как bake.hemi: солнце fn(P) в C.a всех вершин level.geom."""
+        g = bytearray(st.geom())
+        p = 8 + 4
+        for data, n in st.buffers:
+            p += len(xf.R1V_DECL) + 4
+            a = np.frombuffer(g, np.uint8, count=n * 32, offset=p).reshape(-1, 32).copy()
+            pos = a[:, 0:12].copy().view(np.float32)
+            a[:, 27] = [fn(q) for q in pos]
+            g[p:p + n * 32] = a.tobytes()
+            p += n * 32
+        return bytes(g)
+
+    def test_refine_shadow_edge(self):
+        """Край тени поперёк квадрата 4×4 м: делятся только треугольники на краю, они уходят в буфер 1,
+        запечённые байты остальных сохраняются; повторное уточнение сужает полосу."""
+        n = 4
+        v = np.array([[x, 0, z, 0, 1, 0, x, z] for x in range(n + 1) for z in range(n + 1)], np.float32)
+        t = []
+        for x in range(n):
+            for z in range(n):
+                i = x * (n + 1) + z
+                t += [[i, i + 1, i + n + 1], [i + 1, i + n + 2, i + n + 1]]
+        far = v.copy()
+        far[:, 0] += 100.0                                         # второй квадрат целиком на солнце
+        st = xf.StaticLevel([("t", xf.STATIC_SHADER, v, np.array(t)), ("u", xf.STATIC_SHADER, far, np.array(t))])
+        self.assertEqual(len(st.buffers), 1)
+        sun = lambda q: 255 if (q[0] < 1.5 or q[0] > 50) else 0
+        baked = self._fake_bake(st, sun)
+        st.read_baked(baked)
+        far_bytes = st.vis[1][3]
+        done, first = st.refine()
+        self.assertEqual(done, 8)                                  # столбец квадратов x 1…2
+        self.assertEqual(first, 1)
+        self.assertEqual([n for _, n in st.buffers], [25, 25 + 17])   # 17 рёбер столбца: середины общие
+        self.assertEqual(st.buffers[0][0], far_bytes)              # запечённое не пересчитывается
+        gcs = [struct.unpack_from("<I", chunks(x)[xf.OGF_GCONTAINER])[0] for x in st.visuals]
+        self.assertEqual(gcs, [0, 1])
+        self.assertEqual(st.icount // 3, 32 + 32 + 8 * 3)
+        st.read_baked(self._fake_bake(st, sun))
+        done2, _ = st.refine()
+        self.assertGreater(done2, 0)
+        st.read_baked(self._fake_bake(st, lambda q: 255))
+        self.assertEqual(st.refine(), (0, None))
+
     def test_static_edge_split(self):
         st0 = xf.StaticLevel([self._cube_part()])
         st1 = xf.StaticLevel([self._cube_part()], edge=0.3)

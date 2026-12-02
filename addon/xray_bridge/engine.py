@@ -51,7 +51,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.7.1"
+ADDON_VERSION = "0.7.2"
 _log_path = None
 
 
@@ -312,7 +312,8 @@ def bake_static(depsgraph, sess, progress=None, cancel=None):
             sun = [round(x, 4) for x in coords.vec((ob.matrix_world.to_3x3() @ mathutils.Vector((0, 0, -1))).normalized())]
             break
     ground = scene_sync.scene_ground(scene)
-    extra = repr((s.hemi_quality, s.hemi_samples, sun, s.weather, s.time, round(ground, 3), sess.cfg.key())).encode()
+    extra = repr((s.hemi_quality, s.hemi_samples, s.hemi_refine, sun, s.weather, s.time, round(ground, 3),
+                  sess.cfg.key())).encode()
     digest = st.digest(extra)
     if digest == _static_digest:
         return False
@@ -335,6 +336,24 @@ def bake_static(depsgraph, sess, progress=None, cancel=None):
         r = sess.cli.request("bake.hemi", timeout=1800.0, quality=int(s.hemi_quality), samples=int(s.hemi_samples),
                              sun=1)
         log("bake.hemi: %s вершин, %.1f с" % (r.get("vertices"), float(r.get("seconds", 0.0))))
+        # уточнение: где hemi/солнце резко меняются вдоль треугольника (край тени) — делим и допекаем только новое.
+        # CForm не меняется, поэтому уровень между проходами не перезагружаем: хост печёт файл на диске
+        lvl = os.path.join(gd, "levels", STAGE_LEVEL)
+        for n in range(int(s.hemi_refine)):
+            if cancel is not None and cancel():
+                raise client.XrbError("cancelled")
+            with open(os.path.join(lvl, "level.geom"), "rb") as f:
+                st.read_baked(f.read())
+            done, first = st.refine()
+            if not done:
+                break
+            xray_formats.write_stage(lvl, ground, static=st, geom_only=True)
+            if progress:
+                progress(i18n.tr("X-Ray: refining shadow edges, pass %d (%d triangles)…", n + 1, done))
+            r = sess.cli.request("bake.hemi", timeout=1800.0, quality=int(s.hemi_quality),
+                                 samples=int(s.hemi_samples), sun=1, **{"from": first})
+            log("уточнение %d: поделено %d треугольников, всего вершин %d; bake.hemi %s вершин, %.1f с" % (
+                n + 1, done, st.vcount, r.get("vertices"), float(r.get("seconds", 0.0))))
         if progress:
             progress(i18n.tr("X-Ray: loading static geometry…"))
         sess.restage(STAGE_LEVEL, cancel=cancel)

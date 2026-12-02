@@ -41,11 +41,12 @@ def ogf_header(mtype, bmin, bmax):
     return struct.pack("<BBH6f4f", OGF_FORMAT_VERSION, mtype, 0, *bmin, *bmax, *c, r)
 
 
-def write_stage(level_dir, ground_y, extent=10000.0, static=None):
+def write_stage(level_dir, ground_y, extent=10000.0, static=None, geom_only=False):
     """Уровень-подставка для сцены Blender: один сектор, CForm — плоскость под сценой (нужна движку для поиска сектора
     объектов и hemi), солнце (R2 требует его в списке света), один невидимый блик (R1).
     static (StaticLevel) — геометрия сцены статикой уровня (как xrLC): шейдеры, визуалы, level.geom с hemi/солнцем
-    в вершинах и все треугольники сцены в CForm (по ним хост запекает hemi, движок — hemi динамики)."""
+    в вершинах и все треугольники сцены в CForm (по ним хост запекает hemi, движок — hemi динамики).
+    geom_only: только level и level.geom (уточнение запекания: CForm тот же, хост уже загрузил его)."""
     os.makedirs(level_dir, exist_ok=True)
     e = float(extent)
     y = float(ground_y)
@@ -75,11 +76,12 @@ def write_stage(level_dir, ground_y, extent=10000.0, static=None):
              chunk(fsL_GLOWS, glow) +
              chunk(fsL_SECTORS, chunk(0, sector)))
     empty = chunk(fsL_VB, struct.pack("<I", 0)) + chunk(fsL_IB, struct.pack("<I", 0))
-    if static and static.vcount:
-        geom = (chunk(fsL_VB, struct.pack("<I", 1) + R1V_DECL + struct.pack("<I", static.vcount) + static.vb) +
-                chunk(fsL_IB, struct.pack("<II", 1, static.icount) + static.ib))
-    else:
-        geom = empty
+    geom = static.geom() if static and static.vcount else empty
+    if geom_only:
+        for name, data in (("level", level), ("level.geom", geom)):
+            with open(os.path.join(level_dir, name), "wb") as f:
+                f.write(data)
+        return
 
     # level.cform: hdrCFORM (36 байт) + вершины + CDB::TRI (3x u32 + u32: material:14, shadows:1, wm:1, sector:16)
     import numpy as np
@@ -146,15 +148,16 @@ def pack_r1v(verts, t, b, hemi=None, sun=None):
 class StaticLevel:
     """Статика уровня из частей сцены в мировых координатах X-Ray: [(texture, shader, verts (N, 8), indices)].
     edge — длина ребра (м), до которой делятся треугольники: hemi считается в вершинах (как у xrLC для MU),
-    крупные полигоны иначе получили бы одно значение затенения на всю стену."""
+    крупные полигоны иначе получили бы одно значение затенения на всю стену.
+
+    Визуалы хранятся с float-вершинами (для уточнения): [sid, verts, tris (T, 3), baked bytes | None].
+    Буферы level.geom: 0 — уже запечённые визуалы (байты с хоста), 1 — новые/уточнённые (запекаются с from=1)."""
 
     def __init__(self, parts, edge=0.0):
         import numpy as np
-        self.shaders, self.visuals = [], []
-        vbs, ibs, cfv, cft = [], [], [], []
-        self.vcount = self.icount = 0
+        self.shaders, self.vis = [], []
+        cfv, cft = [], []
         nverts = 0
-        lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
         sid = {}
         for tex, shader, verts, idx in parts:
             verts = np.asarray(verts, np.float32)
@@ -173,24 +176,63 @@ class StaticLevel:
                 self.shaders.append(key)
                 sid[key] = len(self.shaders)            # индекс в fsL_SHADERS (0 — пустой)
             for sv, si in split_u16(v, t.reshape(-1)):
-                tt, bb = tangents(sv, si)
-                vbs.append(pack_r1v(sv, tt, bb))
-                ibs.append(si.astype(np.uint16).tobytes())
-                bmin = tuple(float(x) for x in sv[:, 0:3].min(axis=0))
-                bmax = tuple(float(x) for x in sv[:, 0:3].max(axis=0))
-                lo, hi = np.minimum(lo, bmin), np.maximum(hi, bmax)
-                hdr = bytearray(ogf_header(MT_NORMAL, bmin, bmax))
-                struct.pack_into("<H", hdr, 2, sid[key])
-                gc = struct.pack("<6I", 0, self.vcount, len(sv), 0, self.icount, len(si))
-                self.visuals.append(chunk(OGF_HEADER, bytes(hdr)) + chunk(OGF_GCONTAINER, gc))
-                self.vcount += len(sv)
-                self.icount += len(si)
-        self.vb = b"".join(vbs)
-        self.ib = b"".join(ibs)
+                self.vis.append([sid[key], sv, si.astype(np.int64).reshape(-1, 3), None])
         self.cform_verts = np.concatenate(cfv) if cfv else np.zeros((0, 3), np.float32)
         self.cform_tris = np.concatenate(cft) if cft else np.zeros((0, 3), np.int64)
-        self.bmin = tuple(float(x) for x in lo) if self.visuals else (0.0, 0.0, 0.0)
-        self.bmax = tuple(float(x) for x in hi) if self.visuals else (0.0, 0.0, 0.0)
+        self._pack()
+
+    # --- упаковка в буферы level.geom
+
+    def _pack(self):
+        """Собрать буферы и заголовки визуалов. Возвращает номер первого буфера с незапечёнными вершинами."""
+        import numpy as np
+        baked = [x for x in self.vis if x[3] is not None]
+        fresh = [x for x in self.vis if x[3] is None]
+        groups = [g for g in (baked, fresh) if g]
+        self.buffers, self.visuals, ibs = [], [], []
+        self.vcount = self.icount = 0
+        lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+        first_fresh = None
+        for bi, group in enumerate(groups):
+            if group is fresh:
+                first_fresh = bi
+            data, vbase = [], 0
+            for x in group:
+                sid, sv, st, bk = x[:4]
+                if bk is None:
+                    tt, bb = tangents(sv, st.reshape(-1))
+                    bk = pack_r1v(sv, tt, bb)
+                data.append(bk)
+                bmin = tuple(float(c) for c in sv[:, 0:3].min(axis=0))
+                bmax = tuple(float(c) for c in sv[:, 0:3].max(axis=0))
+                lo, hi = np.minimum(lo, bmin), np.maximum(hi, bmax)
+                hdr = bytearray(ogf_header(MT_NORMAL, bmin, bmax))
+                struct.pack_into("<H", hdr, 2, sid)
+                ni = st.size
+                gc = struct.pack("<6I", bi, vbase, len(sv), 0, self.icount, ni)
+                self.visuals.append(chunk(OGF_HEADER, bytes(hdr)) + chunk(OGF_GCONTAINER, gc))
+                del x[4:]
+                x.append((bi, vbase))                   # где лежит (для read_baked)
+                ibs.append(st.astype(np.uint16).tobytes())
+                vbase += len(sv)
+                self.icount += ni
+            self.buffers.append((b"".join(data), vbase))
+            self.vcount += vbase
+        self.ib = b"".join(ibs)
+        self.bmin = tuple(float(c) for c in lo) if self.vis else (0.0, 0.0, 0.0)
+        self.bmax = tuple(float(c) for c in hi) if self.vis else (0.0, 0.0, 0.0)
+        # порядок визуалов в level совпадает с порядком групп: запечённые, потом новые
+        self.vis = baked + fresh
+        return first_fresh
+
+    @property
+    def vb(self):
+        return b"".join(b for b, _ in self.buffers)
+
+    def geom(self):
+        vb = struct.pack("<I", len(self.buffers)) + b"".join(
+            R1V_DECL + struct.pack("<I", n) + data for data, n in self.buffers)
+        return chunk(fsL_VB, vb) + chunk(fsL_IB, struct.pack("<II", 1, self.icount) + self.ib)
 
     def digest(self, extra=b""):
         import hashlib
@@ -198,6 +240,92 @@ class StaticLevel:
         for x in (self.vb, self.ib, "\n".join(self.shaders).encode("utf-8"), b"".join(self.visuals), extra):
             h.update(x)
         return h.hexdigest()
+
+    # --- уточнение по запечённому (адаптивное деление, где hemi/солнце меняются вдоль треугольника)
+
+    def read_baked(self, geom_bytes):
+        """Байты вершин после bake.hemi (level.geom с хоста) -> запечённые байты каждого визуала."""
+        cs = {}
+        pos = 0
+        while pos + 8 <= len(geom_bytes):
+            cid, size = struct.unpack_from("<II", geom_bytes, pos)
+            cs[cid & 0x7FFFFFFF] = (pos + 8, size)
+            pos += 8 + size
+        p, _ = cs[fsL_VB]
+        count = struct.unpack_from("<I", geom_bytes, p)[0]
+        p += 4
+        bufs = []
+        for _ in range(count):
+            while struct.unpack_from("<H", geom_bytes, p)[0] != 0xFF:
+                p += 8
+            p += 8
+            n = struct.unpack_from("<I", geom_bytes, p)[0]
+            p += 4
+            bufs.append(geom_bytes[p:p + n * 32])
+            p += n * 32
+        for x in self.vis:
+            bi, vbase = x[4]
+            x[3] = bytes(bufs[bi][vbase * 32:(vbase + len(x[1])) * 32])
+
+    def refine(self, threshold=40, min_edge=0.05, max_new=1500000):
+        """Делит треугольники, у которых hemi или солнце в вершинах различаются больше threshold (0…255) и ребро
+        длиннее min_edge; затронутые визуалы уходят в буфер незапечённых. Возвращает (число поделённых,
+        номер первого незапечённого буфера) — (0, None), если делить нечего."""
+        import numpy as np
+        cand = []
+        for k, x in enumerate(self.vis):
+            sid, sv, st, bk = x[:4]
+            if bk is None:
+                continue
+            a = np.frombuffer(bk, np.uint8).reshape(-1, 32)
+            hv = a[:, 15].astype(np.int16)[st]
+            sn = a[:, 27].astype(np.int16)[st]
+            d = np.maximum(hv.max(axis=1) - hv.min(axis=1), sn.max(axis=1) - sn.min(axis=1))
+            p = sv[:, 0:3][st]
+            elen = np.linalg.norm(p - p[:, [1, 2, 0]], axis=2).max(axis=1)
+            m = (d > threshold) & (elen > min_edge)
+            if m.any():
+                cand.append((k, m, d))
+        total = sum(int(m.sum()) for _, m, _ in cand)
+        if not total:
+            return 0, None
+        if total > max_new:                     # процесс хоста 32-битный: за проход не больше max_new
+            allv = np.concatenate([d[m] for _, m, d in cand])
+            cut = np.sort(allv)[-max_new]
+            cand = [(k, m & (d >= cut), d) for k, m, d in cand]
+        done, out = 0, []
+        refined = set()
+        for k, m, _ in cand:
+            if not m.any():
+                continue
+            sid, sv, st = self.vis[k][:3]
+            v, t = _split_tris(sv, st, m)
+            done += int(m.sum())
+            refined.add(k)
+            for nv, ni in split_u16(v, t.reshape(-1)):
+                out.append([sid, nv, ni.astype(np.int64).reshape(-1, 3), None])
+        self.vis = [x[:4] for k, x in enumerate(self.vis) if k not in refined] + out
+        return done, self._pack()
+
+
+def _split_tris(v, t, mask):
+    """Треугольники t[mask] -> 4 (середины рёбер общие у соседей), остальные как есть. v: (N, 8)."""
+    import numpy as np
+    tb = t[mask]
+    e = np.concatenate([tb[:, [0, 1]], tb[:, [1, 2]], tb[:, [2, 0]]])
+    e.sort(axis=1)
+    ue, inv = np.unique(e, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    m = (v[ue[:, 0]] + v[ue[:, 1]]) * 0.5
+    n = m[:, 3:6]
+    m[:, 3:6] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    base = len(v)
+    k = len(tb)
+    ab, bc, ca = base + inv[:k], base + inv[k:2 * k], base + inv[2 * k:]
+    a, b, c = tb[:, 0], tb[:, 1], tb[:, 2]
+    new = np.concatenate([np.stack([a, ab, ca], 1), np.stack([ab, b, bc], 1),
+                          np.stack([ca, bc, c], 1), np.stack([ab, bc, ca], 1)])
+    return np.concatenate([v, m]).astype(np.float32), np.concatenate([t[~mask], new])
 
 
 # --- OGF модели -----------------------------------------------------------------------------------

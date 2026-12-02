@@ -347,6 +347,30 @@ T = {
         "necesitan vértices extra (0 = sin cambios)",
         "ベイク前にこれより長い辺の三角形を分割：hemiは頂点ごとに保存されるため、大きな面には追加の頂点が必要（0＝そのまま）",
         "烘焙前细分边长超过此值的三角形：hemi 按顶点存储，大面需要额外顶点以呈现阴影细节（0 = 不变）"),
+    "Refine passes": ("Проходы уточнения", "Проходи уточнення", "Verfeinerungsdurchgänge", "Passes d'affinage",
+                      "Pasadas de refinado", "細分パス", "细化遍数"),
+    "After baking, split triangles where hemi or sun visibility changes sharply along them (shadow edges) and bake the "
+    "new vertices; per-vertex light otherwise draws shadows as triangles": (
+        "После запекания делить треугольники, вдоль которых hemi или видимость солнца резко меняются (края теней), и "
+        "допекать новые вершины; иначе свет в вершинах рисует тени треугольниками",
+        "Після запікання ділити трикутники, вздовж яких hemi або видимість сонця різко змінюються (краї тіней), і "
+        "допікати нові вершини; інакше світло у вершинах малює тіні трикутниками",
+        "Nach dem Backen Dreiecke teilen, entlang derer sich hemi oder Sonnensichtbarkeit stark ändern (Schattenkanten), "
+        "und die neuen Vertices backen; sonst zeichnet Vertex-Licht Schatten als Dreiecke",
+        "Après le précalcul, subdiviser les triangles où hemi ou la visibilité du soleil change fortement (bords "
+        "d'ombre) et précalculer les nouveaux sommets ; sinon l'éclairage par sommet dessine des ombres en triangles",
+        "Tras hornear, dividir los triángulos donde hemi o la visibilidad del sol cambian bruscamente (bordes de "
+        "sombra) y hornear los vértices nuevos; si no, la luz por vértice dibuja sombras triangulares",
+        "ベイク後、hemiや太陽の可視性が急に変わる三角形（影の境界）を分割し新しい頂点をベイク；"
+        "しないと頂点ライティングで影が三角形になる",
+        "烘焙后细分 hemi 或太阳可见性沿其急剧变化的三角形（阴影边缘）并烘焙新顶点；否则顶点光照会把阴影画成三角形"),
+    "X-Ray: refining shadow edges, pass %d (%d triangles)…": (
+        "X-Ray: уточнение краёв теней, проход %d (%d треугольников)…",
+        "X-Ray: уточнення країв тіней, прохід %d (%d трикутників)…",
+        "X-Ray: Schattenkanten verfeinern, Durchgang %d (%d Dreiecke)…",
+        "X-Ray : affinage des bords d'ombre, passe %d (%d triangles)…",
+        "X-Ray: refinando bordes de sombra, pasada %d (%d triángulos)…",
+        "X-Ray：影の境界を細分中、パス%d（%d三角形）…", "X-Ray：细化阴影边缘，第 %d 遍（%d 个三角形）…"),
     "Bake now": ("Запечь сейчас", "Запекти зараз", "Jetzt backen", "Précalculer maintenant", "Hornear ahora",
                  "今すぐベイク", "立即烘焙"),
     "Send the meshes as static geometry and bake hemi/sun into the vertices now (F12 does it too)": (
