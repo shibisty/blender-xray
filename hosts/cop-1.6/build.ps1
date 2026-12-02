@@ -107,8 +107,10 @@ if (-not $mfc) {
         ForEach-Object { Copy-Item (Join-Path $CopHost 'compat\afxres.h') (Join-Path $_.DirectoryName 'afxres.h') -Force }
 }
 $copBridge = Join-Path $CopSrc 'xrEngine\xrBridgeGame'
-Copy-Item -Recurse -Force (Join-Path $CopHost 'xrBridgeGame') $copBridge
-Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common') (Join-Path $copBridge 'common')
+# содержимое — в существующую папку: Copy-Item папки в уже существующую кладёт её внутрь (xrBridgeGame\xrBridgeGame)
+New-Item -ItemType Directory -Force (Join-Path $copBridge 'common') | Out-Null
+Copy-Item -Recurse -Force (Join-Path (Join-Path $CopHost 'xrBridgeGame') '*') $copBridge
+Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common\*') (Join-Path $copBridge 'common')
 Ok "мост: $copBridge"
 
 # ------------------------------------------------------------------------------------------------

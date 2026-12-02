@@ -47,8 +47,10 @@ if (-not $mfc) {
 }
 
 $csBridge = Join-Path $CsSrc 'engine\xrEngine\xrBridgeGame'
-Copy-Item -Recurse -Force (Join-Path $CsHost 'xrBridgeGame') $csBridge
-Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common') (Join-Path $csBridge 'common')
+# содержимое — в существующую папку: Copy-Item папки в уже существующую кладёт её внутрь (xrBridgeGame\xrBridgeGame)
+New-Item -ItemType Directory -Force (Join-Path $csBridge 'common') | Out-Null
+Copy-Item -Recurse -Force (Join-Path (Join-Path $CsHost 'xrBridgeGame') '*') $csBridge
+Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common\*') (Join-Path $csBridge 'common')
 Ok "мост: $csBridge"
 
 # ------------------------------------------------------------------------------------------------

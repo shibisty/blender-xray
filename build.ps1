@@ -142,8 +142,10 @@ if ($BuildSoc) {
         Ok 'MFC не установлен — afxres.h заменён на winres.h рядом с .rc'
     }
     $bridge = Join-Path $Tree 'Sources\xrEngine\xrBridgeGame'
-    Copy-Item -Recurse -Force (Join-Path $Root 'hosts\soc-1.0\xrBridgeGame') $bridge
-    Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common') (Join-Path $bridge 'common')
+    # содержимое — в существующую папку: Copy-Item папки в уже существующую кладёт её внутрь (xrBridgeGame\xrBridgeGame)
+    New-Item -ItemType Directory -Force (Join-Path $bridge 'common') | Out-Null
+    Copy-Item -Recurse -Force (Join-Path (Join-Path $Root 'hosts\soc-1.0\xrBridgeGame') '*') $bridge
+    Copy-Item -Recurse -Force (Join-Path $Root 'hosts\common\*') (Join-Path $bridge 'common')
     Ok "мост: $bridge"
 
     # ------------------------------------------------------------------------------------------------
