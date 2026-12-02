@@ -10,6 +10,10 @@ X-Ray engine (S.T.A.L.K.E.R.) and shows the frame rendered by the game's real re
 
 *Amazon Lumberyard Bistro in the Blender viewport, drawn by the original R2 of Shadow of Chernobyl: Blender Sun as the engine's sun, real-time R2 shadows.*
 
+![The same Bistro corner, F12 render by the original R2 of Call of Pripyat with hemi baked into the vertices like xrLC](doc/images/bistro_cop16_r2_hemi.jpg)
+
+*The same corner on F12, Call of Pripyat 1.6 R2: the meshes are static level geometry with hemi (sky occlusion) and sun visibility baked into the vertices by the host, xrLC style ("Baked HEMI").*
+
 Full Blender window with the X-Ray panel (Render properties): [doc/images/bistro_r2_blender.jpg](doc/images/bistro_r2_blender.jpg).
 
 Protocol: [doc/protocol.md](doc/protocol.md).
@@ -17,8 +21,8 @@ Protocol: [doc/protocol.md](doc/protocol.md).
 | Exhibit | Renderers | Host | Status |
 |---|---|---|---|
 | X-Ray 1.0, Shadow of Chernobyl (GSC 1.0007rc1, VS2022+ build) | R1, R2a, R2 (DX9) | `hosts/soc-1.0` ([notes](doc/soc-1.0.md)) | **works**: viewport and F12 on R2; R1 not checked yet |
-| Clear Sky 1.5 (`OpenXRay/xray-15` @ `1d76182`, VS2022+ build) | R1, R2a, R2, R2.5, R3 (DX10) | `hosts/cs-1.5` ([notes](doc/cs-1.5.md)) | code written, first build pending |
-| Call of Pripyat 1.6.02 (`OpenXRay/xray-16` @ `8030188`: leaked sources + OpenXRay VS2013 migration; shaders @ `0d00ac8`) | R1, R2a, R2, R2.5, R3, R4 (DX11) | `hosts/cop-1.6` ([notes](doc/cop-1.6.md)) | code written, first build pending |
+| Clear Sky 1.5 (`OpenXRay/xray-15` @ `1d76182`, VS2022+ build) | R1, R2a, R2, R2.5, R3 (DX10) | `hosts/cs-1.5` ([notes](doc/cs-1.5.md)) | **works**: viewport and F12 on R2, R3 |
+| Call of Pripyat 1.6.02 (`OpenXRay/xray-16` @ `8030188`: leaked sources + OpenXRay VS2013 migration; shaders @ `0d00ac8`) | R1, R2a, R2, R2.5, R3, R4 (DX11) | `hosts/cop-1.6` ([notes](doc/cop-1.6.md)) | **works** on R2: viewport, F12, baked HEMI; R4 not confirmed yet; F12 on R1 returns a gray frame |
 | OpenXRay (`OpenXRay/xray-16` `dev`, x64) | R2, R4, OpenGL | — | planned |
 | Lost Alpha, OLR 3.0, X-Ray 1.0 builds 2002–2004 (DX8, gitxray) | … | — | later |
 
