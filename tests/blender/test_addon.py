@@ -52,6 +52,50 @@ class AddonTest(unittest.TestCase):
         p.cs_exe = os.path.join(os.sep, "y", "cs.exe")
         self.assertEqual(exe_for(p, "cs-1.5"), p.cs_exe)
 
+    def test_gfx_items(self):
+        """Настройки графики: заполнение из списка игры без отправки хосту, значения для консоли, ползунок по пределам."""
+        props = addon_module("props")
+        sent = []
+        orig = engine.gfx_apply
+        engine.gfx_apply = lambda ctx, it: sent.append((it.entry, it.value()))
+        try:
+            s = bpy.context.scene.xrb
+            items = [
+                {"entry": "rs_c_gamma", "label": "Гамма", "kind": "float", "widget": "track", "group": "mm_opt_video",
+                 "depend": "runtime", "value": "1.2", "min": 0.5, "max": 1.5, "tokens": []},
+                {"entry": "r2_sun", "label": "Тень от солнца", "kind": "bool", "widget": "check", "group": "mm_opt_video",
+                 "depend": "", "value": "on", "min": 0, "max": 1, "tokens": []},
+                {"entry": "r2_ssao", "label": "SSAO", "kind": "token", "widget": "list", "group": "mm_opt_video",
+                 "depend": "restart", "value": "st_opt_medium", "min": 0, "max": 1,
+                 "tokens": ["st_opt_off", "st_opt_low", "st_opt_medium"]},
+            ]
+            props.fill_gfx(s, "cop-1.6", items)
+            self.assertEqual(sent, [])                                  # заполнение — тихо
+            self.assertEqual(s.gfx_lines("cop-1.6"), (("rs_c_gamma", "1.2", "runtime"), ("r2_sun", "on", ""),
+                                                      ("r2_ssao", "st_opt_medium", "restart")))
+            g = s.gfx_items("cop-1.6")[0]
+            self.assertAlmostEqual(g.pos, 0.7, places=5)
+            g.pos = 0.0
+            self.assertEqual(g.value(), "0.5")
+            self.assertEqual(sent[-1], ("rs_c_gamma", "0.5"))
+            # повторное чтение из игры сохраняет значения пользователя
+            props.fill_gfx(s, "cop-1.6", items)
+            self.assertEqual(s.gfx_items("cop-1.6")[0].value(), "0.5")
+            self.assertEqual(s.gfx_items("soc-1.0"), [])
+        finally:
+            engine.gfx_apply = orig
+
+    def test_light_gain_uncapped(self):
+        scene_sync = addon_module("scene_sync")
+        L = bpy.data.lights.new("sun_t", "SUN")
+        L.energy = 75.0
+        self.assertAlmostEqual(scene_sync.light_gain(L, 3.0, 1000.0), 25.0)
+        L.energy = 30.0
+        self.assertAlmostEqual(scene_sync.light_gain(L, 3.0, 1000.0), 10.0)       # раньше и 30, и 75 давали 4
+        P = bpy.data.lights.new("pt_t", "POINT")
+        P.energy = 500.0
+        self.assertAlmostEqual(scene_sync.light_gain(P, 3.0, 1000.0), 0.5)
+
     def test_light_and_camera_panels(self):
         for name in ("DATA_PT_EEVEE_light", "DATA_PT_spot", "DATA_PT_camera", "RENDER_PT_format"):
             cls = getattr(bpy.types, name, None)

@@ -37,6 +37,17 @@ def _offset(xform, off):
     return m
 
 
+SUN_UNIT = 3.0          # Strength солнца (Вт/м²), которая даёт цвет солнца 1.0 — как у погоды ТЧ днём
+LAMP_UNIT = 1000.0      # мощность лампы (Вт), которая даёт цвет 1.0
+GAIN_MAX = 64.0
+
+
+def light_gain(L, sun_unit=SUN_UNIT, lamp_unit=LAMP_UNIT):
+    """Множитель цвета лампы в движке: линейно от силы, без «потолка» (раньше 4/8 — выше него сила не менялась)."""
+    unit = sun_unit if L.type == "SUN" else lamp_unit
+    return min(float(L.energy) / max(float(unit), 1e-6), GAIN_MAX)
+
+
 class SceneSync:
     def __init__(self, gamedata, rigid=False):
         self.gamedata = gamedata
@@ -52,6 +63,8 @@ class SceneSync:
         self.subs = {}             # oid -> [(oid на хосте, смещение куска)]: жёсткие модели режутся на куски
         self.scales = {}           # oid -> масштаб, запечённый в вершины (жёсткие модели)
         self.lights = {}           # lid -> params
+        self.sun_unit = SUN_UNIT        # единицы света (настройки сцены, engine.sync_scene)
+        self.lamp_unit = LAMP_UNIT
         self.textures = set()      # уже записанные имена текстур
         self.new_textures = False
 
@@ -323,7 +336,7 @@ class SceneSync:
         L = ob.data
         if L.type == "SUN":
             if self._sun_frame is None:                              # первое видимое солнце сцены
-                k = min(float(L.energy) / 3.0, 4.0)                  # грубо: Strength 3 -> цвет 1.0 (как погода ТЧ)
+                k = light_gain(L, self.sun_unit, self.lamp_unit)
                 self._sun_frame = {
                     "dir": coords.vec((mw.to_3x3() @ mathutils.Vector((0, 0, -1))).normalized()),
                     "color": [float(c) * k for c in L.color],
@@ -332,7 +345,7 @@ class SceneSync:
         if L.type not in ("POINT", "SPOT"):
             return
         energy = float(L.energy)
-        k = min(energy / 1000.0, 8.0)
+        k = light_gain(L, self.sun_unit, self.lamp_unit)
         rng = float(L.cutoff_distance) if getattr(L, "use_custom_distance", False) else 4.0 * math.sqrt(max(energy, 1.0) / 100.0)
         p = {
             "type": "spot" if L.type == "SPOT" else "point",

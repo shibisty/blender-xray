@@ -210,8 +210,117 @@ class XRB_PT_render(bpy.types.Panel):
             row.operator("xrb.stop", icon="CANCEL")
 
 
+class XRB_OT_gfx_refresh(bpy.types.Operator):
+    bl_idname = "xrb.gfx_refresh"
+    bl_label = "Read from game"
+    bl_description = "Ask the running engine for its graphics menu (items, ranges, current values)"
+
+    def execute(self, context):
+        if not engine.gfx_refresh(context.scene, force=True):
+            self.report({"WARNING"}, i18n.tr("Host not ready: press Start host and wait for the level to load"))
+        return {"FINISHED"}
+
+
+def _draw_gfx_item(col, it):
+    row = col.row(align=True)
+    if it.kind == "bool":
+        row.prop(it, "value_b", text=it.label, translate=False)
+    elif it.kind == "token":
+        row.prop(it, "value_s", text=it.label, translate=False)
+    else:
+        # ползунок 0…1 по пределам команды, в подписи — значение, как его увидит консоль игры
+        row.prop(it, "pos", text="%s = %s" % (it.label, it.value()), slider=True, translate=False)
+    if it.depend == "restart":
+        row.label(text="", icon="FILE_REFRESH")
+    elif it.depend == "vid":
+        row.label(text="", icon="SCREEN_BACK")
+
+
+class XRB_PT_gfx(bpy.types.Panel):
+    bl_label = "Game graphics"
+    bl_space_type = "PROPERTIES"
+    bl_region_type = "WINDOW"
+    bl_context = "render"
+    bl_parent_id = "XRB_PT_render"
+    COMPAT_ENGINES = {engine.ENGINE_ID}
+
+    @classmethod
+    def poll(cls, context):
+        return context.engine in cls.COMPAT_ENGINES
+
+    def draw(self, context):
+        s = context.scene.xrb
+        lay = self.layout
+        items = s.gfx_items()
+        row = lay.row()
+        row.operator("xrb.gfx_refresh", icon="IMPORT")
+        if not items:
+            lay.label(text="The list comes from the game menu: start the host", icon="INFO")
+            return
+        col = lay.column()
+        for it in items:
+            if it.group == "mm_opt_video":
+                _draw_gfx_item(col, it)
+        lay.prop(s, "gfx_show_adv", icon="TRIA_DOWN" if s.gfx_show_adv else "TRIA_RIGHT", emboss=False)
+        if s.gfx_show_adv:
+            col = lay.column()
+            for it in items:
+                if it.group != "mm_opt_video":
+                    _draw_gfx_item(col, it)
+        lay.label(text="Restart icon: applied by restarting the engine; screen icon: by resetting the device",
+                  icon="INFO")
+
+
+class XRB_PT_light_units(bpy.types.Panel):
+    bl_label = "Light units"
+    bl_space_type = "PROPERTIES"
+    bl_region_type = "WINDOW"
+    bl_context = "render"
+    bl_parent_id = "XRB_PT_render"
+    bl_options = {"DEFAULT_CLOSED"}
+    COMPAT_ENGINES = {engine.ENGINE_ID}
+
+    @classmethod
+    def poll(cls, context):
+        return context.engine in cls.COMPAT_ENGINES
+
+    def draw(self, context):
+        s = context.scene.xrb
+        lay = self.layout
+        lay.use_property_split = True
+        lay.prop(s, "sun_unit")
+        lay.prop(s, "lamp_unit")
+
+
+class XRB_PT_light(bpy.types.Panel):
+    """Что лампа даст в движке: множитель цвета (сила / единица)."""
+    bl_label = "X-Ray"
+    bl_space_type = "PROPERTIES"
+    bl_region_type = "WINDOW"
+    bl_context = "data"
+    COMPAT_ENGINES = {engine.ENGINE_ID}
+
+    @classmethod
+    def poll(cls, context):
+        return context.engine in cls.COMPAT_ENGINES and context.light is not None
+
+    def draw(self, context):
+        from . import scene_sync
+        L = context.light
+        s = context.scene.xrb
+        lay = self.layout
+        k = scene_sync.light_gain(L, s.sun_unit, s.lamp_unit)
+        c = [round(x * k, 3) for x in L.color]
+        lay.label(text=i18n.tr("Engine color: %.3f × color = (%.2f, %.2f, %.2f)", k, c[0], c[1], c[2]), translate=False)
+        if L.type == "SUN":
+            lay.label(text=i18n.tr("Game daytime sun is about 1.0; unit: %.3g W/m²", s.sun_unit), translate=False)
+        else:
+            lay.label(text=i18n.tr("Unit: %.3g W = color 1.0", s.lamp_unit), translate=False)
+        lay.prop(s, "sun_unit" if L.type == "SUN" else "lamp_unit")
+
+
 classes = (XRB_OT_start, XRB_OT_stop, XRB_OT_restart, XRB_OT_color_standard, XRB_OT_camera_to_level, XRB_OT_pick,
-           XRB_PT_render)
+           XRB_OT_gfx_refresh, XRB_PT_render, XRB_PT_gfx, XRB_PT_light_units, XRB_PT_light)
 
 
 def register():

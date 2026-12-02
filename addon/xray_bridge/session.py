@@ -35,12 +35,15 @@ class HostConfig:
         self.extra_args = ""
         self.gamedata = ""            # gamedata хоста (уровень-подставка и текстуры сцены)
         self.ground = 0.0             # высота плоскости CForm подставки (Blender Z)
+        self.gfx = ()                 # настройки графики игры: ((команда, значение, depend), ...) -> user.ltx
 
     def key(self):
         # подставка xrb_* пишется до запуска хоста (движок читает список файлов один раз) — смена на неё = перезапуск
         stage = self.level if self.level.startswith("xrb_") else ""
+        # настройки графики с depend="restart" применяются только при запуске — их смена перезапускает хост
+        restart = tuple((c, v) for c, v, d in self.gfx if d == "restart")
         return (self.profile, self.mode, self.exe, self.game_root, self.appdata, self.port,
-                self.renderer, self.show_window, self.extra_args, stage)
+                self.renderer, self.show_window, self.extra_args, stage, restart)
 
 
 # экспонаты музея и их рендеры (значение консольной команды renderer: renderer_<имя>)
@@ -124,7 +127,11 @@ def host_command(cfg, port):
 
 
 def user_ltx(cfg):
-    return SOC_USER_LTX.format(renderer=cfg.renderer)
+    text = SOC_USER_LTX.format(renderer=cfg.renderer)
+    for c, v, _d in cfg.gfx:          # настройки графики из панели рендера (как сохраняет меню игры)
+        if c and c != "renderer":
+            text += "%s %s\n" % (c, v)
+    return text
 
 
 def _launch_host(cfg):

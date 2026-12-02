@@ -159,7 +159,27 @@ def serve(conn, shm, state):
         elif cmd == "sun":
             state["sun"] = None if msg.get("off") else msg
         elif cmd == "console":
-            reply.update(known=True, status="?")
+            line = msg.get("line", "").split(None, 1)
+            cv = state.get("cvars", {}).get(line[0] if line else "")
+            if cv is not None and len(line) > 1:
+                cv["status"] = line[1]
+            reply.update(known=cv is not None or True, status=cv["status"] if cv else "?")
+        elif cmd == "cvar":
+            cv = state.get("cvars", {}).get(msg.get("name", ""))
+            if cv is None:
+                reply.update(known=False)
+            else:
+                reply.update(known=True, **cv)
+        elif cmd == "file":
+            fdata = state.get("files", {}).get(msg.get("path", ""))
+            if fdata is None:
+                reply = {"id": rid, "ok": False, "error": "file not found"}
+            else:
+                off = int(msg.get("offset", 0))
+                chunk = fdata[off:off + 6000]
+                reply.update(size=len(fdata), offset=off, hex=chunk.hex())
+        elif cmd == "reset":
+            state["resets"] = state.get("resets", 0) + 1
         elif cmd in ("env", "object.xform"):
             pass
         else:

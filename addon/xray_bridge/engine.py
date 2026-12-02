@@ -10,7 +10,7 @@ from gpu_extras.presets import draw_texture_2d
 
 import os
 
-from . import client, coords, i18n, prefs, props, scene_sync, xray_formats
+from . import client, coords, gfx, i18n, prefs, props, scene_sync, xray_formats
 from . import session as session_mod
 from .session import HostConfig, Session
 
@@ -46,10 +46,11 @@ def build_config_for(scene, p):
     cfg.show_window = p.show_window
     cfg.extra_args = p.extra_args
     cfg.gamedata = gamedata_dir(p, s.profile)
+    cfg.gfx = s.gfx_lines()
     return cfg
 
 
-ADDON_VERSION = "0.5.3"
+ADDON_VERSION = "0.6.0"
 _log_path = None
 
 
@@ -119,6 +120,89 @@ def current_session():
     return _session
 
 
+# --- настройки графики игры (gfx.py) ----------------------------------------------------------------
+
+_gfx_loaded = set()      # (профиль, exe): список уже получен у хоста в этой сессии Blender
+_gfx_cache_tried = set() # профили, для которых уже читали xrb_gfx.json
+
+
+def _host_appdata(cfg):
+    return os.path.join(os.path.dirname(cfg.gamedata), "appdata") if cfg.gamedata else ""
+
+
+def gfx_cached(scene):
+    """Список настроек из кэша прошлого запуска (хост ещё не запущен)."""
+    s = scene.xrb
+    if s.gfx_items() or s.profile in _gfx_cache_tried:
+        return
+    _gfx_cache_tried.add(s.profile)
+    cfg = build_config_for(scene, prefs.get(bpy.context))
+    items = gfx.load_cache(_host_appdata(cfg))
+    if items:
+        props.fill_gfx(s, s.profile, items)
+
+
+def gfx_refresh(scene, force=False):
+    """Запросить у готового хоста пункты меню графики, значения и пределы (раз за сессию на версию)."""
+    sess = _session
+    if sess is None or sess.state != Session.READY or not sess.cli:
+        return False
+    key = (sess.cfg.profile, sess.cfg.exe)
+    if key in _gfx_loaded and not force:
+        return False
+    _gfx_loaded.add(key)
+    try:
+        items = gfx.load(sess.cli, bpy.app.translations.locale)
+    except Exception as e:     # noqa: BLE001
+        log("настройки графики: %s" % e)
+        return False
+    if not items:
+        log("настройки графики: хост не отдал ui\\ui_mm_opt.xml")
+        return False
+    gfx.save_cache(_host_appdata(sess.cfg), items)
+    s = scene.xrb
+    if s.profile == sess.cfg.profile:
+        known = {it.entry for it in s.gfx_items()}
+        props.fill_gfx(s, s.profile, items)
+        # значения, заданные до запуска (кэш), применить к хосту
+        if known:
+            for it in s.gfx_items():
+                if it.depend != "restart":
+                    _gfx_send(sess, it, reset=False)
+    log("настройки графики: %d пунктов меню игры" % len(items))
+    return True
+
+
+def _gfx_send(sess, it, reset=True):
+    sess.cli.send("console", line="%s %s" % (it.entry, it.value()))
+    if reset and it.depend == "vid":
+        sess.cli.send("reset")
+
+
+def gfx_apply(context, it):
+    """Пользователь поменял настройку: сразу в консоль хоста; vid — пересоздать устройство; restart — перезапуск."""
+    if it.profile != context.scene.xrb.profile:
+        return
+    if it.depend == "restart":
+        on_settings_changed(context)            # ключ сессии включает такие значения -> перезапуск с новым user.ltx
+        return
+    sess = _session
+    if sess is not None and sess.state == Session.READY and sess.cli:
+        try:
+            _gfx_send(sess, it)
+            sess.invalidate()
+        except Exception as e:     # noqa: BLE001
+            log("настройка %s: %s" % (it.entry, e))
+    _tag_redraw()
+
+
+def on_light_units(context):
+    """Сменились единицы света: переслать лампы и солнце."""
+    global _sync_dirty
+    _sync_dirty = True
+    _tag_redraw()
+
+
 _dirty_full = True      # перепроверить геометрию всех объектов
 _dirty_geom = set()     # имена объектов, у которых поменялась геометрия
 _dirty_other = True     # поменялось что-то кроме ламп (матрицы объектов, видимость, состав сцены)
@@ -141,12 +225,28 @@ def mark_updates(depsgraph):
             continue
         if isinstance(idt, (bpy.types.Scene, bpy.types.ViewLayer)):
             continue                     # приходит почти с любым изменением; видимость объектов проверит sync_scene
+        if isinstance(idt, bpy.types.NodeTree) and not _is_material_tree(idt):
+            continue                     # узлы лампы/мира: Blender 4+ шлёт их с каждой правкой лампы — не сцена
         _dirty_other = True                                      # коллекции, меши, материалы — полный (без мешей) проход
         if isinstance(idt, bpy.types.Mesh):
             orig = idt.original
             _dirty_geom.update(o.name for o in depsgraph.objects if o.type == "MESH" and o.data.original == orig)
-        elif isinstance(idt, (bpy.types.Material, bpy.types.Image, bpy.types.NodeTree)):
+        elif isinstance(idt, bpy.types.NodeTree):
+            _dirty_full = True                                   # узлы материала: перепроверить всё
+        elif isinstance(idt, (bpy.types.Material, bpy.types.Image)):
             _dirty_full = True                                   # материалы: перепроверить всё
+
+
+def _is_material_tree(tree):
+    """Узлы материала или группа узлов (её могут использовать материалы); встроенные узлы ламп и миров — нет."""
+    orig = getattr(tree, "original", tree)
+    for L in bpy.data.lights:
+        if getattr(L, "node_tree", None) == orig:
+            return False
+    for w in bpy.data.worlds:
+        if getattr(w, "node_tree", None) == orig:
+            return False
+    return True
 
 
 def sync_scene(depsgraph, force=False):
@@ -157,6 +257,9 @@ def sync_scene(depsgraph, force=False):
         return False
     if not (force or _sync_dirty):
         return False
+    xs = getattr(getattr(depsgraph, "scene", None) or bpy.context.scene, "xrb", None)
+    if xs is not None:
+        _sync.sun_unit, _sync.lamp_unit = xs.sun_unit, xs.lamp_unit
     dirty = None if (force or _dirty_full or not _sync.objects) else set(_dirty_geom)
     n_obj = sum(1 for o in depsgraph.objects if o.type != "LIGHT")     # скрыли/показали объект — полный проход
     if dirty is not None and not dirty and not _dirty_other and n_obj == _sync.n_obj:
@@ -200,6 +303,17 @@ def _tag_redraw():
 def _timer():
     global _new_frame
     s = _session
+    try:
+        sc = bpy.context.scene
+        if sc is not None and sc.render.engine == ENGINE_ID and not sc.xrb.gfx_items():
+            gfx_cached(sc)                      # панель: список из кэша прошлого запуска (в draw писать нельзя)
+    except Exception:     # noqa: BLE001
+        pass
+    if s is not None and s.state == Session.READY and (s.cfg.profile, s.cfg.exe) not in _gfx_loaded:
+        try:
+            gfx_refresh(bpy.context.scene)
+        except Exception as e:     # noqa: BLE001
+            log("настройки графики: %s" % e)
     if s is not None and (_new_frame or s.state != Session.READY):
         _new_frame = False
         _tag_redraw()

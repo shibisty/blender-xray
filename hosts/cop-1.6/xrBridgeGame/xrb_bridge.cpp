@@ -403,6 +403,55 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		Msg("* [xrb] console '%s' -> %s", line, known ? st : "unknown command");
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known).s("status", st); reply(w); }
 	}
+	else if (!xr_strcmp(cmd, "cvar"))
+	{
+		// одна консольная команда для настроек графики в Blender: тип, значение, пределы (Info), варианты
+		LPCSTR name = j.str("name");
+		xrb_json_writer w; w.i("id", id).b("ok", true);
+		CConsole::vecCMD_IT it = Console->Commands.find(name);
+		if (it == Console->Commands.end()) { w.b("known", false); reply(w); return; }
+		IConsole_Command* C = it->second;
+		IConsole_Command::TStatus st; st[0] = 0; C->Status(st);
+		IConsole_Command::TInfo inf; inf[0] = 0; C->Info(inf);
+		w.b("known", true).s("status", st).s("info", inf);
+		if (dynamic_cast<CCC_Float*>(C))			w.s("kind", "float");
+		else if (dynamic_cast<CCC_Integer*>(C))	w.s("kind", "int");
+		else if (CCC_Token* T = dynamic_cast<CCC_Token*>(C))
+		{
+			w.s("kind", "token").begin_arr("tokens");
+			for (xr_token* t = T->GetToken(); t && t->name; ++t) w.item(t->name);
+			w.end_arr();
+		}
+		else if (dynamic_cast<CCC_Mask*>(C) || dynamic_cast<CCC_ToggleMask*>(C))	w.s("kind", "bool");
+		else w.s("kind", "other");
+		reply(w);
+	}
+	else if (!xr_strcmp(cmd, "file"))
+	{
+		// файл из файловой системы игры (в т. ч. из архивов), кусками в hex: ui\ui_mm_opt.xml, text\*\ui_st_mm.xml
+		LPCSTR root = j.str("root", "$game_config$");
+		LPCSTR path = j.str("path");
+		int offset = (int)j.num("offset", 0);
+		if (!FS.exist(root, path)) { reply_error(id, "file not found"); return; }
+		IReader* F = FS.r_open(root, path);
+		if (!F) { reply_error(id, "can't open file"); return; }
+		const int CHUNK = 6000;
+		int size = F->length();
+		int n = size - offset; if (n > CHUNK) n = CHUNK; if (n < 0) n = 0;
+		static char hex[CHUNK * 2 + 1];
+		const u8* p = (const u8*)F->pointer() + offset;
+		for (int i = 0; i < n; ++i) { static const char* d = "0123456789abcdef"; hex[i * 2] = d[p[i] >> 4]; hex[i * 2 + 1] = d[p[i] & 15]; }
+		hex[n * 2] = 0;
+		FS.r_close(F);
+		xrb_json_writer w; w.i("id", id).b("ok", true).i("size", size).i("offset", offset).s("hex", hex);
+		reply(w);
+	}
+	else if (!xr_strcmp(cmd, "reset"))
+	{
+		// настройки графики с depend="vid" применяются пересозданием устройства, как в меню игры
+		Device.Reset(false);
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
 	else if (!xr_strcmp(cmd, "quit"))
 	{
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }

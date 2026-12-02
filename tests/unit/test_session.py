@@ -73,6 +73,16 @@ class SessionTest(unittest.TestCase):
         c, d = config(1, "l01_escape"), config(1, "l02_garbage")
         self.assertEqual(c.key(), d.key())                  # обычный уровень меняется без перезапуска
 
+    def test_gfx_in_user_ltx_and_restart_key(self):
+        a, b = session.HostConfig(), session.HostConfig()
+        a.gfx = (("r2_sun", "on", ""), ("r2_ssao", "st_opt_high", "restart"))
+        b.gfx = (("r2_sun", "off", ""), ("r2_ssao", "st_opt_high", "restart"))
+        self.assertIn("r2_sun on\n", session.user_ltx(a))
+        self.assertIn("r2_ssao st_opt_high\n", session.user_ltx(a))
+        self.assertEqual(a.key(), b.key())                  # runtime-настройка — без перезапуска
+        b.gfx = (("r2_sun", "on", ""), ("r2_ssao", "st_opt_low", "restart"))
+        self.assertNotEqual(a.key(), b.key())               # restart — перезапуск с новым user.ltx
+
 
 if __name__ == "__main__":
     unittest.main()

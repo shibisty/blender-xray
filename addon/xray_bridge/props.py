@@ -1,6 +1,7 @@
 """Настройки сцены: экспонат музея (движок + рендер), уровень, погода, время."""
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
+from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty,
+                       StringProperty)
 
 # списки от хоста (ответ hello) — для выпадающих меню
 _cache = {"levels": [], "weathers": []}
@@ -14,6 +15,68 @@ def set_host_lists(info):
 def _on_change(self, context):
     from . import engine
     engine.on_settings_changed(context)
+
+
+def _on_light_units(self, context):
+    from . import engine
+    engine.on_light_units(context)
+
+
+# --- настройки графики игры (gfx.py): пункт меню «Опции → Графика» выбранной версии ---------------
+
+_quiet = [0]            # заполнение из игры — без отправки хосту
+_enum_cache = {}        # строки списков должны жить, пока Blender их показывает
+
+
+def _gfx_apply(self, context):
+    if _quiet[0]:
+        return
+    from . import engine
+    engine.gfx_apply(context, self)
+
+
+def _tokens(self, context):
+    toks = tuple(t for t in self.tokens.split("\n") if t)
+    items = _enum_cache.get(toks)
+    if items is None:
+        items = [(t, t, "") for t in toks] or [("", "", "")]
+        _enum_cache[toks] = items
+    return items
+
+
+def _pos_get(self):
+    span = self.vmax - self.vmin
+    return (self.value_f - self.vmin) / span if span > 0 else 0.0
+
+
+def _pos_set(self, p):
+    v = self.vmin + max(0.0, min(1.0, p)) * (self.vmax - self.vmin)
+    self.value_f = float(round(v)) if self.kind == "int" else v
+
+
+class XRB_GfxItem(bpy.types.PropertyGroup):
+    profile: StringProperty()
+    entry: StringProperty()             # консольная команда
+    label: StringProperty()             # подпись из меню игры (ui_st_mm.xml)
+    kind: StringProperty()              # float | int | bool | token
+    widget: StringProperty()            # track | check | list
+    group: StringProperty()             # mm_opt_video | mm_opt_video_adv
+    depend: StringProperty()            # "" / runtime — сразу; vid — reset устройства; restart — перезапуск хоста
+    vmin: FloatProperty()
+    vmax: FloatProperty(default=1.0)
+    tokens: StringProperty()            # варианты списка, через \n
+    value_f: FloatProperty(update=_gfx_apply)
+    pos: FloatProperty(name="Value", min=0.0, max=1.0, subtype="FACTOR", get=_pos_get, set=_pos_set)
+    value_b: BoolProperty(update=_gfx_apply)
+    value_s: EnumProperty(items=_tokens, update=_gfx_apply)
+
+    def value(self):
+        from . import gfx
+        if self.kind == "bool":
+            return gfx.console_value("bool", self.value_b)
+        if self.kind == "token":
+            return self.value_s
+        return gfx.console_value(self.kind, self.value_f)
 
 
 class XRB_SceneSettings(bpy.types.PropertyGroup):
@@ -48,11 +111,58 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
     settle_final: IntProperty(name="Frames (F12)", description="How many frames to render before the capture: R2 eye adaptation",
                               default=30, min=1, max=600)
 
+    # единицы света: какая сила лампы Blender даёт цвет 1.0 в движке (линейно, без потолка)
+    sun_unit: FloatProperty(name="Sun strength = 1.0",
+                            description="Sun Strength (W/m²) that gives the engine sun color 1.0 (the game's daytime weather "
+                                        "is about 1)", default=3.0, min=0.001, soft_max=100.0, update=_on_light_units)
+    lamp_unit: FloatProperty(name="Lamp power = 1.0", description="Point/spot lamp power (W) that gives the engine light "
+                             "color 1.0", default=1000.0, min=0.001, soft_max=100000.0, update=_on_light_units)
+    gfx: CollectionProperty(type=XRB_GfxItem)
+    gfx_show_adv: BoolProperty(name="Advanced", default=False)
+
+    def gfx_items(self, profile=None):
+        p = profile or self.profile
+        return [it for it in self.gfx if it.profile == p]
+
+    def gfx_lines(self, profile=None):
+        """((команда, значение, depend), ...) для user.ltx и ключа перезапуска."""
+        return tuple((it.entry, it.value(), it.depend) for it in self.gfx_items(profile) if it.value() != "")
+
     def env(self):
         return {"weather": self.weather, "time": float(self.time), "time_factor": 0.0}
 
 
+def fill_gfx(settings, profile, items):
+    """Заполнить настройки графики версии из списка gfx.load(); уже заданные пользователем значения сохраняются."""
+    old = {it.entry: it.value() for it in settings.gfx_items(profile)}
+    _quiet[0] += 1
+    try:
+        for i in reversed(range(len(settings.gfx))):
+            if settings.gfx[i].profile == profile:
+                settings.gfx.remove(i)
+        for d in items:
+            it = settings.gfx.add()
+            it.profile = profile
+            for k in ("entry", "label", "kind", "widget", "group", "depend"):
+                setattr(it, k, str(d.get(k, "")))
+            it.tokens = "\n".join(d.get("tokens", []))
+            v = old.get(d["entry"], d.get("value", ""))
+            if it.kind in ("float", "int"):
+                it.vmin, it.vmax = float(d.get("min", 0.0)), float(d.get("max", 1.0))
+                try:
+                    it.value_f = float(v)
+                except ValueError:
+                    it.value_f = it.vmin
+            elif it.kind == "bool":
+                it.value_b = str(v).lower() in ("on", "1", "true")
+            elif it.kind == "token" and v in d.get("tokens", []):
+                it.value_s = v
+    finally:
+        _quiet[0] -= 1
+
+
 def register():
+    bpy.utils.register_class(XRB_GfxItem)
     bpy.utils.register_class(XRB_SceneSettings)
     bpy.types.Scene.xrb = PointerProperty(type=XRB_SceneSettings)
 
@@ -60,3 +170,4 @@ def register():
 def unregister():
     del bpy.types.Scene.xrb
     bpy.utils.unregister_class(XRB_SceneSettings)
+    bpy.utils.unregister_class(XRB_GfxItem)

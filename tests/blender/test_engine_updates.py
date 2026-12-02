@@ -59,6 +59,24 @@ class UpdatesTest(unittest.TestCase):
         engine.sync_scene(dg)
         self.assertEqual(self.calls, [("lights", None)])
 
+    def test_real_light_edit_takes_fast_path(self):
+        """Blender 4+ шлёт с правкой лампы и её встроенные узлы (ShaderNodeTree): это не материал — без полного прохода
+        (раньше каждая правка силы пересобирала все меши сцены)."""
+        kinds = []
+
+        def h(scene, dg):                                # как view_update: разбор, пока данные depsgraph живы
+            kinds.extend(type(u.id).__name__ for u in dg.updates)
+            engine.mark_updates(types.SimpleNamespace(updates=list(dg.updates)))
+        bpy.app.handlers.depsgraph_update_post.append(h)
+        try:
+            bpy.data.lights["Light"].energy = 123.0
+            bpy.context.view_layer.update()
+        finally:
+            bpy.app.handlers.depsgraph_update_post.remove(h)
+        self.assertIn("ShaderNodeTree", kinds)
+        engine.sync_scene(self.dg())
+        self.assertEqual(self.calls, [("lights", None)])
+
     def test_object_move_syncs_matrices_without_meshes(self):
         bpy.data.objects["Cube"].location.x += 1
         dg = self.dg([upd(bpy.data.objects["Cube"])])

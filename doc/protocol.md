@@ -66,7 +66,10 @@ struct xrb_frame_header          // 64 байта, little-endian
 | `light.remove` | `lid` | `ok` |
 | `sun` | `dir` [3] (куда светит, X-Ray), `color` [3]; или `off`: 1 — солнце снова из погоды | `ok` |
 | `scene.clear` | — | `ok` |
-| `console` | `line` — строка консоли движка | `ok` |
+| `console` | `line` — строка консоли движка | `ok`, `known` (команда есть), `status` (значение после выполнения) |
+| `cvar` | `name` — консольная команда | `known`; если есть: `kind` (`float`/`int`/`bool`/`token`/`other`), `status` (значение), `info` (`Info()`: пределы «[min,max]»), `tokens` (варианты списка) |
+| `file` | `root` (по умолчанию `$game_config$`), `path`, `offset` | `size`, `offset`, `hex` — до 6000 байт файла из ФС игры (в т. ч. из архивов); нет файла — ошибка |
+| `reset` | — | `ok`; пересоздание устройства (`Device.Reset`) — для настроек графики с `depend="vid"` |
 | `quit` | — | `ok`, затем выход |
 
 `settle` нужен рендерам с накоплением во времени: адаптация яркости R2, HOM по прошлому кадру. Для вьюпорта — 1,

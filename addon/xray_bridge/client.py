@@ -208,6 +208,28 @@ class XrbClient:
             raise XrbError("timeout: the host did not answer %d of %d requests", left, len(reqs))
         return errors
 
+    def pipeline_replies(self, reqs, timeout=60.0):
+        """Как pipeline, но возвращает ответы по порядку (None — ошибка или нет ответа)."""
+        slots = []
+        for cmd, data, fields in reqs:
+            rid, slot = self._register()
+            f = dict(fields)
+            f["cmd"] = cmd
+            f["id"] = rid
+            self._send(f, data)
+            slots.append((rid, slot))
+        t_end = time.time() + timeout
+        out = []
+        for rid, slot in slots:
+            if not slot[0].wait(max(0.0, t_end - time.time())):
+                with self._plock:
+                    self._pending.pop(rid, None)
+                out.append(None)
+                continue
+            r = slot[1]
+            out.append(r if r is not None and r.get("ok", False) else None)
+        return out
+
     # --- удобные обёртки
 
     def hello(self):
