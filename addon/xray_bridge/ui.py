@@ -271,6 +271,57 @@ class XRB_PT_gfx(bpy.types.Panel):
                   icon="INFO")
 
 
+class XRB_OT_bake_hemi(bpy.types.Operator):
+    bl_idname = "xrb.bake_hemi"
+    bl_label = "Bake now"
+    bl_description = "Send the meshes as static geometry and bake hemi/sun into the vertices now (F12 does it too)"
+
+    def execute(self, context):
+        try:
+            ok = engine.bake_now(context)
+        except Exception as e:    # noqa: BLE001
+            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.err(e)))
+            return {"CANCELLED"}
+        if not ok:
+            self.report({"WARNING"}, i18n.tr("Host not ready: press Start host and wait for the level to load"))
+        return {"FINISHED"}
+
+
+class XRB_PT_hemi(bpy.types.Panel):
+    bl_label = "Baked HEMI"
+    bl_space_type = "PROPERTIES"
+    bl_region_type = "WINDOW"
+    bl_context = "render"
+    bl_parent_id = "XRB_PT_render"
+    bl_options = {"DEFAULT_CLOSED"}
+    COMPAT_ENGINES = {engine.ENGINE_ID}
+
+    @classmethod
+    def poll(cls, context):
+        return context.engine in cls.COMPAT_ENGINES
+
+    def draw_header(self, context):
+        self.layout.prop(context.scene.xrb, "hemi_bake", text="")
+
+    def draw(self, context):
+        s = context.scene.xrb
+        lay = self.layout
+        lay.use_property_split = True
+        if s.stage != "SCENE":
+            lay.label(text=i18n.tr("Only for the Blender scene stage"), icon="INFO")
+            return
+        col = lay.column()
+        col.active = s.hemi_bake
+        col.prop(s, "hemi_quality")
+        col.prop(s, "hemi_samples")
+        col.prop(s, "hemi_edge")
+        row = col.row()
+        row.operator("xrb.bake_hemi", icon="LIGHT_SUN")
+        if s.hemi_bake:
+            col.label(text=i18n.tr("Baked: geometry edits show after F12 or Bake now") if engine.static_state()
+                      else i18n.tr("Not baked yet: the viewport shows dynamic models"), icon="INFO")
+
+
 class XRB_PT_light_units(bpy.types.Panel):
     bl_label = "Light units"
     bl_space_type = "PROPERTIES"
@@ -320,7 +371,8 @@ class XRB_PT_light(bpy.types.Panel):
 
 
 classes = (XRB_OT_start, XRB_OT_stop, XRB_OT_restart, XRB_OT_color_standard, XRB_OT_camera_to_level, XRB_OT_pick,
-           XRB_OT_gfx_refresh, XRB_PT_render, XRB_PT_gfx, XRB_PT_light_units, XRB_PT_light)
+           XRB_OT_gfx_refresh, XRB_OT_bake_hemi, XRB_PT_render, XRB_PT_gfx, XRB_PT_hemi, XRB_PT_light_units,
+           XRB_PT_light)
 
 
 def register():

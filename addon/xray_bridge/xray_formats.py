@@ -41,25 +41,32 @@ def ogf_header(mtype, bmin, bmax):
     return struct.pack("<BBH6f4f", OGF_FORMAT_VERSION, mtype, 0, *bmin, *bmax, *c, r)
 
 
-def write_stage(level_dir, ground_y, extent=10000.0):
-    """Пустой уровень для сцены Blender: один сектор без геометрии, CForm — плоскость под сценой (нужна движку
-    для поиска сектора объектов и hemi), солнце (R2 требует его в списке света), один невидимый блик (R1)."""
+def write_stage(level_dir, ground_y, extent=10000.0, static=None):
+    """Уровень-подставка для сцены Blender: один сектор, CForm — плоскость под сценой (нужна движку для поиска сектора
+    объектов и hemi), солнце (R2 требует его в списке света), один невидимый блик (R1).
+    static (StaticLevel) — геометрия сцены статикой уровня (как xrLC): шейдеры, визуалы, level.geom с hemi/солнцем
+    в вершинах и все треугольники сцены в CForm (по ним хост запекает hemi, движок — hemi динамики)."""
     os.makedirs(level_dir, exist_ok=True)
     e = float(extent)
     y = float(ground_y)
     bmin, bmax = (-e, y - 1.0, -e), (e, y + 1.0, e)
 
     # level
-    shaders = struct.pack("<I", 1) + b"\0"                              # [0] — «зарезервированный» пустой
-    root = chunk(OGF_HEADER, ogf_header(MT_HIERRARHY, bmin, bmax)) + chunk(OGF_CHILDREN_L, struct.pack("<I", 0))
-    visuals = chunk(0, root)
+    names = [""] + (static.shaders if static else [])                 # [0] — «зарезервированный» пустой
+    shaders = struct.pack("<I", len(names)) + b"".join(n.encode("cp1251") + b"\0" for n in names)
+    vis = list(static.visuals) if static else []
+    children = struct.pack("<I", len(vis)) + b"".join(struct.pack("<I", i) for i in range(len(vis)))
+    rmin, rmax = (static.bmin, static.bmax) if static and vis else (bmin, bmax)
+    root = chunk(OGF_HEADER, ogf_header(MT_HIERRARHY, rmin, rmax)) + chunk(OGF_CHILDREN_L, children)
+    vis.append(root)                                                    # корень — последним: дети грузятся раньше
+    visuals = b"".join(chunk(i, v) for i, v in enumerate(vis))
     # солнце: Flight = u32 type, 3x Fcolor, position, direction, range, falloff, att0..2, theta, phi (104 байта)
     sun = struct.pack("<I", 0) + struct.pack("<I12f3f3f7f", D3DLIGHT_DIRECTIONAL,
                                               1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0,
                                               0, 0, 0, -0.3, -0.8, -0.5,
                                               1000, 0, 1, 0, 0, 0, 0)
     glow = struct.pack("<4fH", 0.0, -100000.0, 0.0, 0.01, 0)          # R1: «Can't find glows» без него
-    sector = chunk(fsP_Portals, b"") + chunk(fsP_Root, struct.pack("<I", 0))
+    sector = chunk(fsP_Portals, b"") + chunk(fsP_Root, struct.pack("<I", len(vis) - 1))
     level = (chunk(fsL_HEADER, struct.pack("<HH", XRCL_PRODUCTION_VERSION, 0)) +
              chunk(fsL_SHADERS, shaders) +
              chunk(fsL_VISUALS, visuals) +
@@ -67,21 +74,128 @@ def write_stage(level_dir, ground_y, extent=10000.0):
              chunk(fsL_LIGHT_DYNAMIC, sun) +
              chunk(fsL_GLOWS, glow) +
              chunk(fsL_SECTORS, chunk(0, sector)))
-    geom = chunk(fsL_VB, struct.pack("<I", 0)) + chunk(fsL_IB, struct.pack("<I", 0))
+    empty = chunk(fsL_VB, struct.pack("<I", 0)) + chunk(fsL_IB, struct.pack("<I", 0))
+    if static and static.vcount:
+        geom = (chunk(fsL_VB, struct.pack("<I", 1) + R1V_DECL + struct.pack("<I", static.vcount) + static.vb) +
+                chunk(fsL_IB, struct.pack("<II", 1, static.icount) + static.ib))
+    else:
+        geom = empty
 
     # level.cform: hdrCFORM (36 байт) + вершины + CDB::TRI (3x u32 + u32: material:14, shadows:1, wm:1, sector:16)
-    verts = [(-e, y, -e), (e, y, -e), (e, y, e), (-e, y, e)]
-    tris = [(0, 2, 1), (0, 3, 2)]
-    cform = struct.pack("<III6f", CFORM_CURRENT_VERSION, len(verts), len(tris), *bmin, *bmax)
-    for v in verts:
-        cform += struct.pack("<3f", *v)
-    for t in tris:
-        cform += struct.pack("<4I", t[0], t[1], t[2], 0)
+    import numpy as np
+    cv = np.array([(-e, y, -e), (e, y, -e), (e, y, e), (-e, y, e)], np.float32)
+    ct = np.array([(0, 2, 1), (0, 3, 2)], np.uint32)
+    if static is not None and len(static.cform_tris):
+        ct = np.concatenate([ct, static.cform_tris.astype(np.uint32) + len(cv)])
+        cv = np.concatenate([cv, static.cform_verts.astype(np.float32)])
+        lo = np.minimum(cv.min(axis=0), bmin)
+        hi = np.maximum(cv.max(axis=0), bmax)
+        bmin, bmax = tuple(float(x) for x in lo), tuple(float(x) for x in hi)
+    tri = np.zeros((len(ct), 4), np.uint32)
+    tri[:, :3] = ct
+    cform = (struct.pack("<III6f", CFORM_CURRENT_VERSION, len(cv), len(ct), *bmin, *bmax) +
+             np.ascontiguousarray(cv).tobytes() + tri.tobytes())
 
-    files = {"level": level, "level.geom": geom, "level.geomx": geom, "level.cform": cform, "level.ltx": b""}
+    files = {"level": level, "level.geom": geom, "level.geomx": empty, "level.cform": cform, "level.ltx": b""}
     for name, data in files.items():
         with open(os.path.join(level_dir, name), "wb") as f:
             f.write(data)
+
+
+# --- статика уровня (как xrLC): формат вершин r1v_vert, hemi в N.w, солнце в C.a ----------------------------
+
+OGF_GCONTAINER = 21
+# D3DVERTEXELEMENT9 {stream, offset, type, method, usage, index}: FLOAT3=2, D3DCOLOR=4, SHORT2=6;
+# POSITION=0, NORMAL=3, TANGENT=6, BINORMAL=7, COLOR=10, TEXCOORD=5; конец — {0xFF, 0, UNUSED=17, 0, 0, 0}
+R1V_DECL = b"".join(struct.pack("<HHBBBB", *e) for e in (
+    (0, 0, 2, 0, 0, 0), (0, 12, 4, 0, 3, 0), (0, 16, 4, 0, 6, 0), (0, 20, 4, 0, 7, 0), (0, 24, 4, 0, 10, 0),
+    (0, 28, 6, 0, 5, 0), (0xFF, 0, 17, 0, 0, 0)))
+STATIC_SHADER = "def_shaders\\def_vertex"   # вершинное освещение (CBlender_Vertex): hemi/солнце из вершин
+STATIC_ALPHA_SHADER = "def_shaders\\def_aref_v"   # то же с альфа-тестом
+STATIC_UV_SPAN = 60.0                         # s24_tc_base: UV в ±32
+STATIC_EDGE_ITER = 4                          # делений треугольника для hemi (×256 треугольников максимум)
+
+
+def _u8n(v):
+    import numpy as np
+    return np.clip(np.floor((v + 1.0) * 127.5), 0, 255).astype(np.uint8)
+
+
+def pack_r1v(verts, t, b, hemi=None, sun=None):
+    """verts (N, 8) P N uv; t, b (N, 3) -> байты r1v_vert xrLC (32 на вершину):
+    P f32x3; N = color_rgba(nx, ny, nz, hemi); T = (t, доля u); B = (b, доля v); C = color_rgba(0, 0, 0, sun); tc s16x2.
+    D3DCOLOR в памяти — B G R A, поэтому байты (z, y, x, w). tc — s24_tc_base: u*1024 = s16 + доля/255."""
+    import numpy as np
+    n = len(verts)
+    out = np.zeros((n, 32), np.uint8)
+    out[:, 0:12] = np.ascontiguousarray(verts[:, 0:3], dtype=np.float32).view(np.uint8).reshape(n, 12)
+    h = np.full(n, 255, np.uint8) if hemi is None else hemi
+    s = np.full(n, 255, np.uint8) if sun is None else sun
+    rb = verts[:, 6:8].astype(np.float64) * 1024.0
+    prim = np.clip(np.floor(rb), -32768, 32767)
+    sec = np.clip(np.floor(255.5 * (rb - prim)), 0, 255).astype(np.uint8)
+    for off, vec, w in ((12, verts[:, 3:6], h), (16, t, sec[:, 0]), (20, b, sec[:, 1])):
+        q = _u8n(vec)
+        out[:, off], out[:, off + 1], out[:, off + 2], out[:, off + 3] = q[:, 2], q[:, 1], q[:, 0], w
+    out[:, 27] = s
+    out[:, 28:32] = prim.astype(np.int16).view(np.uint8).reshape(n, 4)
+    return out.tobytes()
+
+
+class StaticLevel:
+    """Статика уровня из частей сцены в мировых координатах X-Ray: [(texture, shader, verts (N, 8), indices)].
+    edge — длина ребра (м), до которой делятся треугольники: hemi считается в вершинах (как у xrLC для MU),
+    крупные полигоны иначе получили бы одно значение затенения на всю стену."""
+
+    def __init__(self, parts, edge=0.0):
+        import numpy as np
+        self.shaders, self.visuals = [], []
+        vbs, ibs, cfv, cft = [], [], [], []
+        self.vcount = self.icount = 0
+        nverts = 0
+        lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+        sid = {}
+        for tex, shader, verts, idx in parts:
+            verts = np.asarray(verts, np.float32)
+            idx = np.asarray(idx).reshape(-1, 3).astype(np.int64)
+            if not len(idx):
+                continue
+            cfv.append(verts[:, 0:3])
+            cft.append(idx + nverts)
+            nverts += len(verts)
+            if edge > 0.0:
+                verts, idx = _tessellate(verts, idx, float(edge), float("inf"), STATIC_EDGE_ITER)
+            v, t = _uv_fit(verts, idx, STATIC_UV_SPAN)
+            key = "%s/%s" % (shader, tex)
+            if key not in sid:
+                self.shaders.append(key)
+                sid[key] = len(self.shaders)            # индекс в fsL_SHADERS (0 — пустой)
+            for sv, si in split_u16(v, t.reshape(-1)):
+                tt, bb = tangents(sv, si)
+                vbs.append(pack_r1v(sv, tt, bb))
+                ibs.append(si.astype(np.uint16).tobytes())
+                bmin = tuple(float(x) for x in sv[:, 0:3].min(axis=0))
+                bmax = tuple(float(x) for x in sv[:, 0:3].max(axis=0))
+                lo, hi = np.minimum(lo, bmin), np.maximum(hi, bmax)
+                hdr = bytearray(ogf_header(MT_NORMAL, bmin, bmax))
+                struct.pack_into("<H", hdr, 2, sid[key])
+                gc = struct.pack("<6I", 0, self.vcount, len(sv), 0, self.icount, len(si))
+                self.visuals.append(chunk(OGF_HEADER, bytes(hdr)) + chunk(OGF_GCONTAINER, gc))
+                self.vcount += len(sv)
+                self.icount += len(si)
+        self.vb = b"".join(vbs)
+        self.ib = b"".join(ibs)
+        self.cform_verts = np.concatenate(cfv) if cfv else np.zeros((0, 3), np.float32)
+        self.cform_tris = np.concatenate(cft) if cft else np.zeros((0, 3), np.int64)
+        self.bmin = tuple(float(x) for x in lo) if self.visuals else (0.0, 0.0, 0.0)
+        self.bmax = tuple(float(x) for x in hi) if self.visuals else (0.0, 0.0, 0.0)
+
+    def digest(self, extra=b""):
+        import hashlib
+        h = hashlib.sha1()
+        for x in (self.vb, self.ib, "\n".join(self.shaders).encode("utf-8"), b"".join(self.visuals), extra):
+            h.update(x)
+        return h.hexdigest()
 
 
 # --- OGF модели -----------------------------------------------------------------------------------
@@ -270,12 +384,12 @@ def _tessellate(v, t, lp, luv, max_iter=12):
     return v, t
 
 
-def _uv_fit(v, t):
+def _uv_fit(v, t, span=None):
     """Сдвиг UV куска на целые повторы в ±16. v, t — локальные (вершины только этого куска)."""
     import numpy as np
     uv = v[:, 6:8]
     lo, hi = uv.min(axis=0), uv.max(axis=0)
-    if np.all(hi - lo <= RIGID_UV_SPAN):
+    if np.all(hi - lo <= (RIGID_UV_SPAN if span is None else span)):
         v = v.copy()
         v[:, 6:8] -= np.round((lo + hi) * 0.5)
         return v, t

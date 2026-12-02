@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrb_bridge.h"
 #include "xrb_game.h"
+#include "common/xrb_bake.h"		// bake.hemi: hemi/солнце в вершины статики (как xrLC)
 
 #include "../x_ray.h"
 #include "../Render.h"
@@ -71,6 +72,7 @@ bool CXrbBridge::level_ready() const
 
 void CXrbBridge::on_level_loaded()
 {
+	++m_loads;
 	apply_env();
 }
 
@@ -224,7 +226,7 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		xrb_json_writer w;
 		w.i("id", id).b("ok", true).s("level", g_pGameLevel ? *g_pGameLevel->name() : "")
 		 .b("level_ready", level_ready()).i("frame", int(Device.dwFrame))
-		 .i("w", int(Device.dwWidth)).i("h", int(Device.dwHeight)).i("objects", int(m_objects.size()));
+		 .i("w", int(Device.dwWidth)).i("h", int(Device.dwHeight)).i("objects", int(m_objects.size())).i("loads", int(m_loads));
 		if (level_ready())
 		{
 			// габариты уровня (CForm) — аддон ставит по ним камеру
@@ -237,6 +239,11 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 	else if (!xr_strcmp(cmd, "stage"))
 	{
 		LPCSTR level = j.str("level");
+		if (j.num("rescan", 0) != 0)		// аддон переписал файлы уровня-подставки (статика, CForm)
+		{
+			FS_Path* P = FS.get_path("$game_levels$");
+			if (P) { P->m_Flags.set(FS_Path::flNeedRescan, TRUE); FS.rescan_pathes(); }
+		}
 		if (pApp->Level_ID(level, "1.0", false) < 0) { reply_error(id, "level not found"); return; }
 		string256 op; sprintf_s(op, sizeof(op), "%s/xrb", level);
 		if (g_pGameLevel) Engine.Event.Defer("KERNEL:disconnect");
@@ -451,6 +458,22 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		// настройки графики с depend="vid" применяются пересозданием устройства, как в меню игры
 		Device.Reset(false);
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true); reply(w); }
+	}
+	else if (!xr_strcmp(cmd, "bake.hemi"))
+	{
+		// hemi и солнце в вершины статики подставки (как xrLC), затем аддон перезагружает уровень (stage)
+		if (!level_ready()) { reply_error(id, "no level"); return; }
+		Fvector sun_to; const Fvector* ps = 0;
+		if (j.num("sun", 1) != 0)
+		{
+			if (m_sun_set) sun_to.invert(m_sun_dir);		// m_sun_dir — куда светит
+			else if (g_pGamePersistent->Environment().CurrentEnv) sun_to.invert(g_pGamePersistent->Environment().CurrentEnv->sun_dir); else sun_to.set(0.f, 1.f, 0.f);
+			sun_to.normalize_safe(); ps = &sun_to;
+		}
+		xrb_bake_result r = xrb_bake_hemi(int(j.num("quality", 1)), int(j.num("samples", 1)), ps);
+		if (r.error) { reply_error(id, r.error); return; }
+		Msg("* [xrb] bake.hemi: %d vertices (%d buffers), %.1f s", r.vertices, r.buffers, r.seconds);
+		xrb_json_writer w; w.i("id", id).b("ok", true).i("vertices", r.vertices).n("seconds", r.seconds); reply(w);
 	}
 	else if (!xr_strcmp(cmd, "quit"))
 	{

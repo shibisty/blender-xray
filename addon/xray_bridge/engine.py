@@ -5,6 +5,7 @@ import time
 import blf
 import bpy
 import gpu
+import mathutils
 import numpy as np
 from gpu_extras.presets import draw_texture_2d
 
@@ -50,7 +51,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.6.0"
+ADDON_VERSION = "0.7.0"
 _log_path = None
 
 
@@ -260,6 +261,14 @@ def sync_scene(depsgraph, force=False):
     xs = getattr(getattr(depsgraph, "scene", None) or bpy.context.scene, "xrb", None)
     if xs is not None:
         _sync.sun_unit, _sync.lamp_unit = xs.sun_unit, xs.lamp_unit
+    static = bool(xs is not None and xs.stage == "SCENE" and getattr(xs, "hemi_bake", False))
+    if not static and _static_digest is not None:
+        unbake_static(sess)                                     # выключили hemi: пустая подставка, меши — моделями
+        force = True
+    # до первого запекания (F12 или кнопка) меши остаются моделями, чтобы вьюпорт не был пустым
+    if _sync.static != (static and _static_digest is not None):
+        _sync.static = static and _static_digest is not None
+        force = True
     dirty = None if (force or _dirty_full or not _sync.objects) else set(_dirty_geom)
     n_obj = sum(1 for o in depsgraph.objects if o.type != "LIGHT")     # скрыли/показали объект — полный проход
     if dirty is not None and not dirty and not _dirty_other and n_obj == _sync.n_obj:
@@ -274,8 +283,80 @@ def sync_scene(depsgraph, force=False):
     return True
 
 
+# --- статика подставки с запечённым hemi (как xrLC) -------------------------------------------------
+
+_static_digest = None    # что сейчас запечено на хосте (геометрия + параметры + солнце)
+
+
+def static_wanted(scene):
+    s = scene.xrb
+    return s.stage == "SCENE" and s.hemi_bake
+
+
+def bake_static(depsgraph, sess, progress=None, cancel=None):
+    """Меши сцены -> статика подставки (level, level.geom, level.cform); хост перезагружает уровень, запекает
+    hemi и солнце в вершины (bake.hemi) и перезагружает его ещё раз уже с ними. Повторно — только если
+    изменились геометрия, параметры или направление солнца. Возвращает True, если запекали."""
+    global _static_digest
+    scene = depsgraph.scene
+    s = scene.xrb
+    t0 = time.perf_counter()
+    if progress:
+        progress(i18n.tr("X-Ray: static geometry…"))
+    with _sync.lock:
+        parts = _sync.static_parts(depsgraph)
+    st = xray_formats.StaticLevel(parts, edge=float(s.hemi_edge))
+    sun = None
+    for ob in depsgraph.objects:
+        if ob.type == "LIGHT" and ob.data.type == "SUN":
+            sun = [round(x, 4) for x in coords.vec((ob.matrix_world.to_3x3() @ mathutils.Vector((0, 0, -1))).normalized())]
+            break
+    ground = scene_sync.scene_ground(scene)
+    extra = repr((s.hemi_quality, s.hemi_samples, sun, s.weather, s.time, round(ground, 3), sess.cfg.key())).encode()
+    digest = st.digest(extra)
+    if digest == _static_digest:
+        return False
+    t1 = time.perf_counter()
+    gd = sess.cfg.gamedata
+    xray_formats.write_stage(os.path.join(gd, "levels", STAGE_LEVEL), ground, static=st)
+    log("статика: %d визуалов, %d вершин, %d треугольников, %.1f МБ; сборка %.1f с" % (
+        len(st.visuals), st.vcount, st.icount // 3, len(st.vb) / 1048576.0, t1 - t0))
+    with sess.exclusive():
+        if progress:
+            progress(i18n.tr("X-Ray: loading static geometry…"))
+        sess.restage(STAGE_LEVEL, cancel=cancel)
+        _sync.forget_host()
+        _sync.sync_lights(sess.cli, depsgraph)              # солнце сцены — до запекания (видимость солнца)
+        sess.cli.request("status")                          # дождаться, пока хост разберёт очередь
+        if progress:
+            progress(i18n.tr("X-Ray: baking hemi (%d vertices)…", st.vcount))
+        r = sess.cli.request("bake.hemi", timeout=1800.0, quality=int(s.hemi_quality), samples=int(s.hemi_samples),
+                             sun=1)
+        log("bake.hemi: %s вершин, %.1f с" % (r.get("vertices"), float(r.get("seconds", 0.0))))
+        if progress:
+            progress(i18n.tr("X-Ray: loading static geometry…"))
+        sess.restage(STAGE_LEVEL, cancel=cancel)
+        _sync.forget_host()
+    _static_digest = digest
+    log("статика с hemi готова за %.1f с" % (time.perf_counter() - t0))
+    return True
+
+
+def unbake_static(sess):
+    """Вернуть пустую подставку (меши снова отправятся моделями)."""
+    global _static_digest
+    _static_digest = None
+    xray_formats.write_stage(os.path.join(sess.cfg.gamedata, "levels", STAGE_LEVEL), sess.cfg.ground)
+    with sess.exclusive():
+        sess.restage(STAGE_LEVEL)
+        _sync.forget_host()
+    _sync.static = False
+    log("статика убрана: пустая подставка")
+
+
 def stop_session():
-    global _session, _texture
+    global _session, _texture, _static_digest
+    _static_digest = None
     if _session is not None:
         _session.stop()
     _session = None
@@ -286,6 +367,32 @@ def on_settings_changed(context):
     if _session is not None:
         session(context, start=False)
     _tag_redraw()
+
+
+def on_hemi_changed(context):
+    """Включили/выключили запечённый hemi: следующий проход вьюпорта переключит меши (модели <-> статика)."""
+    global _sync_dirty
+    _sync_dirty = True
+    _tag_redraw()
+
+
+def bake_now(context):
+    """Кнопка «Запечь сейчас» (главный поток): статика + hemi без F12. False — хост не готов."""
+    global _sync_dirty
+    sess = _session
+    if sess is None or sess.state != Session.READY or _sync is None or not static_wanted(context.scene):
+        return False
+    dg = context.evaluated_depsgraph_get()
+    bake_static(dg, sess)
+    _sync_dirty = True
+    sync_scene(dg, force=True)
+    _tag_redraw()
+    return True
+
+
+def static_state():
+    """Для панели: запечено ли что-то сейчас."""
+    return _static_digest is not None
 
 
 def _tag_redraw():
@@ -374,6 +481,8 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
             return
         self.update_stats("", i18n.tr("X-Ray: scene…"))
         try:
+            if static_wanted(scene):
+                bake_static(depsgraph, sess, progress=lambda t: self.update_stats("", t), cancel=self.test_break)
             sync_scene(depsgraph, force=True)
             log("F12: сцена отправлена, объектов %d" % len(_sync.objects if _sync else {}))
         except Exception as e:    # noqa: BLE001

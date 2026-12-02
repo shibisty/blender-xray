@@ -17,6 +17,11 @@ def _on_change(self, context):
     engine.on_settings_changed(context)
 
 
+def _on_hemi(self, context):
+    from . import engine
+    engine.on_hemi_changed(context)
+
+
 def _on_light_units(self, context):
     from . import engine
     engine.on_light_units(context)
@@ -117,6 +122,20 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                                         "is about 1)", default=3.0, min=0.001, soft_max=100.0, update=_on_light_units)
     lamp_unit: FloatProperty(name="Lamp power = 1.0", description="Point/spot lamp power (W) that gives the engine light "
                              "color 1.0", default=1000.0, min=0.001, soft_max=100000.0, update=_on_light_units)
+    # hemi как у xrLC: меши — статикой подставки, хост запекает hemi/солнце в вершины лучами по CForm
+    hemi_bake: BoolProperty(name="Baked HEMI (like xrLC)",
+                            description="Blender scene only: send the meshes as static level geometry and bake sky "
+                                        "occlusion (hemi) and sun visibility into its vertices on F12, like the "
+                                        "game's level compiler. Off: meshes are dynamic models lit by a ground plane",
+                            default=False, update=_on_hemi)
+    hemi_quality: EnumProperty(name="Hemisphere", description="Sky directions traced per vertex (xrLC quality)",
+                               items=[("1", "Normal (26 directions)", "xrLC -hemi quality 1"),
+                                      ("2", "High (91 directions)", "xrLC -hemi quality 2")], default="1")
+    hemi_samples: IntProperty(name="Samples", description="Jittered normals per vertex (xrLC MU models use 6)",
+                              default=1, min=1, max=16)
+    hemi_edge: FloatProperty(name="Max edge", description="Split triangles with longer edges before baking: hemi is "
+                             "stored per vertex, so big faces need extra vertices for shading detail (0 = as is)",
+                             default=1.0, min=0.0, soft_max=10.0, unit="LENGTH")
     gfx: CollectionProperty(type=XRB_GfxItem)
     gfx_show_adv: BoolProperty(name="Advanced", default=False)
 

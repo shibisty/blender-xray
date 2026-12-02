@@ -176,6 +176,81 @@ class StageTest(unittest.TestCase):
             self.assertEqual(set(ys), {-2.0})
 
 
+class StaticLevelTest(unittest.TestCase):
+    """Статика подставки как у xrLC: r1v_vert, визуалы с OGF_GCONTAINER, корень последним, CForm из сцены."""
+
+    def _cube_part(self, tex="xrb\\t", sh=xf.STATIC_SHADER, off=0.0):
+        import numpy as np
+        v = np.array([[off + x, y, z, 0, 1, 0, x * 3.0, z * 2.0] for x in (0, 1) for y in (0,) for z in (0, 1)],
+                     np.float32)
+        return (tex, sh, v, np.array([0, 1, 2, 1, 3, 2]))
+
+    def test_pack_r1v(self):
+        import numpy as np
+        v = np.array([[1, 2, 3, 0, 1, 0, 1.5, -0.25]], np.float32)
+        t = np.array([[1, 0, 0]], np.float32)
+        b = np.array([[0, 0, -1]], np.float32)
+        raw = xf.pack_r1v(v, t, b, hemi=np.array([7], np.uint8), sun=np.array([9], np.uint8))
+        self.assertEqual(len(raw), 32)
+        self.assertEqual(struct.unpack_from("<3f", raw, 0), (1.0, 2.0, 3.0))
+        # D3DCOLOR (b, g, r, a): нормаль (0, 1, 0) -> x=127, y=255, z=127, hemi в альфе
+        self.assertEqual(tuple(raw[12:16]), (127, 255, 127, 7))
+        self.assertEqual(tuple(raw[16:19]), (127, 127, 255))       # T = +x
+        self.assertEqual(tuple(raw[20:23]), (0, 127, 127))         # B = -z
+        self.assertEqual(raw[27], 9)                               # солнце — альфа цвета
+        u, vv = struct.unpack_from("<2h", raw, 28)
+        self.assertEqual((u, vv), (1536, -256))                    # s24_tc_base: uv * 1024
+        self.assertEqual((raw[19], raw[23]), (0, 0))               # дробная часть 0
+
+    def test_static_stage(self):
+        import numpy as np
+        st = xf.StaticLevel([self._cube_part(), self._cube_part("xrb\\a", xf.STATIC_ALPHA_SHADER, 5.0)])
+        self.assertEqual(st.shaders, [xf.STATIC_SHADER + "/xrb\\t", xf.STATIC_ALPHA_SHADER + "/xrb\\a"])
+        self.assertEqual((st.vcount, st.icount, len(st.visuals)), (8, 12, 2))
+        self.assertEqual(len(st.vb), 8 * 32)
+        with tempfile.TemporaryDirectory() as d:
+            xf.write_stage(d, ground_y=-1.0, extent=100.0, static=st)
+            with open(os.path.join(d, "level"), "rb") as f:
+                lvl = chunks(f.read())
+            sh = lvl[xf.fsL_SHADERS]
+            self.assertEqual(struct.unpack_from("<I", sh)[0], 3)
+            self.assertEqual(sh[4:].split(b"\0")[:3], [b"", st.shaders[0].encode(), st.shaders[1].encode()])
+            vis = chunks(lvl[xf.fsL_VISUALS])
+            self.assertEqual(sorted(vis), [0, 1, 2])
+            v1 = chunks(vis[1])
+            self.assertEqual(struct.unpack_from("<BBH", v1[xf.OGF_HEADER]), (xf.OGF_FORMAT_VERSION, xf.MT_NORMAL, 2))
+            self.assertEqual(struct.unpack("<6I", v1[xf.OGF_GCONTAINER]), (0, 4, 4, 0, 6, 6))
+            root = chunks(vis[2])
+            self.assertEqual(struct.unpack_from("<BB", root[xf.OGF_HEADER])[1], xf.MT_HIERRARHY)
+            self.assertEqual(struct.unpack("<3I", root[xf.OGF_CHILDREN_L]), (2, 0, 1))
+            sector = chunks(chunks(lvl[xf.fsL_SECTORS])[0])
+            self.assertEqual(struct.unpack("<I", sector[xf.fsP_Root])[0], 2)
+            with open(os.path.join(d, "level.geom"), "rb") as f:
+                geom = chunks(f.read())
+            vb = geom[xf.fsL_VB]
+            self.assertEqual(struct.unpack_from("<I", vb)[0], 1)
+            self.assertEqual(vb[4:4 + len(xf.R1V_DECL)], xf.R1V_DECL)
+            o = 4 + len(xf.R1V_DECL)
+            self.assertEqual(struct.unpack_from("<I", vb, o)[0], 8)
+            self.assertEqual(len(vb), o + 4 + 8 * 32)
+            self.assertEqual(struct.unpack_from("<II", geom[xf.fsL_IB]), (1, 12))
+            with open(os.path.join(d, "level.cform"), "rb") as f:
+                cf = f.read()
+            ver, nv, nt = struct.unpack_from("<III", cf)
+            self.assertEqual((nv, nt), (4 + 8, 2 + 4))
+            self.assertEqual(len(cf), 36 + nv * 12 + nt * 16)
+            tri = np.frombuffer(cf, np.uint32, offset=36 + nv * 12).reshape(-1, 4)
+            self.assertEqual(int(tri[:, :3].max()), nv - 1)
+
+    def test_static_edge_split(self):
+        st0 = xf.StaticLevel([self._cube_part()])
+        st1 = xf.StaticLevel([self._cube_part()], edge=0.3)
+        self.assertGreater(st1.icount, st0.icount)
+        self.assertEqual(len(st1.cform_tris), 2)                  # CForm — исходные треугольники
+        self.assertNotEqual(st0.digest(), st1.digest())
+        self.assertEqual(st0.digest(), xf.StaticLevel([self._cube_part()]).digest())
+
+
 class DdsTest(unittest.TestCase):
     def test_header_and_size(self):
         with tempfile.TemporaryDirectory() as d:

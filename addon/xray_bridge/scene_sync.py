@@ -67,6 +67,7 @@ class SceneSync:
         self.lamp_unit = LAMP_UNIT
         self.textures = set()      # уже записанные имена текстур
         self.new_textures = False
+        self.static = False        # меши — статикой подставки с запечённым hemi (engine.bake_static), не моделями
 
     # --- материалы ----------------------------------------------------------------------------
 
@@ -129,8 +130,9 @@ class SceneSync:
 
     # --- меши ---------------------------------------------------------------------------------
 
-    def _mesh_parts(self, ob, scale=None):
-        """scale: (x, y, z) X-Ray — запечь масштаб объекта в вершины (жёсткие модели ЧН/ЗП, см. _sync)."""
+    def _mesh_parts(self, ob, scale=None, static=False):
+        """scale: (x, y, z) X-Ray — запечь масштаб объекта в вершины (жёсткие модели ЧН/ЗП, см. _sync).
+        static: шейдеры статики уровня (вершинное освещение, альфа-тест для прозрачных материалов)."""
         me = ob.to_mesh()
         try:
             me.calc_loop_triangles()
@@ -177,11 +179,58 @@ class SceneSync:
                 tex = self._texture_for(mat)
                 self.t_tex += time.perf_counter() - t0
                 sh = str(mat.get("xray_shader", DEFAULT_SHADER)) if mat else DEFAULT_SHADER
+                if static:
+                    sh = xf.STATIC_ALPHA_SHADER if _alpha(mat, sh) else xf.STATIC_SHADER
                 for v, i in xf.split_u16(vx, loops):
                     parts.append((tex, sh, v, i))
             return parts
         finally:
             ob.to_mesh_clear()
+
+    # --- статика подставки ---------------------------------------------------------------------
+
+    def static_parts(self, depsgraph):
+        """Все меши сцены в мировых координатах X-Ray: [(texture, shader, verts (N, 8), indices)]."""
+        parts, by_mesh = [], {}
+        perm = [0, 2, 1]
+        for inst in depsgraph.object_instances:
+            ob = inst.object
+            if ob.type not in ("MESH", "CURVE", "SURFACE", "META", "FONT"):
+                continue
+            mkey = ob.data.as_pointer() if ob.type == "MESH" and not ob.modifiers else None
+            if mkey is not None and mkey in by_mesh:
+                local = by_mesh[mkey]
+            else:
+                local = self._mesh_parts(ob, static=True)
+                if mkey is not None:
+                    by_mesh[mkey] = local
+            if not local:
+                continue
+            m = np.array(inst.matrix_world, np.float64)
+            a = m[:3, :3][np.ix_(perm, perm)]                       # оси X-Ray (x, z, y)
+            tr = m[:3, 3][perm]
+            nm = np.linalg.inv(a).T if abs(np.linalg.det(a)) > 1e-20 else a
+            flip = np.linalg.det(a) < 0.0
+            for tex, sh, v, i in local:
+                w = np.empty_like(v)
+                w[:, 0:3] = v[:, 0:3] @ a.T + tr
+                n = v[:, 3:6] @ nm.T
+                w[:, 3:6] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+                w[:, 6:8] = v[:, 6:8]
+                i = np.asarray(i).reshape(-1, 3)
+                if flip:
+                    i = i[:, [0, 2, 1]]
+                parts.append((tex, sh, w, i))
+        return parts
+
+    def forget_host(self):
+        """Уровень перезагружен: хост забыл модели и лампы — отправить заново при следующем проходе."""
+        with self.lock:
+            self.objects.clear()
+            self.subs.clear()
+            self.scales.clear()
+            self.lights.clear()
+            self.sun = ()           # не None и не dict: солнце уйдёт заново
 
     # --- синхронизация ------------------------------------------------------------------------
 
@@ -219,7 +268,7 @@ class SceneSync:
                     self.light_inst.add(lid)
                 self._sync_light(cli, lid, ob, inst.matrix_world)
                 continue
-            if ob.type not in ("MESH", "CURVE", "SURFACE", "META", "FONT"):
+            if ob.type not in ("MESH", "CURVE", "SURFACE", "META", "FONT") or self.static:
                 continue
             oid = _oid(key)
             seen.add(oid)
@@ -359,6 +408,21 @@ class SceneSync:
         if self.lights.get(lid) != p:
             cli.send("light.put", lid=lid, **p)                     # без ожидания: перетаскивание лампы не ждёт кадр
             self.lights[lid] = p
+
+
+def _alpha(mat, shader=""):
+    """Прозрачный материал (альфа-тест/смешивание) -> шейдер статики с альфа-тестом."""
+    if mat is None:
+        return False
+    if "aref" in shader or "alpha" in shader or "transparent" in shader:
+        return True
+    # режим смешивания в Blender 4.2+ ненадёжен (по умолчанию «Dithered» для всех), смотрим на сам Alpha BSDF
+    if mat.use_nodes and mat.node_tree:
+        for n in mat.node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED" and "Alpha" in n.inputs:
+                a = n.inputs["Alpha"]
+                return bool(a.is_linked) or float(a.default_value) < 0.999
+    return False
 
 
 def scene_ground(scene):

@@ -363,6 +363,43 @@ class Session:
             if cb:
                 cb()
 
+    # --- статика подставки (hemi как у xrLC): перезагрузка уровня и запекание без кадров вьюпорта
+
+    def exclusive(self):
+        """with sess.exclusive(): — вьюпорт не просит кадры (уровень перезагружается, хост запекает)."""
+        sess = self
+
+        class _Excl:
+            def __enter__(self):
+                sess._still = True
+                sess._frame_lock.acquire()
+
+            def __exit__(self, *a):
+                sess._frame_lock.release()
+                sess._still = False
+                with sess._lock:
+                    sess._busy_until = time.time() + 1.5
+                sess._wake.set()
+        return _Excl()
+
+    def restage(self, level, timeout=300.0, cancel=None):
+        """Перезагрузить уровень level (файлы переписаны: rescan) и дождаться загрузки. Внутри exclusive()."""
+        loads = int(self.cli.request("status").get("loads", 0))
+        self.cli.request("stage", level=level, rescan=1)
+        t_end = time.time() + timeout
+        while True:
+            st = self.cli.request("status")
+            if st.get("level_ready") and st.get("level") == level and int(st.get("loads", 0)) > loads:
+                break
+            if time.time() > t_end:
+                raise client.XrbError("the level did not load within 5 minutes")
+            if self.process is not None and self.process.poll() is not None:
+                raise client.XrbError("the host exited (code %s), see the log in appdata", self.process.returncode)
+            if cancel is not None and cancel():
+                raise client.XrbError("cancelled")
+            time.sleep(0.2)
+        self.loaded_level = level
+
     # --- кадр для F12 (синхронно, в потоке рендера Blender)
 
     def render_still(self, w, h, cam, settle=30, gamma=True, env=None):

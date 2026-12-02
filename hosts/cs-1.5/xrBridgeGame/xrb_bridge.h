@@ -68,6 +68,7 @@ private:
 	typedef xr_map<u32, ref_light>		lights_t;
 	lights_t			m_lights;
 	u32					m_rev;
+	u32					m_loads = 0;		// загрузок уровня (status.loads): аддон ждёт перезагрузку той же подставки
 
 	void				dispatch			(xrb_server::message* m);
 	void				reply				(xrb_json_writer& w);

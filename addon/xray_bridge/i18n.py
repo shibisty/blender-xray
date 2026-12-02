@@ -287,6 +287,107 @@ T = {
         "Icono de reinicio: se aplica reiniciando el motor; icono de pantalla: reiniciando el dispositivo",
         "再起動アイコン：エンジンの再起動で適用、画面アイコン：デバイスのリセットで適用",
         "重启图标：重启引擎后生效；屏幕图标：重置设备后生效"),
+    # запечённый hemi (как xrLC)
+    "Baked HEMI (like xrLC)": ("Запечённый HEMI (как xrLC)", "Запечений HEMI (як xrLC)", "Gebackenes HEMI (wie xrLC)",
+                               "HEMI précalculé (comme xrLC)", "HEMI horneado (como xrLC)", "ベイク済みHEMI（xrLC同様）",
+                               "烘焙 HEMI（同 xrLC）"),
+    "Baked HEMI": ("Запечённый HEMI", "Запечений HEMI", "Gebackenes HEMI", "HEMI précalculé", "HEMI horneado",
+                   "ベイク済みHEMI", "烘焙 HEMI"),
+    "Blender scene only: send the meshes as static level geometry and bake sky occlusion (hemi) and sun visibility into "
+    "its vertices on F12, like the game's level compiler. Off: meshes are dynamic models lit by a ground plane": (
+        "Только сцена Blender: меши уходят статикой уровня, затенение неба (hemi) и видимость солнца запекаются в вершины "
+        "при F12, как у компилятора уровней игры. Выключено: меши — динамические модели, hemi от плоскости земли",
+        "Лише сцена Blender: меші йдуть статикою рівня, затінення неба (hemi) і видимість сонця запікаються у вершини "
+        "при F12, як у компілятора рівнів гри. Вимкнено: меші — динамічні моделі, hemi від площини землі",
+        "Nur Blender-Szene: Meshes als statische Levelgeometrie senden und Himmelsverdeckung (hemi) und Sonnensichtbarkeit "
+        "bei F12 in die Vertices backen, wie der Level-Compiler des Spiels. Aus: Meshes sind dynamische Modelle",
+        "Scène Blender uniquement : envoyer les maillages comme géométrie statique du niveau et précalculer l'occlusion du "
+        "ciel (hemi) et la visibilité du soleil dans les sommets à F12, comme le compilateur de niveaux. Désactivé : modèles dynamiques",
+        "Solo escena de Blender: enviar las mallas como geometría estática del nivel y hornear la oclusión del cielo (hemi) "
+        "y la visibilidad del sol en los vértices con F12, como el compilador de niveles. Desactivado: modelos dinámicos",
+        "Blenderシーンのみ：メッシュをレベルの静的ジオメトリとして送り、F12で空の遮蔽（hemi）と太陽の可視性を頂点にベイク"
+        "（ゲームのレベルコンパイラと同様）。オフ：メッシュは動的モデル",
+        "仅限 Blender 场景：网格作为关卡静态几何体发送，按 F12 时将天空遮蔽（hemi）和太阳可见性烘焙到顶点，"
+        "如同游戏的关卡编译器。关闭：网格为动态模型"),
+    "Hemisphere": ("Полусфера", "Півсфера", "Hemisphäre", "Hémisphère", "Hemisferio", "半球", "半球"),
+    "Sky directions traced per vertex (xrLC quality)": (
+        "Сколько направлений неба трассируется из вершины (качество xrLC)",
+        "Скільки напрямків неба трасується з вершини (якість xrLC)",
+        "Himmelsrichtungen pro Vertex (xrLC-Qualität)", "Directions du ciel tracées par sommet (qualité xrLC)",
+        "Direcciones del cielo trazadas por vértice (calidad de xrLC)", "頂点ごとに追跡する空の方向（xrLC品質）",
+        "每个顶点追踪的天空方向数（xrLC 质量）"),
+    "Normal (26 directions)": ("Обычное (26 направлений)", "Звичайне (26 напрямків)", "Normal (26 Richtungen)",
+                               "Normal (26 directions)", "Normal (26 direcciones)", "標準（26方向）", "普通（26 个方向）"),
+    "High (91 directions)": ("Высокое (91 направление)", "Високе (91 напрямок)", "Hoch (91 Richtungen)",
+                             "Élevé (91 directions)", "Alta (91 direcciones)", "高（91方向）", "高（91 个方向）"),
+    "xrLC -hemi quality 1": ("xrLC: качество hemi 1", "xrLC: якість hemi 1", "xrLC: hemi-Qualität 1",
+                             "xrLC : qualité hemi 1", "xrLC: calidad hemi 1", "xrLC：hemi品質1", "xrLC：hemi 质量 1"),
+    "xrLC -hemi quality 2": ("xrLC: качество hemi 2", "xrLC: якість hemi 2", "xrLC: hemi-Qualität 2",
+                             "xrLC : qualité hemi 2", "xrLC: calidad hemi 2", "xrLC：hemi品質2", "xrLC：hemi 质量 2"),
+    "Jittered normals per vertex (xrLC MU models use 6)": (
+        "Сколько раз со сдвинутой нормалью считать вершину (у xrLC для MU-моделей — 6)",
+        "Скільки разів зі зсунутою нормаллю рахувати вершину (у xrLC для MU-моделей — 6)",
+        "Verwackelte Normalen pro Vertex (xrLC nutzt 6 für MU-Modelle)",
+        "Normales perturbées par sommet (xrLC en utilise 6 pour les modèles MU)",
+        "Normales perturbadas por vértice (xrLC usa 6 en los modelos MU)",
+        "頂点ごとの揺らしたノーマル数（xrLCのMUモデルは6）", "每个顶点的抖动法线数（xrLC 对 MU 模型用 6）"),
+    "Samples": ("Выборки", "Вибірки", "Samples", "Échantillons", "Muestras", "サンプル", "采样"),
+    "Max edge": ("Макс. ребро", "Макс. ребро", "Max. Kante", "Arête max.", "Arista máx.", "最大エッジ", "最大边长"),
+    "Split triangles with longer edges before baking: hemi is stored per vertex, so big faces need extra vertices for "
+    "shading detail (0 = as is)": (
+        "Делить треугольники с более длинными рёбрами перед запеканием: hemi хранится в вершинах, большим граням для "
+        "деталей затенения нужны лишние вершины (0 — как есть)",
+        "Ділити трикутники з довшими ребрами перед запіканням: hemi зберігається у вершинах, великим граням для "
+        "деталей затінення потрібні додаткові вершини (0 — як є)",
+        "Dreiecke mit längeren Kanten vor dem Backen teilen: hemi liegt in den Vertices, große Flächen brauchen "
+        "zusätzliche Vertices für Schattierungsdetails (0 = unverändert)",
+        "Subdiviser les triangles aux arêtes plus longues avant le précalcul : hemi est stocké par sommet, les grandes "
+        "faces ont besoin de sommets supplémentaires (0 = tel quel)",
+        "Dividir los triángulos con aristas más largas antes de hornear: hemi se guarda por vértice, las caras grandes "
+        "necesitan vértices extra (0 = sin cambios)",
+        "ベイク前にこれより長い辺の三角形を分割：hemiは頂点ごとに保存されるため、大きな面には追加の頂点が必要（0＝そのまま）",
+        "烘焙前细分边长超过此值的三角形：hemi 按顶点存储，大面需要额外顶点以呈现阴影细节（0 = 不变）"),
+    "Bake now": ("Запечь сейчас", "Запекти зараз", "Jetzt backen", "Précalculer maintenant", "Hornear ahora",
+                 "今すぐベイク", "立即烘焙"),
+    "Send the meshes as static geometry and bake hemi/sun into the vertices now (F12 does it too)": (
+        "Отправить меши статикой и запечь hemi/солнце в вершины сейчас (F12 тоже это делает)",
+        "Надіслати меші статикою і запекти hemi/сонце у вершини зараз (F12 теж це робить)",
+        "Meshes als Statik senden und hemi/Sonne jetzt in die Vertices backen (F12 tut das auch)",
+        "Envoyer les maillages en statique et précalculer hemi/soleil dans les sommets maintenant (F12 le fait aussi)",
+        "Enviar las mallas como estática y hornear hemi/sol en los vértices ahora (F12 también lo hace)",
+        "メッシュを静的ジオメトリとして送り、hemi/太陽を今すぐ頂点にベイク（F12でも実行）",
+        "将网格作为静态几何体发送，并立即把 hemi/太阳烘焙到顶点（F12 也会执行）"),
+    "Only for the Blender scene stage": ("Только для сцены Blender", "Лише для сцени Blender", "Nur für die Blender-Szene",
+                                         "Uniquement pour la scène Blender", "Solo para la escena de Blender",
+                                         "Blenderシーンのみ", "仅适用于 Blender 场景"),
+    "Baked: geometry edits show after F12 or Bake now": (
+        "Запечено: правки геометрии видны после F12 или «Запечь сейчас»",
+        "Запечено: зміни геометрії видно після F12 або «Запекти зараз»",
+        "Gebacken: Geometrieänderungen erscheinen nach F12 oder „Jetzt backen“",
+        "Précalculé : les modifications de géométrie apparaissent après F12 ou « Précalculer maintenant »",
+        "Horneado: los cambios de geometría se ven tras F12 o «Hornear ahora»",
+        "ベイク済み：ジオメトリの変更はF12または「今すぐベイク」の後に反映",
+        "已烘焙：几何修改在 F12 或“立即烘焙”后显示"),
+    "Not baked yet: the viewport shows dynamic models": (
+        "Ещё не запечено: во вьюпорте — динамические модели", "Ще не запечено: у в'юпорті — динамічні моделі",
+        "Noch nicht gebacken: der Viewport zeigt dynamische Modelle",
+        "Pas encore précalculé : la vue affiche des modèles dynamiques",
+        "Aún sin hornear: la vista muestra modelos dinámicos", "未ベイク：ビューポートは動的モデルを表示",
+        "尚未烘焙：视口显示动态模型"),
+    "X-Ray: static geometry…": ("X-Ray: статика…", "X-Ray: статика…", "X-Ray: statische Geometrie…",
+                                "X-Ray : géométrie statique…", "X-Ray: geometría estática…", "X-Ray：静的ジオメトリ…",
+                                "X-Ray：静态几何体…"),
+    "X-Ray: loading static geometry…": ("X-Ray: загрузка статики…", "X-Ray: завантаження статики…",
+                                        "X-Ray: statische Geometrie wird geladen…",
+                                        "X-Ray : chargement de la géométrie statique…",
+                                        "X-Ray: cargando la geometría estática…", "X-Ray：静的ジオメトリを読み込み中…",
+                                        "X-Ray：正在加载静态几何体…"),
+    "X-Ray: baking hemi (%d vertices)…": ("X-Ray: запекание hemi (%d вершин)…", "X-Ray: запікання hemi (%d вершин)…",
+                                          "X-Ray: hemi wird gebacken (%d Vertices)…",
+                                          "X-Ray : précalcul de hemi (%d sommets)…",
+                                          "X-Ray: horneando hemi (%d vértices)…", "X-Ray：hemiをベイク中（%d頂点）…",
+                                          "X-Ray：正在烘焙 hemi（%d 个顶点）…"),
+    "cancelled": ("отменено", "скасовано", "abgebrochen", "annulé", "cancelado", "キャンセルされました", "已取消"),
     "Light units": ("Единицы света", "Одиниці світла", "Lichteinheiten", "Unités de lumière", "Unidades de luz",
                     "ライトの単位", "灯光单位"),
     "Sun strength = 1.0": ("Сила солнца = 1.0", "Сила сонця = 1.0", "Sonnenstärke = 1.0", "Force du soleil = 1.0",

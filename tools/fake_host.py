@@ -126,9 +126,15 @@ def serve(conn, shm, state):
                          levels=state.get("levels", ["xrb_fake"]), weathers=["default"])
         elif cmd == "status":
             reply.update(level=state["level"], level_ready=bool(state["level"]), frame=state["frame"],
-                         w=state["w"], h=state["h"], objects=len(state["objects"]))
+                         w=state["w"], h=state["h"], objects=len(state["objects"]), loads=state.get("loads", 0))
         elif cmd == "stage":
             state["level"] = msg.get("level", "")
+            state["loads"] = state.get("loads", 0) + 1
+            state["objects"].clear()                          # как on_level_unload хоста
+            state.get("lights", {}).clear()
+        elif cmd == "bake.hemi":
+            state["bakes"] = state.get("bakes", 0) + 1
+            reply.update(vertices=0, seconds=0.0)
         elif cmd == "camera":
             for k in ("pos", "dir", "up", "fov", "near", "far"):
                 if k in msg:

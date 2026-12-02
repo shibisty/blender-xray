@@ -54,8 +54,8 @@ struct xrb_frame_header          // 64 байта, little-endian
 | cmd | поля | ответ |
 |---|---|---|
 | `hello` | `client`, `proto` | `engine`, `proto`, `renderer` (`r1`/`r2a`/`r2`), `levels` (имена), `level` (текущий или "") |
-| `stage` | `level` | сразу `ok`; загрузка асинхронная; готовность — `status.level_ready` |
-| `status` | — | `level`, `level_ready`, `frame` (номер кадра), `w`, `h`, `objects`, `bbox` (габариты CForm уровня: min xyz, max xyz) |
+| `stage` | `level`, `rescan` (1 — файлы уровня переписаны: пересканировать `$game_levels$`) | сразу `ok`; загрузка асинхронная; готовность — `status.level_ready` и рост `status.loads` |
+| `status` | — | `level`, `level_ready`, `frame` (номер кадра), `w`, `h`, `objects`, `loads` (сколько раз загружался уровень), `bbox` (габариты CForm уровня: min xyz, max xyz) |
 | `camera` | `pos[3]`, `dir[3]`, `up[3]`, `fov` (верт., град.), `near`, `far` | без ответа, если нет `id` |
 | `env` | `weather` (секция погоды), `time` (часы 0..24), `time_factor` (по умолчанию 0 — время стоит) | `ok` |
 | `frame` | `w`, `h`, `settle` (кадров дождаться, по умолчанию 1), `gamma` (0/1, по умолчанию 1), `linear` (0/1, по умолчанию 0) | `shm`, `buf`, `w`, `h`, `seq`, `ms` |
@@ -70,6 +70,7 @@ struct xrb_frame_header          // 64 байта, little-endian
 | `cvar` | `name` — консольная команда | `known`; если есть: `kind` (`float`/`int`/`bool`/`token`/`other`), `status` (значение), `info` (`Info()`: пределы «[min,max]»), `tokens` (варианты списка) |
 | `file` | `root` (по умолчанию `$game_config$`), `path`, `offset` | `size`, `offset`, `hex` — до 6000 байт файла из ФС игры (в т. ч. из архивов); нет файла — ошибка |
 | `reset` | — | `ok`; пересоздание устройства (`Device.Reset`) — для настроек графики с `depend="vid"` |
+| `bake.hemi` | `quality` (1 — 26 направлений, 2 — 91, как `xrHemisphereBuild`), `samples` (нормалей с разбросом на вершину), `sun` (1 — видимость солнца сцены/погоды) | `vertices`, `seconds`; hemi и солнце записаны в вершины `r1v_vert` файла `level.geom` загруженного уровня (лучи по CForm, как xrLC); чтобы увидеть, уровень перезагружается (`stage`) |
 | `quit` | — | `ok`, затем выход |
 
 `settle` нужен рендерам с накоплением во времени: адаптация яркости R2, HOM по прошлому кадру. Для вьюпорта — 1,
