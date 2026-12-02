@@ -693,7 +693,7 @@ def err(e):
     fmt = getattr(e, "fmt", None)
     if fmt is not None:
         return tr(fmt, *getattr(e, "fargs", ()))
-    return str(e)
+    return str(e) or type(e).__name__        # MemoryError и т. п. — без текста
 
 
 def session_text(sess):

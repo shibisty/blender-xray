@@ -134,6 +134,8 @@ def serve(conn, shm, state):
             state.get("lights", {}).clear()
         elif cmd == "bake.hemi":
             state["bakes"] = state.get("bakes", 0) + 1
+            if state.get("on_bake"):                          # тесты: «запечь» файл уровня
+                state["on_bake"](msg)
             reply.update(vertices=0, seconds=0.0)
         elif cmd == "camera":
             for k in ("pos", "dir", "up", "fov", "near", "far"):

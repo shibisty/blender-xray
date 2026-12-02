@@ -76,11 +76,16 @@ def write_stage(level_dir, ground_y, extent=10000.0, static=None, geom_only=Fals
              chunk(fsL_GLOWS, glow) +
              chunk(fsL_SECTORS, chunk(0, sector)))
     empty = chunk(fsL_VB, struct.pack("<I", 0)) + chunk(fsL_IB, struct.pack("<I", 0))
-    geom = static.geom() if static and static.vcount else empty
+    if static and static.vcount:
+        # сотни мегабайт: пишем кусками, без склейки в один bytes (память Blender)
+        with open(os.path.join(level_dir, "level.geom"), "wb") as f:
+            static.write_geom(f)
+    else:
+        with open(os.path.join(level_dir, "level.geom"), "wb") as f:
+            f.write(empty)
     if geom_only:
-        for name, data in (("level", level), ("level.geom", geom)):
-            with open(os.path.join(level_dir, name), "wb") as f:
-                f.write(data)
+        with open(os.path.join(level_dir, "level"), "wb") as f:
+            f.write(level)
         return
 
     # level.cform: hdrCFORM (36 байт) + вершины + CDB::TRI (3x u32 + u32: material:14, shadows:1, wm:1, sector:16)
@@ -98,7 +103,7 @@ def write_stage(level_dir, ground_y, extent=10000.0, static=None, geom_only=Fals
     cform = (struct.pack("<III6f", CFORM_CURRENT_VERSION, len(cv), len(ct), *bmin, *bmax) +
              np.ascontiguousarray(cv).tobytes() + tri.tobytes())
 
-    files = {"level": level, "level.geom": geom, "level.geomx": empty, "level.cform": cform, "level.ltx": b""}
+    files = {"level": level, "level.geomx": empty, "level.cform": cform, "level.ltx": b""}
     for name, data in files.items():
         with open(os.path.join(level_dir, name), "wb") as f:
             f.write(data)
@@ -219,7 +224,7 @@ class StaticLevel:
                 ibs.append(st.astype(np.uint16).tobytes())
                 vbase += len(sv)
                 self.icount += ni
-            self.buffers.append((b"".join(data), vbase))
+            self.buffers.append((data, vbase))          # куски по визуалам, без склейки
             self.vcount += vbase
         self.ib = b"".join(ibs)
         self.bmin = tuple(float(c) for c in lo) if self.vis else (0.0, 0.0, 0.0)
@@ -230,45 +235,72 @@ class StaticLevel:
 
     @property
     def vb(self):
-        return b"".join(b for b, _ in self.buffers)
+        return b"".join(b"".join(d) for d, _ in self.buffers)
+
+    def _geom_pieces(self):
+        vb_size = 4 + sum(len(R1V_DECL) + 4 + n * 32 for _, n in self.buffers)
+        yield struct.pack("<II", fsL_VB, vb_size) + struct.pack("<I", len(self.buffers))
+        for data, n in self.buffers:
+            yield R1V_DECL + struct.pack("<I", n)
+            for d in data:
+                yield d
+        yield struct.pack("<II", fsL_IB, 8 + len(self.ib)) + struct.pack("<II", 1, self.icount)
+        yield self.ib
 
     def geom(self):
-        vb = struct.pack("<I", len(self.buffers)) + b"".join(
-            R1V_DECL + struct.pack("<I", n) + data for data, n in self.buffers)
-        return chunk(fsL_VB, vb) + chunk(fsL_IB, struct.pack("<II", 1, self.icount) + self.ib)
+        return b"".join(self._geom_pieces())
+
+    def write_geom(self, f):
+        for piece in self._geom_pieces():
+            f.write(piece)
 
     def digest(self, extra=b""):
         import hashlib
         h = hashlib.sha1()
-        for x in (self.vb, self.ib, "\n".join(self.shaders).encode("utf-8"), b"".join(self.visuals), extra):
+        for data, _ in self.buffers:
+            for d in data:
+                h.update(d)
+        for x in (self.ib, "\n".join(self.shaders).encode("utf-8"), b"".join(self.visuals), extra):
             h.update(x)
         return h.hexdigest()
 
     # --- уточнение по запечённому (адаптивное деление, где hemi/солнце меняются вдоль треугольника)
 
-    def read_baked(self, geom_bytes):
-        """Байты вершин после bake.hemi (level.geom с хоста) -> запечённые байты каждого визуала."""
-        cs = {}
-        pos = 0
-        while pos + 8 <= len(geom_bytes):
-            cid, size = struct.unpack_from("<II", geom_bytes, pos)
-            cs[cid & 0x7FFFFFFF] = (pos + 8, size)
-            pos += 8 + size
-        p, _ = cs[fsL_VB]
-        count = struct.unpack_from("<I", geom_bytes, p)[0]
-        p += 4
-        bufs = []
-        for _ in range(count):
-            while struct.unpack_from("<H", geom_bytes, p)[0] != 0xFF:
+    def read_baked(self, src):
+        """Байты вершин после bake.hemi (level.geom с хоста: путь или bytes) -> запечённые байты каждого визуала.
+        Файл читается по кускам визуалов (seek/read): сотни мегабайт целиком в память не берутся."""
+        import io
+        f = io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else open(src, "rb")
+        try:
+            def rd(fmt, at):
+                f.seek(at)
+                return struct.unpack(fmt, f.read(struct.calcsize(fmt)))
+            size_all = f.seek(0, 2)
+            pos, vb = 0, None
+            while pos + 8 <= size_all:
+                cid, size = rd("<II", pos)
+                if cid & 0x7FFFFFFF == fsL_VB:
+                    vb = pos + 8
+                    break
+                pos += 8 + size
+            if vb is None:
+                raise ValueError("level.geom: no VB chunk")
+            p = vb + 4
+            starts = []
+            for _ in range(rd("<I", vb)[0]):
+                while rd("<H", p)[0] != 0xFF:
+                    p += 8
                 p += 8
-            p += 8
-            n = struct.unpack_from("<I", geom_bytes, p)[0]
-            p += 4
-            bufs.append(geom_bytes[p:p + n * 32])
-            p += n * 32
-        for x in self.vis:
-            bi, vbase = x[4]
-            x[3] = bytes(bufs[bi][vbase * 32:(vbase + len(x[1])) * 32])
+                n = rd("<I", p)[0]
+                p += 4
+                starts.append(p)
+                p += n * 32
+            for x in self.vis:
+                bi, vbase = x[4]
+                f.seek(starts[bi] + vbase * 32)
+                x[3] = f.read(len(x[1]) * 32)
+        finally:
+            f.close()
 
     def refine(self, threshold=40, min_edge=0.05, max_new=1500000):
         """Делит треугольники, у которых hemi или солнце в вершинах различаются больше threshold (0…255) и ребро

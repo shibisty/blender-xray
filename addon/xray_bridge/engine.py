@@ -51,7 +51,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.7.4"
+ADDON_VERSION = "0.7.5"
 _log_path = None
 
 
@@ -342,8 +342,7 @@ def bake_static(depsgraph, sess, progress=None, cancel=None):
         for n in range(int(s.hemi_refine)):
             if cancel is not None and cancel():
                 raise client.XrbError("cancelled")
-            with open(os.path.join(lvl, "level.geom"), "rb") as f:
-                st.read_baked(f.read())
+            st.read_baked(os.path.join(lvl, "level.geom"))
             done, first = st.refine()
             if not done:
                 break
@@ -507,7 +506,8 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
             sync_scene(depsgraph, force=True)
             log("F12: сцена отправлена, объектов %d" % len(_sync.objects if _sync else {}))
         except Exception as e:    # noqa: BLE001
-            log("F12: ошибка отправки сцены: %s" % e)
+            import traceback
+            log("F12: ошибка отправки сцены: %r\n%s" % (e, traceback.format_exc()))
             self.report({"ERROR"}, i18n.tr("X-Ray: sending the scene: %s", i18n.err(e)))
             return
         self.update_stats("", i18n.tr("X-Ray: rendering %dx%d, %d frames…", w, h, s.settle_final))

@@ -95,6 +95,42 @@ class StaticHemiTest(unittest.TestCase):
         self.assertTrue(engine.bake_static(depsgraph(), self.sess))
         self.assertEqual(len(cmds(self.state, "bake.hemi")), 2)
 
+    def test_refine_passes_end_to_end(self):
+        """Хост «печёт» тень на половине сцены: аддон уточняет край, пишет level.geom с буфером 1 и печёт с from=1."""
+        lvl = os.path.join(self.tmp.name, "levels", engine.STAGE_LEVEL)
+        bpy.data.objects["Cube"].scale = (4.0, 4.0, 0.1)
+        bpy.ops.mesh.primitive_cube_add(location=(20.0, 0.0, 0.0))          # целиком в «тени»: не уточняется
+
+        def bake(msg):
+            path = os.path.join(lvl, "level.geom")
+            with open(path, "rb") as f:
+                g = bytearray(f.read())
+            p = 8 + 4
+            nbuf = struct.unpack_from("<I", g, 8)[0]
+            for b in range(nbuf):
+                while struct.unpack_from("<H", g, p)[0] != 0xFF:
+                    p += 8
+                p += 8
+                n = struct.unpack_from("<I", g, p)[0]
+                p += 4
+                if b >= msg.get("from", 0):
+                    a = np.frombuffer(g, np.uint8, count=n * 32, offset=p).reshape(-1, 32).copy()
+                    x = a[:, 0:12].copy().view(np.float32)[:, 0]
+                    a[:, 27] = np.where(x < 0.3, 255, 0)
+                    g[p:p + n * 32] = a.tobytes()
+                p += n * 32
+            with open(path, "wb") as f:
+                f.write(g)
+        self.state["on_bake"] = bake
+        bpy.context.scene.xrb.hemi_refine = 2
+        bpy.context.scene.xrb.hemi_edge = 0.0
+        self.assertTrue(engine.bake_static(depsgraph(), self.sess))
+        bakes = cmds(self.state, "bake.hemi")
+        self.assertEqual(len(bakes), 3)
+        self.assertEqual([b.get("from", 0) for b in bakes], [0, 1, 1])
+        with open(os.path.join(lvl, "level.geom"), "rb") as f:
+            self.assertEqual(struct.unpack_from("<I", f.read(), 8)[0], 2)      # два буфера VB
+
     def test_meshes_not_sent_as_models_after_bake(self):
         engine.sync_scene(depsgraph(), force=True)
         self.assertEqual(len(cmds(self.state, "object.put")), 1)        # до запекания — моделью
