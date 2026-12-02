@@ -45,7 +45,12 @@ GAIN_MAX = 64.0
 def light_gain(L, sun_unit=SUN_UNIT, lamp_unit=LAMP_UNIT):
     """Множитель цвета лампы в движке: линейно от силы, без «потолка» (раньше 4/8 — выше него сила не менялась)."""
     unit = sun_unit if L.type == "SUN" else lamp_unit
-    return min(float(L.energy) / max(float(unit), 1e-6), GAIN_MAX)
+    return min(light_energy(L) / max(float(unit), 1e-6), GAIN_MAX)
+
+
+def light_energy(L):
+    """Сила лампы, как её считает Blender: Strength/Power × 2^Exposure (Exposure — с Blender 4.0)."""
+    return float(L.energy) * (2.0 ** float(getattr(L, "exposure", 0.0)))
 
 
 class SceneSync:
@@ -393,7 +398,7 @@ class SceneSync:
             return
         if L.type not in ("POINT", "SPOT"):
             return
-        energy = float(L.energy)
+        energy = light_energy(L)
         k = light_gain(L, self.sun_unit, self.lamp_unit)
         rng = float(L.cutoff_distance) if getattr(L, "use_custom_distance", False) else 4.0 * math.sqrt(max(energy, 1.0) / 100.0)
         p = {

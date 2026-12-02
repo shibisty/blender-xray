@@ -95,6 +95,10 @@ class AddonTest(unittest.TestCase):
         P = bpy.data.lights.new("pt_t", "POINT")
         P.energy = 500.0
         self.assertAlmostEqual(scene_sync.light_gain(P, 3.0, 1000.0), 0.5)
+        if hasattr(L, "exposure"):                                  # Blender 4.0+: Strength × 2^Exposure
+            L.energy = 75.0
+            L.exposure = -5.0
+            self.assertAlmostEqual(scene_sync.light_gain(L, 3.0, 1000.0), 75.0 / 32.0 / 3.0)
 
     def test_light_and_camera_panels(self):
         for name in ("DATA_PT_EEVEE_light", "DATA_PT_spot", "DATA_PT_camera", "RENDER_PT_format"):
