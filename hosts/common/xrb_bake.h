@@ -22,6 +22,13 @@ struct xrb_bake_result
 	const char* error;
 };
 
+// OpenXRay: режим луча — аргументом ray_query (ray_options убран)
+#ifdef XRB_OXR
+#define XRB_RAY(C, model, P, D, range) (C).ray_query(CDB::OPT_ONLYFIRST, model, P, D, range)
+#else
+#define XRB_RAY(C, model, P, D, range) (C).ray_query(model, P, D, range)
+#endif
+
 namespace xrb_bake_detail
 {
 	// D3DVERTEXELEMENT9: Stream(2) Offset(2) Type(1) Method(1) Usage(1) UsageIndex(1)
@@ -58,7 +65,9 @@ namespace xrb_bake_detail
 	inline void run(job J)
 	{
 		CDB::COLLIDER C;
+#ifndef XRB_OXR
 		C.ray_options(CDB::OPT_ONLYFIRST);
+#endif
 		const float E = 1.f / float(J.ndirs);
 		for (int v = J.first; v < J.last; ++v)
 		{
@@ -84,7 +93,7 @@ namespace xrb_bake_detail
 					Fvector L; L.set(J.dirs[i][0], J.dirs[i][1], J.dirs[i][2]);
 					if (L.dotproduct(N) <= 0.f) continue;
 					Fvector Pm; Pm.mad(Pn, L, 0.001f);
-					C.ray_query(J.model, Pm, L, 1000.f);
+					XRB_RAY(C, J.model, Pm, L, 1000.f);
 					if (0 == C.r_count()) hemi += E;
 				}
 				if (J.sun)
@@ -93,7 +102,7 @@ namespace xrb_bake_detail
 					if (D > 0.f)
 					{
 						Fvector Pm; Pm.mad(Pn, J.sun_to, 0.001f);
-						C.ray_query(J.model, Pm, J.sun_to, 1000.f);
+						XRB_RAY(C, J.model, Pm, J.sun_to, 1000.f);
 						if (0 == C.r_count()) sun += D;
 					}
 				}

@@ -51,7 +51,12 @@ RENDERERS = {
     "soc-1.0": ("r1", "r2a", "r2"),
     "cs-1.5": ("r1", "r2a", "r2", "r2.5", "r3"),
     "cop-1.6": ("r1", "r2a", "r2", "r2.5", "r3", "r4"),
+    # OpenXRay: R1 убран; xrRender_R4 (DX11) даёт R2a…R4, xrRender_GL — OpenGL
+    "openxray": ("r2a", "r2", "r2.5", "r3", "r4", "rgl"),
 }
+
+# OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache)
+OXR_ARGS = ["-nosplash", "-no_cdb_cache"]
 
 SOC_USER_LTX = """\
 rs_fullscreen off
@@ -89,7 +94,8 @@ def host_command(cfg, port):
 
     ТЧ: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) или с игрой (её fsgame.ltx).
     ЧН: только runtime/cs-1.5 (fsgame.ltx из build.ps1 указывает на архивы установленной игры).
-    ЗП: только runtime/cop-1.6 (gamedata из build.ps1: ресурсы игры + оригинальные шейдеры 1.6.02)."""
+    ЗП: только runtime/cop-1.6 (gamedata из build.ps1: ресурсы игры + оригинальные шейдеры 1.6.02).
+    OpenXRay: только runtime/openxray (данные ЗП ссылками, шейдеры и конфиги OpenXRay)."""
     if cfg.profile not in RENDERERS:
         raise client.XrbError("profile %s is not supported yet", cfg.profile)
     if cfg.renderer not in RENDERERS[cfg.profile]:
@@ -119,6 +125,8 @@ def host_command(cfg, port):
             args.append("-r2")
         elif cfg.renderer == "r2a":
             args.append("-r2a")
+    if cfg.profile == "openxray":
+        args += OXR_ARGS
     if cfg.show_window:
         args.append("-xrb_show")
     if cfg.extra_args.strip():
@@ -128,6 +136,9 @@ def host_command(cfg, port):
 
 def user_ltx(cfg):
     text = SOC_USER_LTX.format(renderer=cfg.renderer)
+    if cfg.profile == "openxray":
+        # окно скрыто: без фокуса OpenXRay иначе ставит паузу (CRenderDevice::OnWindowActivate)
+        text += "rs_always_active on\n"
     for c, v, _d in cfg.gfx:          # настройки графики из панели рендера (как сохраняет меню игры)
         if c and c != "renderer":
             text += "%s %s\n" % (c, v)

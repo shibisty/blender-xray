@@ -189,6 +189,44 @@ T = {
         "X-Ray 1.6: Call of Pripyat (R1, R2, R2.5, R3, R4)", "X-Ray 1.6 : Call of Pripyat (R1, R2, R2.5, R3, R4)",
         "X-Ray 1.6: Call of Pripyat (R1, R2, R2.5, R3, R4)", "X-Ray 1.6：Call of Pripyat（R1、R2、R2.5、R3、R4）",
         "X-Ray 1.6：普里皮亚季的召唤（R1、R2、R2.5、R3、R4）"),
+    "OpenXRay": ("OpenXRay",) * 7,
+    "OpenGL": ("OpenGL",) * 7,
+    "OpenXRay host": ("Хост OpenXRay", "Хост OpenXRay", "OpenXRay-Host", "Hôte OpenXRay", "Host de OpenXRay",
+                      "OpenXRay ホスト", "OpenXRay 宿主"),
+    "xrEngine.exe in runtime/openxray/bin made by build.bat -Exhibit openxray (x64; uses the CoP exhibit's game data). "
+    "Empty: next to the SoC host": (
+        "xrEngine.exe в runtime/openxray/bin из build.bat -Exhibit openxray (x64; данные игры — экспоната ЗП). "
+        "Пусто — рядом с хостом ТЧ",
+        "xrEngine.exe у runtime/openxray/bin з build.bat -Exhibit openxray (x64; дані гри — експоната ПП). "
+        "Порожньо — поруч з хостом ТЧ",
+        "xrEngine.exe in runtime/openxray/bin aus build.bat -Exhibit openxray (x64; Spieldaten des CoP-Exponats). "
+        "Leer: neben dem SoC-Host",
+        "xrEngine.exe dans runtime/openxray/bin produit par build.bat -Exhibit openxray (x64 ; données de jeu de "
+        "l'exposition CoP). Vide : à côté de l'hôte SoC",
+        "xrEngine.exe en runtime/openxray/bin creado por build.bat -Exhibit openxray (x64; datos del juego de la "
+        "exposición CoP). Vacío: junto al host de SoC",
+        "build.bat -Exhibit openxray が作る runtime/openxray/bin の xrEngine.exe（x64、ゲームデータは CoP の展示物）。"
+        "空なら SoC ホストの隣",
+        "build.bat -Exhibit openxray 生成的 runtime/openxray/bin 中的 xrEngine.exe（x64；游戏数据来自 CoP 展品）。"
+        "留空：SoC 宿主旁边"),
+    "OpenXRay: xray-16 dev, x64 (R2a-R4 on DX11, OpenGL)": (
+        "OpenXRay: xray-16 dev, x64 (R2a–R4 на DX11, OpenGL)", "OpenXRay: xray-16 dev, x64 (R2a–R4 на DX11, OpenGL)",
+        "OpenXRay: xray-16 dev, x64 (R2a–R4 mit DX11, OpenGL)", "OpenXRay : xray-16 dev, x64 (R2a–R4 sous DX11, OpenGL)",
+        "OpenXRay: xray-16 dev, x64 (R2a–R4 en DX11, OpenGL)", "OpenXRay：xray-16 dev、x64（DX11 の R2a〜R4、OpenGL）",
+        "OpenXRay：xray-16 dev，x64（DX11 上的 R2a–R4，OpenGL）"),
+    "OpenXRay (xray-16 dev, x64) on Call of Pripyat data: DX11 and OpenGL": (
+        "OpenXRay (xray-16 dev, x64) на данных Зова Припяти: DX11 и OpenGL",
+        "OpenXRay (xray-16 dev, x64) на даних Поклику Прип'яті: DX11 і OpenGL",
+        "OpenXRay (xray-16 dev, x64) mit Call-of-Pripyat-Daten: DX11 und OpenGL",
+        "OpenXRay (xray-16 dev, x64) avec les données de Call of Pripyat : DX11 et OpenGL",
+        "OpenXRay (xray-16 dev, x64) con los datos de Call of Pripyat: DX11 y OpenGL",
+        "OpenXRay（xray-16 dev、x64）、Call of Pripyat のデータ：DX11 と OpenGL",
+        "OpenXRay（xray-16 dev，x64），使用普里皮亚季的召唤数据：DX11 和 OpenGL"),
+    "OpenXRay's OpenGL renderer (R2.5-R4 features)": (
+        "Рендер OpenGL из OpenXRay (возможности R2.5–R4)", "Рендер OpenGL з OpenXRay (можливості R2.5–R4)",
+        "OpenGL-Renderer von OpenXRay (Funktionen von R2.5–R4)", "Moteur OpenGL d'OpenXRay (fonctions R2.5–R4)",
+        "Renderizador OpenGL de OpenXRay (funciones de R2.5–R4)", "OpenXRay の OpenGL レンダラー（R2.5〜R4 の機能）",
+        "OpenXRay 的 OpenGL 渲染器（R2.5–R4 功能）"),
     "SoC game (optional)": ("Игра ТЧ (необязательно)", "Гра ТЧ (необов'язково)", "SoC-Spiel (optional)",
                             "Jeu SoC (facultatif)", "Juego SoC (opcional)", "SoC ゲーム（任意）", "SoC 游戏（可选）"),
     "SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources": (

@@ -22,10 +22,13 @@
   оригинальные шейдеры/конфиги (museum\cop-1.6-res @ 0d00ac8) + текстуры и уровни игры (-CopGame).
   ЧН 1.5 (-Exhibit cs-1.5): hosts\cs-1.5\build.ps1 — подмодуль museum\cs-1.5 (OpenXRay/xray-15 @ 1d76182),
   ресурсы — из архивов установленной игры (-CsGame).
+  OpenXRay (-Exhibit openxray, только явно, в «all» не входит): hosts\openxray\build.ps1 — museum\openxray
+  (OpenXRay/xray-16 dev @ e973013, x64, R4/GL), данные — из runtime\cop-1.6 (сначала соберите cop-1.6).
 
 .EXAMPLE
   build.bat
   build.bat -Exhibit cs-1.5 -CsGame "C:\games\stalker\Clear Sky"
+  build.bat -Exhibit openxray
   build.bat -Config Mixed
 #>
 [CmdletBinding()]
@@ -39,8 +42,8 @@ param(
     [string] $CsGame = '',
     # каталог игры ЗП с распакованной gamedata; запоминается в runtime\cop-1.6\game_path.txt
     [string] $CopGame = '',
-    # какие экспонаты собирать
-    [ValidateSet('all', 'soc-1.0', 'cs-1.5', 'cop-1.6')] [string[]] $Exhibit = @('all')
+    # какие экспонаты собирать (openxray — только явно: x64, свои зависимости и пакеты NuGet, несколько ГБ)
+    [ValidateSet('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray')] [string[]] $Exhibit = @('all')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,6 +56,7 @@ $Cp1251  = [Text.Encoding]::GetEncoding(1251)
 $BuildSoc = ($Exhibit -contains 'all') -or ($Exhibit -contains 'soc-1.0')
 $BuildCs  = ($Exhibit -contains 'all') -or ($Exhibit -contains 'cs-1.5')
 $BuildCop = ($Exhibit -contains 'all') -or ($Exhibit -contains 'cop-1.6')
+$BuildOxr = ($Exhibit -contains 'openxray')
 
 function Step($text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
 function Ok($text)   { Write-Host "   $text" -ForegroundColor Green }
@@ -82,7 +86,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail 'нет git в 
 Ok "git: $((git --version) -join ' ')"
 # «dubious ownership»: владелец папок подмодулей может отличаться от текущего пользователя (например, Администраторы)
 # — доверяем только своему репозиторию и подмодулям, только для git внутри этого скрипта
-$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc'), (Join-Path $Root 'museum\cs-1.5'), (Join-Path $Root 'museum\cop-1.6'), (Join-Path $Root 'museum\cop-1.6-res')) | ForEach-Object { $_ -replace '\\', '/' }
+$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc'), (Join-Path $Root 'museum\cs-1.5'), (Join-Path $Root 'museum\cop-1.6'), (Join-Path $Root 'museum\cop-1.6-res'), (Join-Path $Root 'museum\openxray')) | ForEach-Object { $_ -replace '\\', '/' }
 $env:GIT_CONFIG_COUNT = "$($safe.Count)"
 for ($i = 0; $i -lt $safe.Count; $i++) {
     Set-Item "env:GIT_CONFIG_KEY_$i" 'safe.directory'
@@ -301,6 +305,7 @@ $game_textures$ = true|  true|  $game_data$| textures\
 
 if ($BuildCs) { . (Join-Path $Root 'hosts\cs-1.5\build.ps1') }
 if ($BuildCop) { . (Join-Path $Root 'hosts\cop-1.6\build.ps1') }
+if ($BuildOxr) { . (Join-Path $Root 'hosts\openxray\build.ps1') }
 
 # аддон Blender — zip для Edit > Preferences > Get Extensions > Install from Disk
 $addonZip = Join-Path (Split-Path $Runtime) 'xray_bridge.zip'
@@ -325,4 +330,7 @@ if ($BuildCs) {
 }
 if ($BuildCop) {
     Info "Хост ЗП: $(Join-Path $Root 'runtime\cop-1.6\bin\xrEngine.exe') (игра: $CopGame)"
+}
+if ($BuildOxr) {
+    Info "Хост OpenXRay: $(Join-Path $Root 'runtime\openxray\bin\xrEngine.exe') (данные — runtime\cop-1.6)"
 }

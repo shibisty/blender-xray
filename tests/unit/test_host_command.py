@@ -60,6 +60,23 @@ class HostCommandTest(unittest.TestCase):
         with self.assertRaises(client.XrbError):
             session.host_command(cfg("cs-1.5", exe, "r4"), 47017)      # R4 только с ЗП
 
+    def test_openxray(self):
+        """OpenXRay: R1 нет, есть OpenGL; без заставки и без кэша CDB; не ставит паузу без фокуса (окно скрыто)."""
+        root, exe = runtime(self.tmp.name, "openxray")
+        for r in ("r2a", "r2", "r2.5", "r3", "r4", "rgl"):
+            c = cfg("openxray", exe, r)
+            args, cwd, appdata = session.host_command(c, 47018)
+            self.assertEqual(cwd, root)
+            self.assertEqual(appdata, os.path.join(root, "appdata"))
+            self.assertIn("-nosplash", args)
+            self.assertIn("-no_cdb_cache", args)
+            ltx = session.user_ltx(c)
+            self.assertIn("renderer renderer_%s\n" % r, ltx)
+            self.assertIn("rs_always_active on\n", ltx)
+        with self.assertRaises(client.XrbError):
+            session.host_command(cfg("openxray", exe, "r1"), 47019)   # R1 в OpenXRay убран
+        self.assertNotIn("-nosplash", session.host_command(cfg("cop-1.6", exe, "r4"), 47020)[0])
+
     def test_cs_ignores_soc_game_root(self):
         root, exe = runtime(self.tmp.name, "cs-1.5")
         c = cfg("cs-1.5", exe, "r3")

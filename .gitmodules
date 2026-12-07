@@ -16,3 +16,7 @@
 	path = museum/cop-1.6-res
 	url = https://github.com/OpenXRay/xray-16
 	shallow = true
+[submodule "museum/openxray"]
+	path = museum/openxray
+	url = https://github.com/OpenXRay/xray-16
+	shallow = true

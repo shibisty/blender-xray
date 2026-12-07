@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- xrBridgeGame: замена xrGame.dll для OpenXRay (OpenXRay/xray-16, dev, x64).
+     build.ps1 кладёт этот файл вместо src\xrGame\xrGame.vcxproj (тот же GUID: xr_3da ссылается на проект xrGame
+     и линкуется с его xrGame.lib), а исходники моста — в src\xrBridgeGame. Каталоги вывода, флаги и пакеты NuGet —
+     общие свойства OpenXRay (xray.props), как у остальных проектов дерева. -->
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{200652A6-043E-4634-8837-87983B3BD5E0}</ProjectGuid>
+    <RootNamespace>xrGame</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\xray_project_configuration.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Configuration">
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\xray.props" />
+  </ImportGroup>
+  <PropertyGroup>
+    <TargetName>xrGame</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir)xrBridgeGame;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USRDLL;XRGAME_EXPORTS;XRB_HOST;XRB_OXR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
+      <!-- код моста общий с хостами C++98 (ТЧ/ЧН/ЗП): строгие режимы дерева OpenXRay ему не нужны -->
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <ConformanceMode>false</ConformanceMode>
+      <WarningLevel>Level2</WarningLevel>
+      <DisableSpecificWarnings>4237;4250;4995;4996;4244;4267;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>ws2_32.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\xrBridgeGame\stdafx.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\xrBridgeGame\xrBridgeGame.cpp" />
+    <ClCompile Include="..\xrBridgeGame\xrb_bridge.cpp" />
+    <ClCompile Include="..\xrBridgeGame\xrb_game.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\xrBridgeGame\stdafx.h" />
+    <ClInclude Include="..\xrBridgeGame\xrb_bridge.h" />
+    <ClInclude Include="..\xrBridgeGame\xrb_game.h" />
+    <ClInclude Include="..\xrBridgeGame\common\xrb_bake.h" />
+    <ClInclude Include="..\xrBridgeGame\common\xrb_frame_shm.h" />
+    <ClInclude Include="..\xrBridgeGame\common\xrb_hemi_tables.h" />
+    <ClInclude Include="..\xrBridgeGame\common\xrb_json.h" />
+    <ClInclude Include="..\xrBridgeGame\common\xrb_proto.h" />
+    <ClInclude Include="..\xrBridgeGame\common\xrb_server.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
+      <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrCDB\xrCDB.vcxproj">
+      <Project>{a19b1df2-82ec-4364-8bdf-85d13a1c89b5}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrEngine\xrEngine.vcxproj">
+      <Project>{2578c6d8-660d-48ae-9322-7422f8664f06}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Layers\xrAPI\xrAPI.vcxproj">
+      <Project>{1daec516-e52c-4a3c-a4da-ae3553e6e0f8}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrMaterialSystem\xrMaterialSystem.vcxproj">
+      <Project>{2c419512-6eee-4707-bc51-2e834855552e}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- SDL2 (заголовки xrEngine/device.h): тот же пакет NuGet, что у остальных проектов дерева -->
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets" Condition="Exists('..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" />
+    <Import Project="..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets" Condition="Exists('..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" />
+  </ImportGroup>
+</Project>

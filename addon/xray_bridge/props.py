@@ -89,7 +89,8 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
         name="Engine",
         items=[("soc-1.0", "X-Ray 1.0 (SoC)", "S.T.A.L.K.E.R.: Shadow of Chernobyl, DX9"),
                ("cs-1.5", "X-Ray 1.5 (CS)", "S.T.A.L.K.E.R.: Clear Sky, DX9/DX10"),
-               ("cop-1.6", "X-Ray 1.6 (CoP)", "S.T.A.L.K.E.R.: Call of Pripyat, DX9/DX10/DX11")],
+               ("cop-1.6", "X-Ray 1.6 (CoP)", "S.T.A.L.K.E.R.: Call of Pripyat, DX9/DX10/DX11"),
+               ("openxray", "OpenXRay", "OpenXRay (xray-16 dev, x64) on Call of Pripyat data: DX11 and OpenGL")],
         default="soc-1.0", update=_on_change)
     renderer: EnumProperty(
         name="Renderer",
@@ -98,7 +99,8 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("r2", "R2", "R2: full dynamic lighting"),
                ("r2.5", "R2.5", "R2 with sun shafts, soft particles and better water (DX9); Clear Sky and later"),
                ("r3", "R3", "R2.5 on Direct3D 10; Clear Sky and later"),
-               ("r4", "R4", "R2.5 on Direct3D 11 (tessellation, compute shaders); Call of Pripyat and later")],
+               ("r4", "R4", "R2.5 on Direct3D 11 (tessellation, compute shaders); Call of Pripyat and later"),
+               ("rgl", "OpenGL", "OpenXRay's OpenGL renderer (R2.5-R4 features)")],
         default="r2", update=_on_change)
     stage: EnumProperty(
         name="Scene",

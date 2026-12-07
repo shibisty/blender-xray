@@ -1,0 +1,82 @@
+diff --git a/src/Layers/xrRenderDX11/dx11r_screenshot.cpp b/src/Layers/xrRenderDX11/dx11r_screenshot.cpp
+index 8f5f8a1..91cca8a 100644
+--- a/src/Layers/xrRenderDX11/dx11r_screenshot.cpp
++++ b/src/Layers/xrRenderDX11/dx11r_screenshot.cpp
+@@ -35,6 +35,28 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
+     // Save
+     switch (mode)
+     {
++    case IRender::SM_FOR_MEMORY:
++    {
++        // xrBridge (Blender): frame to the caller's memory, no file: {u32 w, u32 h, BGRX top-down}
++        const DirectX::Image* src = image.GetImage(0, 0, 0);
++        DirectX::ScratchImage converted;
++        if (src && src->format != DXGI_FORMAT_B8G8R8A8_UNORM)
++        {
++            if (FAILED(Convert(*src, DXGI_FORMAT_B8G8R8A8_UNORM, DirectX::TEX_FILTER_DEFAULT,
++                    DirectX::TEX_THRESHOLD_DEFAULT, converted)))
++                goto _end_;
++            src = converted.GetImage(0, 0, 0);
++        }
++        if (!src || !name)
++            goto _end_;
++        auto* out = (CMemoryWriter*)name;
++        const u32 w = u32(src->width), h = u32(src->height);
++        out->w_u32(w);
++        out->w_u32(h);
++        for (u32 y = 0; y < h; ++y)
++            out->w(src->pixels + size_t(y) * src->rowPitch, size_t(w) * 4);
++        break;
++    }
+     case IRender::SM_FOR_GAMESAVE:
+     {
+         // resize
+diff --git a/src/Layers/xrRenderGL/glr_screenshot.cpp b/src/Layers/xrRenderGL/glr_screenshot.cpp
+index 60fe082..05d6997 100644
+--- a/src/Layers/xrRenderGL/glr_screenshot.cpp
++++ b/src/Layers/xrRenderGL/glr_screenshot.cpp
+@@ -55,6 +55,32 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
+         break;
+     }
+ 
++    case SM_FOR_MEMORY:
++    {
++        // xrBridge (Blender): base RT to the caller's memory: {u32 w, u32 h, BGRX top-down}
++        if (!name)
++            break;
++        auto* out = (CMemoryWriter*)name;
++        const u32 w = Device.dwWidth, h = Device.dwHeight;
++        xr_vector<u8> pixels(size_t(w) * h * 4);
++        GLint prev = 0;
++        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prev);
++        GLuint fb = 0;
++        glGenFramebuffers(1, &fb);
++        glBindFramebuffer(GL_READ_FRAMEBUFFER, fb);
++        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, Target->get_base_rt(), 0);
++        glReadBuffer(GL_COLOR_ATTACHMENT0);
++        glPixelStorei(GL_PACK_ALIGNMENT, 1);
++        glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, pixels.data());
++        glBindFramebuffer(GL_READ_FRAMEBUFFER, prev);
++        glDeleteFramebuffers(1, &fb);
++        out->w_u32(w);
++        out->w_u32(h);
++        for (u32 y = 0; y < h; ++y) // GL rows are bottom-up
++            out->w(pixels.data() + size_t(h - 1 - y) * w * 4, size_t(w) * 4);
++        break;
++    }
++
+     case SM_FOR_GAMESAVE:
+         // XXX: Implement
+         break;
+diff --git a/src/xrEngine/Render.h b/src/xrEngine/Render.h
+index 9569394..0ee1891 100644
+--- a/src/xrEngine/Render.h
++++ b/src/xrEngine/Render.h
+@@ -151,6 +151,7 @@ public:
+         SM_FOR_CUBEMAP = 1, // tga, name used as postfix
+         SM_FOR_GAMESAVE = 2, // dds/dxt1,name used as full-path
+         SM_FOR_LEVELMAP = 3, // tga, name used as postfix (level_name)
++        SM_FOR_MEMORY = 4, // xrBridge: {u32 w, u32 h, BGRX top-down} into (CMemoryWriter*)name
+     };
+ 
+     enum RenderContext

@@ -26,6 +26,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="xrEngine.exe in runtime/cop-1.6/bin made by build.bat (game resources plus the original "
                     "1.6.02 shaders). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    oxr_exe: StringProperty(
+        name="OpenXRay host",
+        description="xrEngine.exe in runtime/openxray/bin made by build.bat -Exhibit openxray (x64; uses the CoP "
+                    "exhibit's game data). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     soc_game_root: StringProperty(
         name="SoC game (optional)",
         description="SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources",
@@ -46,7 +51,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
 
     def exe_for(self, profile):
         """Хост экспоната; ЧН без своего пути — рядом с хостом ТЧ (runtime\\cs-1.5 рядом с runtime\\soc-1.0)."""
-        own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", "")}
+        own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", ""), "openxray": getattr(self, "oxr_exe", "")}
         if profile in own:
             if own[profile]:
                 return bpy.path.abspath(own[profile])
@@ -83,6 +88,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "cop_exe")
         if not self.cop_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("cop-1.6")), translate=False)
+        box = col.box()
+        box.label(text="OpenXRay: xray-16 dev, x64 (R2a-R4 on DX11, OpenGL)")
+        box.prop(self, "oxr_exe")
+        if not self.oxr_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("openxray")), translate=False)
         col.prop(self, "show_window")
         col.prop(self, "extra_args")
 
