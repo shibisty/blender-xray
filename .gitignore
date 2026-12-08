@@ -4,3 +4,8 @@ __pycache__/
 *.pyc
 *.zip
 *.log
+# выходы дерева Lost Alpha (пишет их на уровень выше своего корня)
+/museum/lost-alpha/binaries*/
+/museum/lost-alpha/libraries*/
+/museum/lost-alpha/intermediate/
+/museum/lost-alpha/bridge/

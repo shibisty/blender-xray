@@ -20,3 +20,7 @@
 	path = museum/openxray
 	url = https://github.com/OpenXRay/xray-16
 	shallow = true
+[submodule "museum/lost-alpha/engine"]
+	path = museum/lost-alpha/engine
+	url = https://github.com/LVutner/LostAlpha_Engine
+	shallow = true

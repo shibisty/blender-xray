@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключается ко всем проектам дерева Lost Alpha через /p:ForceImportAfterCppTargets (build.ps1). Файлы проектов не меняем.
+     Только настройки сборки на новом MSVC (VS2022+), без изменения исходного кода (как у ЧН/ЗП):
+     - без листингов .asm и без /GL + /LTCG (C1083 "...asm: Invalid argument", LNK1257 на ассемблерных вставках);
+     - C++14: дерево под VS2013 (v120_xp) (binary_function, auto_ptr и т. п. есть в C++14, убраны в C++17);
+     - stdext::hash_map (<hash_map>) объявлен устаревшим/убран: свой заголовок в compat\include;
+     - без /Gm, с /MP; предупреждения не ошибки;
+     - XR_3DA.exe: UACExecutionLevel AsInvoker (в проекте RequireAdministrator — аддон не смог бы его запустить);
+     - DirectX SDK — свой у дерева (SDK\dxsdk), пути в проектах уже есть. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <XrbCompatInclude>$(MSBuildThisFileDirectory)include</XrbCompatInclude>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AssemblerOutput>NoListing</AssemblerOutput>
+      <AssemblerListingLocation></AssemblerListingLocation>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
+      <MinimalRebuild>false</MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PreprocessorDefinitions>_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_WINSOCK_DEPRECATED_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+      <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
+      <!-- dxerr.lib (DirectX SDK) ссылается на старые функции stdio CRT -->
+      <AdditionalDependencies>%(AdditionalDependencies);legacy_stdio_definitions.lib</AdditionalDependencies>
+      <!-- статические библиотеки SDK (Xiph и др.) собраны с /MT, дерево — /MD -->
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries);libcmt.lib</IgnoreSpecificDefaultLibraries>
+      <!-- nvapi.lib / atimgpud из SDK собраны без таблиц SAFESEH -->
+      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+      <UACExecutionLevel>AsInvoker</UACExecutionLevel>
+    </Link>
+    <Lib>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
+  </ItemDefinitionGroup>
+  <!-- настройки, заданные на отдельных файлах, — снимаем перед компиляцией -->
+  <Target Name="XrbCompileOverrides" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile>
+        <AssemblerOutput>NoListing</AssemblerOutput>
+        <AssemblerListingLocation></AssemblerListingLocation>
+        <WholeProgramOptimization>false</WholeProgramOptimization>
+        <MinimalRebuild>false</MinimalRebuild>
+        <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+        <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+</Project>

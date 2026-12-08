@@ -10,10 +10,10 @@ client = addon_module("client")
 
 
 def runtime(tmp, profile):
-    """runtime\\<профиль>\\bin\\xrEngine.exe + fsgame.ltx, как раскладывает build.ps1."""
+    """runtime\\<профиль>\\bin\\xrEngine.exe (LA: XR_3DA.exe) + fsgame.ltx, как раскладывает build.ps1."""
     root = os.path.join(tmp, "runtime", profile)
     os.makedirs(os.path.join(root, "bin"))
-    exe = os.path.join(root, "bin", "xrEngine.exe")
+    exe = os.path.join(root, "bin", session.EXE_NAMES.get(profile, "xrEngine.exe"))
     open(exe, "wb").close()
     open(os.path.join(root, "fsgame.ltx"), "w").close()
     return root, exe
@@ -76,6 +76,22 @@ class HostCommandTest(unittest.TestCase):
         with self.assertRaises(client.XrbError):
             session.host_command(cfg("openxray", exe, "r1"), 47019)   # R1 в OpenXRay убран
         self.assertNotIn("-nosplash", session.host_command(cfg("cop-1.6", exe, "r4"), 47020)[0])
+
+    def test_lost_alpha(self):
+        """Lost Alpha: XR_3DA.exe, рендер — консольной командой (как ЧН), R2.5 и R4 нет."""
+        root, exe = runtime(self.tmp.name, "lost-alpha")
+        self.assertTrue(exe.endswith("XR_3DA.exe"))
+        for r in ("r1", "r2a", "r2", "r3"):
+            c = cfg("lost-alpha", exe, r)
+            args, cwd, appdata = session.host_command(c, 47021)
+            self.assertEqual(cwd, root)
+            self.assertEqual(appdata, os.path.join(root, "appdata"))
+            self.assertNotIn("-r2", args)
+            self.assertNotIn("-nosplash", args)
+            self.assertIn("renderer renderer_%s\n" % r, session.user_ltx(c))
+        for r in ("r2.5", "r4", "rgl"):
+            with self.assertRaises(client.XrbError):
+                session.host_command(cfg("lost-alpha", exe, r), 47022)
 
     def test_cs_ignores_soc_game_root(self):
         root, exe = runtime(self.tmp.name, "cs-1.5")

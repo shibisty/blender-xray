@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- xrBridgeGame: замена xrGame.dll для движка Lost Alpha (LVutner/LostAlpha_Engine @ 950d413, Win32).
+     build.ps1 кладёт каталог в xray-svn-trunk\xr_3da\xrBridgeGame и собирает с SolutionDir = xr_3da\ (там XR_3DA.sln).
+     Выходы дерева LA — на уровень выше корня репозитория движка (museum\lost-alpha\): binaries_release, libraries_release. -->
+<Project DefaultTargets="Build" ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Mixed|Win32">
+      <Configuration>Mixed</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{5B7E2A9C-31D4-4F6E-A8C2-7D19E04B6F35}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>xrBridgeGame</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <XrbLaOut>$(SolutionDir)..\..\..\</XrbLaOut>
+    <XrbLaSdk>$(SolutionDir)..\..\SDK\</XrbLaSdk>
+    <TargetName>xrGame</TargetName>
+    <OutDir>$(XrbLaOut)bridge\$(Configuration)\</OutDir>
+    <IntDir>$(XrbLaOut)intermediate\$(Configuration)\$(ProjectName)\</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <XrbLaLibs>$(XrbLaOut)libraries_release</XrbLaLibs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'!='Release'">
+    <XrbLaLibs>$(XrbLaOut)libraries</XrbLaLibs>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(SolutionDir);$(SolutionDir)..\xrCore;$(SolutionDir)..\Include;$(SolutionDir)..\xrLua\src;$(XrbLaSdk)dxsdk\include;$(XrbLaSdk);$(XrbLaSdk)luabind\luabind;$(XrbLaSdk)loki;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
+      <DisableSpecificWarnings>4237;4995;4996;4258;4005;4838;4244;4267</DisableSpecificWarnings>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <FloatingPointModel>Fast</FloatingPointModel>
+      <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <WarningLevel>Level3</WarningLevel>
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions</EnableEnhancedInstructionSet>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>ws2_32.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(XrbLaLibs);$(XrbLaSdk)dxsdk\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <ImportLibrary>$(IntDir)$(ProjectName).lib</ImportLibrary>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <LargeAddressAware>true</LargeAddressAware>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Mixed'">
+    <ClCompile>
+      <PreprocessorDefinitions>WIN32;DEBUG;MIXED;NDEBUG;_WINDOWS;_USRDLL;XRB_HOST;XRB_LA;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <Optimization>MaxSpeed</Optimization>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;XRB_HOST;XRB_LA;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <Optimization>MaxSpeed</Optimization>
+      <ExceptionHandling>false</ExceptionHandling>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="stdafx.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="xrBridgeGame.cpp" />
+    <ClCompile Include="xrb_bridge.cpp" />
+    <ClCompile Include="xrb_game.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="stdafx.h" />
+    <ClInclude Include="xrb_bridge.h" />
+    <ClInclude Include="xrb_game.h" />
+    <ClInclude Include="common\xrb_bake.h" />
+    <ClInclude Include="common\xrb_frame_shm.h" />
+    <ClInclude Include="common\xrb_json.h" />
+    <ClInclude Include="common\xrb_proto.h" />
+    <ClInclude Include="common\xrb_server.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

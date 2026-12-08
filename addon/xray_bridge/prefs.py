@@ -4,7 +4,7 @@ import os
 import bpy
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
-from . import i18n
+from . import i18n, session
 
 ADDON_ID = __package__
 
@@ -31,6 +31,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="xrEngine.exe in runtime/openxray/bin made by build.bat -Exhibit openxray (x64; uses the CoP "
                     "exhibit's game data). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    la_exe: StringProperty(
+        name="Lost Alpha host",
+        description="XR_3DA.exe in runtime/lost-alpha/bin made by build.bat -Exhibit lost-alpha (resources come from "
+                    "the archives of the installed game). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     soc_game_root: StringProperty(
         name="SoC game (optional)",
         description="SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources",
@@ -51,13 +56,15 @@ class XRB_Preferences(bpy.types.AddonPreferences):
 
     def exe_for(self, profile):
         """Хост экспоната; ЧН без своего пути — рядом с хостом ТЧ (runtime\\cs-1.5 рядом с runtime\\soc-1.0)."""
-        own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", ""), "openxray": getattr(self, "oxr_exe", "")}
+        own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", ""), "openxray": getattr(self, "oxr_exe", ""),
+               "lost-alpha": getattr(self, "la_exe", "")}
         if profile in own:
             if own[profile]:
                 return bpy.path.abspath(own[profile])
             soc = bpy.path.abspath(self.soc_exe)
             if soc:
-                return os.path.normpath(os.path.join(os.path.dirname(soc), "..", "..", profile, "bin", "xrEngine.exe"))
+                return os.path.normpath(os.path.join(os.path.dirname(soc), "..", "..", profile, "bin",
+                                                     session.EXE_NAMES.get(profile, "xrEngine.exe")))
             return ""
         return bpy.path.abspath(self.soc_exe)
 
@@ -93,6 +100,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "oxr_exe")
         if not self.oxr_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("openxray")), translate=False)
+        box = col.box()
+        box.label(text="Lost Alpha: engine of 2014 on X-Ray 1.0 (R1, R2, R3)")
+        box.prop(self, "la_exe")
+        if not self.la_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("lost-alpha")), translate=False)
         col.prop(self, "show_window")
         col.prop(self, "extra_args")
 

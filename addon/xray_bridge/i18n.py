@@ -190,7 +190,35 @@ T = {
         "X-Ray 1.6: Call of Pripyat (R1, R2, R2.5, R3, R4)", "X-Ray 1.6：Call of Pripyat（R1、R2、R2.5、R3、R4）",
         "X-Ray 1.6：普里皮亚季的召唤（R1、R2、R2.5、R3、R4）"),
     "OpenXRay": ("OpenXRay",) * 7,
+    "Lost Alpha": ("Lost Alpha",) * 7,
     "OpenGL": ("OpenGL",) * 7,
+    "Lost Alpha host": ("Хост Lost Alpha", "Хост Lost Alpha", "Lost-Alpha-Host", "Hôte Lost Alpha", "Host de Lost Alpha",
+                        "Lost Alpha ホスト", "Lost Alpha 宿主"),
+    "XR_3DA.exe in runtime/lost-alpha/bin made by build.bat -Exhibit lost-alpha (resources come from the archives of "
+    "the installed game). Empty: next to the SoC host": (
+        "XR_3DA.exe в runtime/lost-alpha/bin из build.bat -Exhibit lost-alpha (ресурсы — из архивов установленной игры). "
+        "Пусто — рядом с хостом ТЧ",
+        "XR_3DA.exe у runtime/lost-alpha/bin з build.bat -Exhibit lost-alpha (ресурси — з архівів встановленої гри). "
+        "Порожньо — поруч з хостом ТЧ",
+        "XR_3DA.exe in runtime/lost-alpha/bin aus build.bat -Exhibit lost-alpha (Ressourcen aus den Archiven des "
+        "installierten Spiels). Leer: neben dem SoC-Host",
+        "XR_3DA.exe dans runtime/lost-alpha/bin produit par build.bat -Exhibit lost-alpha (ressources tirées des archives "
+        "du jeu installé). Vide : à côté de l'hôte SoC",
+        "XR_3DA.exe en runtime/lost-alpha/bin creado por build.bat -Exhibit lost-alpha (recursos de los archivos del "
+        "juego instalado). Vacío: junto al host de SoC",
+        "build.bat -Exhibit lost-alpha が作る runtime/lost-alpha/bin の XR_3DA.exe（リソースはインストール済みゲームのアーカイブから）。"
+        "空なら SoC ホストの隣",
+        "build.bat -Exhibit lost-alpha 生成的 runtime/lost-alpha/bin 中的 XR_3DA.exe（资源来自已安装游戏的存档）。留空：SoC 宿主旁边"),
+    "S.T.A.L.K.E.R.: Lost Alpha (engine of 2014), DX9/DX10": (
+        "S.T.A.L.K.E.R.: Lost Alpha (движок 2014 г.), DX9/DX10", "S.T.A.L.K.E.R.: Lost Alpha (рушій 2014 р.), DX9/DX10",
+        "S.T.A.L.K.E.R.: Lost Alpha (Engine von 2014), DX9/DX10", "S.T.A.L.K.E.R. : Lost Alpha (moteur de 2014), DX9/DX10",
+        "S.T.A.L.K.E.R.: Lost Alpha (motor de 2014), DX9/DX10", "S.T.A.L.K.E.R.: Lost Alpha（2014 年のエンジン）、DX9/DX10",
+        "S.T.A.L.K.E.R.: Lost Alpha（2014 年引擎），DX9/DX10"),
+    "Lost Alpha: engine of 2014 on X-Ray 1.0 (R1, R2, R3)": (
+        "Lost Alpha: движок 2014 г. на X-Ray 1.0 (R1, R2, R3)", "Lost Alpha: рушій 2014 р. на X-Ray 1.0 (R1, R2, R3)",
+        "Lost Alpha: Engine von 2014 auf X-Ray 1.0 (R1, R2, R3)", "Lost Alpha : moteur de 2014 sur X-Ray 1.0 (R1, R2, R3)",
+        "Lost Alpha: motor de 2014 sobre X-Ray 1.0 (R1, R2, R3)", "Lost Alpha：X-Ray 1.0 ベースの 2014 年エンジン（R1、R2、R3）",
+        "Lost Alpha：基于 X-Ray 1.0 的 2014 年引擎（R1、R2、R3）"),
     "OpenXRay host": ("Хост OpenXRay", "Хост OpenXRay", "OpenXRay-Host", "Hôte OpenXRay", "Host de OpenXRay",
                       "OpenXRay ホスト", "OpenXRay 宿主"),
     "xrEngine.exe in runtime/openxray/bin made by build.bat -Exhibit openxray (x64; uses the CoP exhibit's game data). "

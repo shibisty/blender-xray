@@ -53,7 +53,12 @@ RENDERERS = {
     "cop-1.6": ("r1", "r2a", "r2", "r2.5", "r3", "r4"),
     # OpenXRay: R1 убран; xrRender_R4 (DX11) даёт R2a…R4, xrRender_GL — OpenGL
     "openxray": ("r2a", "r2", "r2.5", "r3", "r4", "rgl"),
+    # Lost Alpha (движок 2014 г. на базе ТЧ): R1, R2a, R2 (DX9) и R3 (DX10); R2.5 нет
+    "lost-alpha": ("r1", "r2a", "r2", "r3"),
 }
+
+# имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
+EXE_NAMES = {"lost-alpha": "XR_3DA.exe"}
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -96,7 +101,8 @@ def host_command(cfg, port):
     ТЧ: без игры (runtime/soc-1.0 из build.ps1: свой fsgame.ltx и gamedata) или с игрой (её fsgame.ltx).
     ЧН: только runtime/cs-1.5 (fsgame.ltx из build.ps1 указывает на архивы установленной игры).
     ЗП: только runtime/cop-1.6 (gamedata из build.ps1: ресурсы игры + оригинальные шейдеры 1.6.02).
-    OpenXRay: только runtime/openxray (данные ЗП ссылками, шейдеры и конфиги OpenXRay)."""
+    OpenXRay: только runtime/openxray (данные ЗП ссылками, шейдеры и конфиги OpenXRay).
+    Lost Alpha: только runtime/lost-alpha (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1)."""
     if cfg.profile not in RENDERERS:
         raise client.XrbError("profile %s is not supported yet", cfg.profile)
     if cfg.renderer not in RENDERERS[cfg.profile]:
@@ -115,7 +121,7 @@ def host_command(cfg, port):
             raise client.XrbError("the host appdata path must not contain spaces (-overlaypath): %s", appdata)
         args += ["-overlaypath", appdata.rstrip("\\/") + "\\"]
     else:
-        # runtime\<профиль>\bin\xrEngine.exe -> runtime\<профиль>\fsgame.ltx, appdata\
+        # runtime\<профиль>\bin\xrEngine.exe (LA: XR_3DA.exe) -> runtime\<профиль>\fsgame.ltx, appdata\
         cwd = os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe)))
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
             raise client.XrbError("%s not found: host not built by build.ps1? Set the game folder", os.path.join(cwd, "fsgame.ltx"))
