@@ -22,12 +22,16 @@ static LPCSTR renderer_name()
 	return t ? t : "?";
 }
 
-// окно движка (SDL) скрыто: ищем окна своего процесса (заголовки SDL в мост не тянем)
+// окно движка (SDL) скрыто: ищем окна SDL своего процесса (заголовки SDL в мост не тянем). Только класс SDL_app:
+// окна BugTrap (отчёт о падении) и прочие диалоги должны оставаться видимыми
 static BOOL CALLBACK xrb_hide_window(HWND wnd, LPARAM)
 {
 	DWORD pid = 0;
 	GetWindowThreadProcessId(wnd, &pid);
-	if (pid == GetCurrentProcessId() && IsWindowVisible(wnd)) ShowWindow(wnd, SW_HIDE);
+	if (pid != GetCurrentProcessId() || !IsWindowVisible(wnd)) return TRUE;
+	char cls[64] = {};
+	GetClassNameA(wnd, cls, sizeof(cls));
+	if (!strcmp(cls, "SDL_app")) ShowWindow(wnd, SW_HIDE);
 	return TRUE;
 }
 

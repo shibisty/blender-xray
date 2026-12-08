@@ -51,7 +51,7 @@ def build_config_for(scene, p):
     return cfg
 
 
-ADDON_VERSION = "0.8.0"
+ADDON_VERSION = "0.8.1"
 _log_path = None
 
 

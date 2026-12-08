@@ -55,8 +55,9 @@ RENDERERS = {
     "openxray": ("r2a", "r2", "r2.5", "r3", "r4", "rgl"),
 }
 
-# OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache)
-OXR_ARGS = ["-nosplash", "-no_cdb_cache"]
+# OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
+# журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
+OXR_ARGS = ["-nosplash", "-no_cdb_cache", "-force_flushlog"]
 
 SOC_USER_LTX = """\
 rs_fullscreen off
