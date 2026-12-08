@@ -73,9 +73,12 @@ $oxrLogs = Join-Path $OxrTree 'build\logs'          # build\ в .gitignore де�
 New-Item -ItemType Directory -Force $oxrLogs | Out-Null
 $oxrLog = Join-Path $oxrLogs "build_$Config.log"
 Info "xrEngine.exe, рендеры R4/GL, мост; лог: $oxrLog"
-if ($Rebuild) { $bt = 'Rebuild' } else { $bt = 'Build' }
-$oxrArgs = @((Join-Path $OxrSrc 'xr_3da\xr_3da.vcxproj'), "/t:$bt", "/p:Configuration=$Config", '/p:Platform=x64',
-             "/p:SolutionDir=$OxrSrc\", "/p:PlatformToolset=$Toolset", '/m', '/nologo', '/v:minimal',
+# через решение, цель XR_3DA: зависимости уровня решения (LuaJIT <- BuildVm/minilua: генерация lj_ffdef.h и др.)
+# в ссылках проектов не записаны, а сборка одного .vcxproj их не видит и собирает общие библиотеки с разными
+# свойствами параллельно (xrCDB: LNK1257)
+if ($Rebuild) { $tgt = 'XR_3DA:Rebuild' } else { $tgt = 'XR_3DA' }
+$oxrArgs = @((Join-Path $OxrSrc 'engine.sln'), "/t:$tgt", "/p:Configuration=$Config", '/p:Platform=x64',
+             "/p:PlatformToolset=$Toolset", '/m', '/nologo', '/v:minimal',
              "/flp:LogFile=$oxrLog;Verbosity=normal")
 if ((Run $msbuild $oxrArgs) -ne 0) { Fail "сборка OpenXRay не удалась. Пришли $oxrLog" }
 
