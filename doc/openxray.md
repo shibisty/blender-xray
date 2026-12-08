@@ -13,7 +13,8 @@
   подмодулями `Externals` (LuaJIT, luabind, imgui, GameSpy, AGS_SDK, gli…).
 - Пакеты NuGet (SDL2, DirectXTex) — `nuget restore src\engine.sln`, как в CI OpenXRay; `nuget.exe` скачивается в
   `deps\` один раз.
-- Собирается `src\xr_3da\xr_3da.vcxproj` (`xrEngine.exe`), `x64`, со всеми зависимостями по ссылкам проектов.
+- Собирается цель `XR_3DA` решения `src\engine.sln` (`xrEngine.exe`), `x64`: зависимости уровня решения нужны
+  LuaJIT (BuildVm генерирует `lj_ffdef.h` и др.).
   Наборы инструментов — как у остальных экспонатов (`/p:PlatformToolset`).
 
 ## Мост
@@ -44,6 +45,8 @@
   RT в `CMemoryWriter` вызывающего как `{u32 w, u32 h, BGRX сверху вниз}`. DX11 — `CaptureTexture` (уже был в
   `Screenshot`) + `Convert` в BGRA при другом формате; OpenGL — `glReadPixels` из базового RT. Остальной код
   рендеров не меняется.
+- `0002-xrcdb-no-asm-listing.patch` — без листинга `.asm` у `xrCDB_box/frustum/ray.cpp` (`AssemblerOutput` в
+  `xrCDB.vcxproj`): MSVC 14.52 с LTCG падает на его записи (C1083 «Invalid argument», LNK1257). На код не влияет.
 
 ## Ресурсы
 

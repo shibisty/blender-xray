@@ -1,0 +1,24 @@
+diff --git a/src/xrCDB/xrCDB.vcxproj b/src/xrCDB/xrCDB.vcxproj
+index 8beb975..6b76c57 100644
+--- a/src/xrCDB/xrCDB.vcxproj
++++ b/src/xrCDB/xrCDB.vcxproj
+@@ -40,19 +40,11 @@
+     </ClCompile>
+     <ClCompile Include="xrCDB.cpp" />
+     <ClCompile Include="xrCDB_box.cpp">
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AssemblyAndSourceCode</AssemblerOutput>
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AssemblyAndSourceCode</AssemblerOutput>
+     </ClCompile>
+     <ClCompile Include="xrCDB_Collector.cpp" />
+     <ClCompile Include="xrCDB_frustum.cpp">
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AssemblyAndSourceCode</AssemblerOutput>
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AssemblyAndSourceCode</AssemblerOutput>
+     </ClCompile>
+     <ClCompile Include="xrCDB_ray.cpp">
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Mixed|Win32'">AssemblyAndSourceCode</AssemblerOutput>
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Mixed|x64'">AssemblyAndSourceCode</AssemblerOutput>
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AssemblyAndSourceCode</AssemblerOutput>
+-      <AssemblerOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AssemblyAndSourceCode</AssemblerOutput>
+     </ClCompile>
+     <ClCompile Include="xrXRC.cpp" />
+     <ClCompile Include="xr_area.cpp" />
