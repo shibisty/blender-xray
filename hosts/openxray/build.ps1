@@ -113,10 +113,13 @@ foreach ($d in @('configs', 'scripts')) {
     $over = Join-Path $OxrTree "res\gamedata\$d"
     if (Test-Path $over) { Copy-Item -Recurse -Force (Join-Path $over '*') $dst }
 }
+# шейдеры: OpenXRay несёт полный набор только для OpenGL (gl), для r1/r2/r3 — лишь правки поверх шейдеров игры
+# (R4 ищет accum_sun_near.ps и прочее в оригинальном r3) — значит, оригинальные 1.6.02, поверх — res\gamedata\shaders
 $dst = Join-Path $oxrGd 'shaders'
 if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-Copy-Item -Recurse (Join-Path $OxrTree 'res\gamedata\shaders') $dst
-Ok 'gamedata: данные ЗП (ссылки на runtime\cop-1.6), шейдеры и конфиги OpenXRay'
+Copy-Item -Recurse (Join-Path $CopGd 'shaders') $dst
+Copy-Item -Recurse -Force (Join-Path $OxrTree 'res\gamedata\shaders\*') $dst
+Ok 'gamedata: данные ЗП (ссылки на runtime\cop-1.6), шейдеры и конфиги 1.6.02 + правки OpenXRay'
 New-Item -ItemType Directory -Force (Join-Path $OxrRuntime 'appdata') | Out-Null
 
 $oxrFs = @'

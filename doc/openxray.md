@@ -53,7 +53,8 @@
 - `runtime\openxray\gamedata`: `textures`, `meshes`, `levels`, `anims`, `sounds`, `ai`, `spawns` — **ссылки**
   (junction) на `runtime\cop-1.6\gamedata` (второй копии нет; аддон пишет текстуры сцены и подставку туда же);
   `*.xr` — копия; `configs`, `scripts` — 1.6.02 из экспоната ЗП, поверх — `res\gamedata` OpenXRay
-  (`openxray.ltx`, меню настроек); `shaders` — шейдеры OpenXRay (`r1/r2/r3/gl`).
+  (`openxray.ltx`, меню настроек); `shaders` — оригинальные 1.6.02, поверх — `res\gamedata\shaders` OpenXRay (полный
+  набор у него только `gl`; для `r1/r2/r3` — правки поверх шейдеров игры, R4 без оригинального `r3` не стартует).
 - Запуск: `-nosplash`, `-no_cdb_cache` (CForm подставки меняется на каждом запекании HEMI).
 
 ## Состояние
