@@ -226,7 +226,7 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		{
 			// габариты уровня (CForm) — аддон ставит по ним камеру
 			const Fbox& B = g_pGameLevel->ObjectSpace.GetBoundingVolume();
-			float b[6] = { B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z };
+			float b[6] = { B.vMin.x, B.vMin.y, B.vMin.z, B.vMax.x, B.vMax.y, B.vMax.z };
 			w.nums("bbox", b, 6);
 		}
 		reply(w);
