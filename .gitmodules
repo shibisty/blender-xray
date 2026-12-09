@@ -24,3 +24,7 @@
 	path = museum/lost-alpha/engine
 	url = https://github.com/LVutner/LostAlpha_Engine
 	shallow = true
+[submodule "museum/olr-3.0"]
+	path = museum/olr-3.0
+	url = https://github.com/OLR-xray/OLR-3.0
+	shallow = true

@@ -25,7 +25,7 @@ Protocol: [doc/protocol.md](doc/protocol.md).
 | Call of Pripyat 1.6.02 (`OpenXRay/xray-16` @ `8030188`: leaked sources + OpenXRay VS2013 migration; shaders @ `0d00ac8`) | R1, R2a, R2, R2.5, R3, R4 (DX11) | `hosts/cop-1.6` ([notes](doc/cop-1.6.md)) | **works** on R2: viewport, F12, baked HEMI; R4 not confirmed yet; F12 on R1 returns a gray frame |
 | OpenXRay (`OpenXRay/xray-16` `dev` @ `e973013`, x64) | R2a, R2, R2.5, R3, R4 (DX11), OpenGL | `hosts/openxray` ([notes](doc/openxray.md)) | **works**: R4 and OpenGL (`build.bat -Exhibit openxray`, after cop-1.6) |
 | Lost Alpha 2014 engine (`LVutner/LostAlpha_Engine` @ `950d413`) | R1, R2a, R2, R3 (DX10) | `hosts/lost-alpha` ([notes](doc/lost-alpha.md)) | code written, first build pending (`build.bat -Exhibit lost-alpha -LaGame <game>`) |
-| OLR 3.0 | … | — | later |
+| Oblivion Lost Remake engine (`OLR-xray/OLR-3.0` @ `2905fbd`, «stable release 25.01.2016») | R1, R2a, R2 (DX9) | `hosts/olr-3.0` ([notes](doc/olr-3.0.md)) | code written, first build pending (`build.bat -Exhibit olr-3.0 -OlrGame <game>`) |
 | X-Ray 1.0 development builds 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | planned, [by build](#x-ray-10-development-builds-planned) |
 
 ## X-Ray 1.0 development builds (planned)
@@ -137,7 +137,7 @@ addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
 hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
 hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
 build.bat, build.ps1 environment check, sources, build and runtime layout in one command
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha`, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0`, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-OlrGame` OLR folder)
 test.bat, test.ps1   add-on tests (unit and inside Blender)
 tests/               the tests
 tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests

@@ -192,6 +192,34 @@ T = {
     "OpenXRay": ("OpenXRay",) * 7,
     "Lost Alpha": ("Lost Alpha",) * 7,
     "OpenGL": ("OpenGL",) * 7,
+    "OLR": ("OLR",) * 7,
+    "OLR host": ("Хост OLR", "Хост OLR", "OLR-Host", "Hôte OLR", "Host de OLR", "OLR ホスト", "OLR 宿主"),
+    "XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the installed "
+    "Oblivion Lost Remake). Empty: next to the SoC host": (
+        "XR_3DA.exe в runtime/olr-3.0/bin из build.bat -Exhibit olr-3.0 (ресурсы — из установленной Oblivion Lost "
+        "Remake). Пусто — рядом с хостом ТЧ",
+        "XR_3DA.exe у runtime/olr-3.0/bin з build.bat -Exhibit olr-3.0 (ресурси — зі встановленої Oblivion Lost "
+        "Remake). Порожньо — поруч з хостом ТЧ",
+        "XR_3DA.exe in runtime/olr-3.0/bin aus build.bat -Exhibit olr-3.0 (Ressourcen aus dem installierten "
+        "Oblivion Lost Remake). Leer: neben dem SoC-Host",
+        "XR_3DA.exe dans runtime/olr-3.0/bin produit par build.bat -Exhibit olr-3.0 (ressources tirées d'Oblivion "
+        "Lost Remake installé). Vide : à côté de l'hôte SoC",
+        "XR_3DA.exe en runtime/olr-3.0/bin creado por build.bat -Exhibit olr-3.0 (recursos de Oblivion Lost Remake "
+        "instalado). Vacío: junto al host de SoC",
+        "build.bat -Exhibit olr-3.0 が作る runtime/olr-3.0/bin の XR_3DA.exe（リソースはインストール済みの Oblivion Lost "
+        "Remake から）。空なら SoC ホストの隣",
+        "build.bat -Exhibit olr-3.0 生成的 runtime/olr-3.0/bin 中的 XR_3DA.exe（资源来自已安装的 Oblivion Lost Remake）。"
+        "留空：SoC 宿主旁边"),
+    "Oblivion Lost Remake engine (X-Ray 1.0 mod), DX9": (
+        "Движок Oblivion Lost Remake (мод X-Ray 1.0), DX9", "Рушій Oblivion Lost Remake (мод X-Ray 1.0), DX9",
+        "Oblivion-Lost-Remake-Engine (X-Ray-1.0-Mod), DX9", "Moteur d'Oblivion Lost Remake (mod de X-Ray 1.0), DX9",
+        "Motor de Oblivion Lost Remake (mod de X-Ray 1.0), DX9", "Oblivion Lost Remake エンジン（X-Ray 1.0 の MOD）、DX9",
+        "Oblivion Lost Remake 引擎（X-Ray 1.0 模组），DX9"),
+    "Oblivion Lost Remake: OLR engine on X-Ray 1.0 (R1, R2)": (
+        "Oblivion Lost Remake: движок OLR на X-Ray 1.0 (R1, R2)", "Oblivion Lost Remake: рушій OLR на X-Ray 1.0 (R1, R2)",
+        "Oblivion Lost Remake: OLR-Engine auf X-Ray 1.0 (R1, R2)", "Oblivion Lost Remake : moteur OLR sur X-Ray 1.0 (R1, R2)",
+        "Oblivion Lost Remake: motor OLR sobre X-Ray 1.0 (R1, R2)", "Oblivion Lost Remake：X-Ray 1.0 ベースの OLR エンジン（R1、R2）",
+        "Oblivion Lost Remake：基于 X-Ray 1.0 的 OLR 引擎（R1、R2）"),
     "Lost Alpha host": ("Хост Lost Alpha", "Хост Lost Alpha", "Lost-Alpha-Host", "Hôte Lost Alpha", "Host de Lost Alpha",
                         "Lost Alpha ホスト", "Lost Alpha 宿主"),
     "XR_3DA.exe in runtime/lost-alpha/bin made by build.bat -Exhibit lost-alpha (resources come from the archives of "

@@ -93,6 +93,22 @@ class HostCommandTest(unittest.TestCase):
             with self.assertRaises(client.XrbError):
                 session.host_command(cfg("lost-alpha", exe, r), 47022)
 
+    def test_olr(self):
+        """OLR: XR_3DA.exe, R2 ключом командной строки, как у ТЧ."""
+        root, exe = runtime(self.tmp.name, "olr-3.0")
+        self.assertTrue(exe.endswith("XR_3DA.exe"))
+        for r, flag in (("r1", None), ("r2a", "-r2a"), ("r2", "-r2")):
+            args, cwd, appdata = session.host_command(cfg("olr-3.0", exe, r), 47031)
+            self.assertEqual(cwd, root)
+            self.assertEqual(appdata, os.path.join(root, "appdata"))
+            if flag:
+                self.assertIn(flag, args)
+            else:
+                self.assertFalse([a for a in args if a.startswith("-r2")])
+        for r in ("r2.5", "r3", "r4"):
+            with self.assertRaises(client.XrbError):
+                session.host_command(cfg("olr-3.0", exe, r), 47032)
+
     def test_cs_ignores_soc_game_root(self):
         root, exe = runtime(self.tmp.name, "cs-1.5")
         c = cfg("cs-1.5", exe, "r3")

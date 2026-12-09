@@ -55,10 +55,15 @@ RENDERERS = {
     "openxray": ("r2a", "r2", "r2.5", "r3", "r4", "rgl"),
     # Lost Alpha (движок 2014 г. на базе ТЧ): R1, R2a, R2 (DX9) и R3 (DX10); R2.5 нет
     "lost-alpha": ("r1", "r2a", "r2", "r3"),
+    # Oblivion Lost Remake (движок OLR на X-Ray 1.0): R1, R2a, R2 (DX9), выбор — как у ТЧ
+    "olr-3.0": ("r1", "r2a", "r2"),
 }
 
+# профили на движке ТЧ: R2 выбирается ключом -r2/-r2a, модели — форматом ТЧ (без жёсткого скелета ЧН/ЗП)
+SOC_FAMILY = ("soc-1.0", "olr-3.0")
+
 # имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
-EXE_NAMES = {"lost-alpha": "XR_3DA.exe"}
+EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe"}
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -102,7 +107,8 @@ def host_command(cfg, port):
     ЧН: только runtime/cs-1.5 (fsgame.ltx из build.ps1 указывает на архивы установленной игры).
     ЗП: только runtime/cop-1.6 (gamedata из build.ps1: ресурсы игры + оригинальные шейдеры 1.6.02).
     OpenXRay: только runtime/openxray (данные ЗП ссылками, шейдеры и конфиги OpenXRay).
-    Lost Alpha: только runtime/lost-alpha (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1)."""
+    Lost Alpha: только runtime/lost-alpha (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
+    OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх)."""
     if cfg.profile not in RENDERERS:
         raise client.XrbError("profile %s is not supported yet", cfg.profile)
     if cfg.renderer not in RENDERERS[cfg.profile]:
@@ -126,8 +132,8 @@ def host_command(cfg, port):
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):
             raise client.XrbError("%s not found: host not built by build.ps1? Set the game folder", os.path.join(cwd, "fsgame.ltx"))
         appdata = os.path.join(cwd, "appdata")
-    if cfg.profile == "soc-1.0":
-        # ТЧ выбирает R2 ключом командной строки; ЧН — только консольной командой renderer из user.ltx
+    if cfg.profile in SOC_FAMILY:
+        # ТЧ (и OLR) выбирает R2 ключом командной строки; ЧН — только консольной командой renderer из user.ltx
         if cfg.renderer == "r2":
             args.append("-r2")
         elif cfg.renderer == "r2a":

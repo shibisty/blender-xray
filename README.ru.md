@@ -25,7 +25,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | Зов Припяти 1.6.02 (`OpenXRay/xray-16` @ `8030188`: утёкшие исходники + перевод OpenXRay на VS2013; шейдеры @ `0d00ac8`) | R1, R2a, R2, R2.5, R3, R4 (DX11) | `hosts/cop-1.6` ([заметки](doc/cop-1.6.md)) | **работает** на R2: вьюпорт, F12, запечённый HEMI; R4 ещё не подтверждён; F12 на R1 даёт серый кадр |
 | OpenXRay (`OpenXRay/xray-16` `dev` @ `e973013`, x64) | R2a, R2, R2.5, R3, R4 (DX11), OpenGL | `hosts/openxray` ([заметки](doc/openxray.md)) | **работает**: R4 и OpenGL (`build.bat -Exhibit openxray`, после cop-1.6) |
 | Lost Alpha 2014 (`LVutner/LostAlpha_Engine` @ `950d413`) | R1, R2a, R2, R3 (DX10) | `hosts/lost-alpha` ([заметки](doc/lost-alpha.md)) | код написан, ждёт первой сборки (`build.bat -Exhibit lost-alpha -LaGame <игра>`) |
-| OLR 3.0 | … | — | позже |
+| Движок Oblivion Lost Remake (`OLR-xray/OLR-3.0` @ `2905fbd`, «stable release 25.01.2016») | R1, R2a, R2 (DX9) | `hosts/olr-3.0` ([заметки](doc/olr-3.0.md)) | код написан, ждёт первой сборки (`build.bat -Exhibit olr-3.0 -OlrGame <игра>`) |
 | Билды X-Ray 1.0 времён разработки 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | планируется, [по билдам](#билды-x-ray-10-времён-разработки-план) |
 
 ## Билды X-Ray 1.0 времён разработки (план)
@@ -136,7 +136,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray`, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0`, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты

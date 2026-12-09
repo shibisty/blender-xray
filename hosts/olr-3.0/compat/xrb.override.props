@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключается ко всем проектам дерева OLR через /p:ForceImportAfterCppTargets (build.ps1). Файлы проектов не меняем.
+     Только настройки сборки на новом MSVC (VS2022+), без изменения исходного кода (как у ЧН/ЗП/LA):
+     - библиотеки импорта: в проектах — x:\libraries (дерево собиралось с диска X: через subst) — переносим в
+       <корень дерева>\libraries (там же лежат собранные OLR lua5.1.lib, luabind.lib, libogg/theora/vorbis);
+     - DirectX SDK June 2010 первым в путях (как у остальных экспонатов: D3DX9_43 есть в NuGet и в рантайме
+       DirectX; SDK дерева — февраль 2007 г., d3dx9_34.dll); $(DXSDK_DIR) задаёт build.ps1;
+     - без листингов .asm и без /GL + /LTCG; C++14; hash_map/hash_set/typeinfo.h/_Construct — compat\include;
+     - без /Gm, с /MP; предупреждения не ошибки; legacy_stdio_definitions.lib, без SAFESEH и LIBCMT. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <XrbCompatInclude>$(MSBuildThisFileDirectory)include</XrbCompatInclude>
+    <IncludePath Condition="'$(DXSDK_DIR)'!=''">$(DXSDK_DIR)Include;$(IncludePath)</IncludePath>
+    <LibraryPath Condition="'$(DXSDK_DIR)'!=''">$(DXSDK_DIR)Lib\x86;$(LibraryPath)</LibraryPath>
+    <LibraryPath Condition="'$(XrbOlrRoot)'!=''">$(LibraryPath);$(XrbOlrRoot)libraries</LibraryPath>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AssemblerOutput>NoListing</AssemblerOutput>
+      <AssemblerListingLocation></AssemblerListingLocation>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
+      <MinimalRebuild>false</MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PreprocessorDefinitions>_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_WINSOCK_DEPRECATED_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <ImportLibrary Condition="'$(XrbOlrRoot)'!='' And '$(MSBuildProjectName)'!='xrBridgeGame'">$(XrbOlrRoot)libraries\$(TargetName).lib</ImportLibrary>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+      <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
+      <AdditionalDependencies>%(AdditionalDependencies);legacy_stdio_definitions.lib</AdditionalDependencies>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries);libcmt.lib</IgnoreSpecificDefaultLibraries>
+      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+    </Link>
+    <Midl>
+      <TypeLibraryName>$(IntDir)$(ProjectName).tlb</TypeLibraryName>
+    </Midl>
+    <Lib>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
+  </ItemDefinitionGroup>
+  <Target Name="XrbCompileOverrides" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile>
+        <AssemblerOutput>NoListing</AssemblerOutput>
+        <AssemblerListingLocation></AssemblerListingLocation>
+        <WholeProgramOptimization>false</WholeProgramOptimization>
+        <MinimalRebuild>false</MinimalRebuild>
+        <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+        <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+</Project>
