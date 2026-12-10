@@ -72,7 +72,7 @@ What the archive shows:
 | 1558 ² | 2003-10-06 | [`build-1558`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1558) | R1, R2 as DLLs (DX9) | ✅ 886 | planned |
 | 1569 ² | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 as DLLs (DX9) | ✅ 618 | planned |
 | 1580 ² | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 as DLLs (DX9) | ✅ 867 | planned |
-| 1610 | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 as DLLs (DX9) | — | planned |
+| 1610 ² | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 as DLLs (DX9) | ✅ 1517 | planned |
 | 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 as DLLs (DX9) | — | planned |
 | 1623 | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 as DLLs (DX9) | — | planned |
 | 1629 | 2003-12-16 | [`build-1629`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1629) | R1, R2 as DLLs (DX9) | — | planned |
@@ -128,7 +128,7 @@ an older R2 DLL from 11 July. For 1510 the archive holds only binaries of the ne
 the last check-in before the logged run of 1510, an upper bound. 1512 is the last check-in before its link at
 11:20 UTC. The binaries in the 1537 archive are the 1569 build with the date in xrCore.dll overwritten, so the 1537 tag stays on
 the last check-in of 15 September as an upper bound. 1558 matches its xrGame.dll (09:37 UTC): the tag is the last
-check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds.
+check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610 is the last check-in before the first one missing from its binaries.
 
 ## What works
 
