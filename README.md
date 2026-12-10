@@ -65,7 +65,7 @@ What the archive shows:
 | 1465 | 2003-03-05 | [`build-1465`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1465) | R1 inside the exe (**DX9**, first), `xrCore.dll` | ✅ 2974 | planned |
 | 1469 ² | 2003-05-09 | [`build-1469`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1469) | R1, R2 as DLLs (DX9) | ✅ 2616 | planned |
 | 1472 ² | 2003-05-12 | [`build-1472`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1472) | R1, R2 as DLLs (DX9) | ✅ 198 | planned |
-| 1475 | 2003-07-15 | [`build-1475`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1475) | R1, R2 as DLLs (DX9) | — | planned |
+| 1475 ² | 2003-07-15 | [`build-1475`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1475) | R1, R2 as DLLs (DX9) | ✅ 1879 | planned |
 | 1510 | 2003-08-19 | [`build-1510`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1510) | R1, R2 as DLLs (DX9) | — | planned |
 | 1512 | 2003-08-21 | [`build-1512`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1512) | R1, R2 as DLLs (DX9) | — | planned |
 | 1537 | 2003-09-15 | [`build-1537`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1537) | R1, R2 as DLLs (DX9) | — | planned |
@@ -123,7 +123,8 @@ from 749 to 2945, so the dates are authoritative and the table is in date order.
 12:08 UTC while the day's last check-in is 17:50; the 1265 exe still contains strings removed at 07:58 although
 it was linked at 08:04 UTC. This build also shows that the commit dates are UTC. 1469 was built from sources
 taken between 10:06 and 10:58 (strings of later check-ins are missing); for 1472 two archives hold the day build
-of 12 May, whose R2 DLL was relinked at 12:04, and one holds a night build of 11→12 May.
+of 12 May, whose R2 DLL was relinked at 12:04, and one holds a night build of 11→12 May. 1475 was built from sources taken between 05:54 and 07:49 and ships
+an older R2 DLL from 11 July.
 
 ## What works
 
