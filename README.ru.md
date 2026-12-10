@@ -65,7 +65,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1469 ² | 2003-05-09 | [`build-1469`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1469) | R1, R2 — DLL (DX9) | ✅ 2616 | планируется |
 | 1472 ² | 2003-05-12 | [`build-1472`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1472) | R1, R2 — DLL (DX9) | ✅ 198 | планируется |
 | 1475 ² | 2003-07-15 | [`build-1475`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1475) | R1, R2 — DLL (DX9) | ✅ 1879 | планируется |
-| 1510 | 2003-08-19 | [`build-1510`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1510) | R1, R2 — DLL (DX9) | — | планируется |
+| 1510 ² | 2003-08-19 | [`build-1510`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1510) | R1, R2 — DLL (DX9) | ✅ 1039 | планируется |
 | 1512 | 2003-08-21 | [`build-1512`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1512) | R1, R2 — DLL (DX9) | — | планируется |
 | 1537 | 2003-09-15 | [`build-1537`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1537) | R1, R2 — DLL (DX9) | — | планируется |
 | 1558 | 2003-10-06 | [`build-1558`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1558) | R1, R2 — DLL (DX9) | — | планируется |
@@ -123,7 +123,8 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 Этот же билд показывает, что даты коммитов — UTC. 1469 собран из исходников, взятых между 10:06 и 10:58 (строк
 более поздних check-in'ов в нём нет); для 1472 два архива содержат дневную сборку 12 мая, DLL R2 которой
 пересобрана в 12:04, а один — ночную сборку 11→12 мая. 1475 собран из исходников, взятых между 05:54 и 07:49, а DLL R2 в нём
-старая, от 11 июля.
+старая, от 11 июля. Для 1510 в архиве только бинарники следующего дня (билд 1511); тег стоит на последнем
+check-in'е перед записанным в логе запуском 1510 — это верхняя граница.
 
 ## Что работает
 
