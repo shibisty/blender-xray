@@ -25,7 +25,12 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | Зов Припяти 1.6.02 (`OpenXRay/xray-16` @ `8030188`: утёкшие исходники + перевод OpenXRay на VS2013; шейдеры @ `0d00ac8`) | R1, R2a, R2, R2.5, R3, R4 (DX11) | `hosts/cop-1.6` ([заметки](doc/cop-1.6.md)) | **работает** на R2: вьюпорт, F12, запечённый HEMI; R4 ещё не подтверждён; F12 на R1 даёт серый кадр |
 | OpenXRay (`OpenXRay/xray-16` `dev` @ `e973013`, x64) | R2a, R2, R2.5, R3, R4 (DX11), OpenGL | `hosts/openxray` ([заметки](doc/openxray.md)) | **работает**: R4 и OpenGL (`build.bat -Exhibit openxray`, после cop-1.6) |
 | Lost Alpha 2014 (`LVutner/LostAlpha_Engine` @ `950d413`) | R1, R2a, R2, R3 (DX10) | `hosts/lost-alpha` ([заметки](doc/lost-alpha.md)) | код написан, ждёт первой сборки (`build.bat -Exhibit lost-alpha -LaGame <игра>`) |
+| Lost Alpha DC (`xrLil-Batya/lost-alpha-dc-sources-master` @ `fbb61af`, выложенные исходники Developer's Cut) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | планируется |
 | Движок Oblivion Lost Remake (`OLR-xray/OLR-3.0` @ `2905fbd`, «stable release 25.01.2016») | R1, R2a, R2 (DX9) | `hosts/olr-3.0` ([заметки](doc/olr-3.0.md)) | код написан, ждёт первой сборки (`build.bat -Exhibit olr-3.0 -OlrGame <игра>`) |
+| Движок Oblivion Lost Remake 2.5 | R1, R2a, R2 (DX9), предположительно: основа — ТЧ | — | планируется: открытых исходников движка пока не нашли (`OLR-xray/XRay-NEW` — более поздняя основа ТЧ 1.0007, не 2.5) |
+| OGSR Engine (`OGSR/OGSR-Engine` `main` @ `68fbac8`, x64; Тень Чернобыля) | R4 (DX11) | — | планируется |
+| X-Ray Monolith, движок Anomaly (`themrdemonized/xray-monolith` `all-in-one-vs2022-wpo` @ `6082a14`) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | планируется |
+| IXRay 1.6 STCoP (`ixray-team/ixray-1.6-stcop` `default` @ `6d39b1e`, x64; данные ТЧ, ЧН, ЗП и CoC) | R1, R2a, R2 (DX9), R4 (DX11) | — | планируется |
 | Билды X-Ray 1.0 времён разработки 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | планируется, [по билдам](#билды-x-ray-10-времён-разработки-план) |
 
 ## Билды X-Ray 1.0 времён разработки (план)

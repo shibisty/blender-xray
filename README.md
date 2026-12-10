@@ -25,7 +25,12 @@ Protocol: [doc/protocol.md](doc/protocol.md).
 | Call of Pripyat 1.6.02 (`OpenXRay/xray-16` @ `8030188`: leaked sources + OpenXRay VS2013 migration; shaders @ `0d00ac8`) | R1, R2a, R2, R2.5, R3, R4 (DX11) | `hosts/cop-1.6` ([notes](doc/cop-1.6.md)) | **works** on R2: viewport, F12, baked HEMI; R4 not confirmed yet; F12 on R1 returns a gray frame |
 | OpenXRay (`OpenXRay/xray-16` `dev` @ `e973013`, x64) | R2a, R2, R2.5, R3, R4 (DX11), OpenGL | `hosts/openxray` ([notes](doc/openxray.md)) | **works**: R4 and OpenGL (`build.bat -Exhibit openxray`, after cop-1.6) |
 | Lost Alpha 2014 engine (`LVutner/LostAlpha_Engine` @ `950d413`) | R1, R2a, R2, R3 (DX10) | `hosts/lost-alpha` ([notes](doc/lost-alpha.md)) | code written, first build pending (`build.bat -Exhibit lost-alpha -LaGame <game>`) |
+| Lost Alpha DC engine (`xrLil-Batya/lost-alpha-dc-sources-master` @ `fbb61af`, upload of the Developer's Cut sources) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | planned |
 | Oblivion Lost Remake engine (`OLR-xray/OLR-3.0` @ `2905fbd`, «stable release 25.01.2016») | R1, R2a, R2 (DX9) | `hosts/olr-3.0` ([notes](doc/olr-3.0.md)) | code written, first build pending (`build.bat -Exhibit olr-3.0 -OlrGame <game>`) |
+| Oblivion Lost Remake 2.5 engine | R1, R2a, R2 (DX9), presumably: Shadow of Chernobyl base | — | planned: no public engine sources found yet (`OLR-xray/XRay-NEW` is a later SoC 1.0007 base, not 2.5) |
+| OGSR Engine (`OGSR/OGSR-Engine` `main` @ `68fbac8`, x64; Shadow of Chernobyl) | R4 (DX11) | — | planned |
+| X-Ray Monolith, the Anomaly engine (`themrdemonized/xray-monolith` `all-in-one-vs2022-wpo` @ `6082a14`) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | planned |
+| IXRay 1.6 STCoP (`ixray-team/ixray-1.6-stcop` `default` @ `6d39b1e`, x64; SoC, CS, CoP and CoC data) | R1, R2a, R2 (DX9), R4 (DX11) | — | planned |
 | X-Ray 1.0 development builds 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | planned, [by build](#x-ray-10-development-builds-planned) |
 
 ## X-Ray 1.0 development builds (planned)
