@@ -31,6 +31,8 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | OGSR Engine (`OGSR/OGSR-Engine` `main` @ `68fbac8`, x64; Тень Чернобыля) | R4 (DX11) | — | планируется |
 | X-Ray Monolith, движок Anomaly (`themrdemonized/xray-monolith` `all-in-one-vs2022-wpo` @ `6082a14`) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | планируется |
 | IXRay 1.6 STCoP (`ixray-team/ixray-1.6-stcop` `default` @ `6d39b1e`, x64; данные ТЧ, ЧН, ЗП и CoC) | R1, R2a, R2 (DX9), R4 (DX11) | — | планируется |
+| X-Ray 2.0, S.T.A.L.K.E.R. 2 (2011, отменён) — код рендера из `bazik210/xray_2` `loxotron` @ `053030f` (восстановление утёкших исходников; оригинал: `tyabus/xray-2.0`, билд 661) | DX11 Light Pre-Pass (`render/core/dx11`), DX9 | — | планируется: HLSL-шейдеров в утёкших исходниках нет — найти или взять из Vostok |
+| Vostok, движок Survarium (потомок X-Ray 2.0; декомпиляция `srp-survarium/vostok` `v0.10b` @ `2abd75e`, рендер совпадает на 95%) | DX11 | — | планируется: единственная линия X-Ray 2.0 с исходниками шейдеров (`resources/sources/shaders`) |
 | Билды X-Ray 1.0 времён разработки 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | планируется, [по билдам](#билды-x-ray-10-времён-разработки-план) |
 
 ## Билды X-Ray 1.0 времён разработки (план)
