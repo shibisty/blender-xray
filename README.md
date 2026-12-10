@@ -47,9 +47,9 @@ One build = one exhibit `build-<N>` (submodule pinned to that tag), same bridge 
 What the archive shows:
 - **DX8** until 21.02.2003, when `xr_3da/stdafx.h` switches from `d3d8.h` to `d3d9.h`; build 1465 (05.03.2003)
   is the first DirectX 9 build and the first with `xrCore.dll`;
-- the renderer lives **inside the exe** (`FStaticRender`) until April 2003; from mid-April 2003 it is split into
-  **`xrRender_R1`** and **`xrRender_R2`** DLLs (R2 = the deferred renderer, prototyped since December 2002 in
-  `TestBed/xray2render`);
+- the renderer lives **inside the exe** (`FStaticRender`) until spring 2003: `xrRender_R1` is split out on
+  27.03.2003 and `xrRender_R2` (the deferred renderer, prototyped since December 2002 in `TestBed/xray2render`)
+  is created on 01.04.2003 and chosen with `-r2`; build 1469 (09.05.2003) is the first with both DLLs;
 - builds 749, 756, 788 (2001) predate the archive (no sources); 3120 (19.08.2007) and later are after it.
 
 | Build | xrCore build date | Tag in `shibisty/xray-vss-archive` | Renderer | Commits described | Status |
@@ -63,8 +63,8 @@ What the archive shows:
 | 1233 ² | 2002-11-15 | [`build-1233`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1233) | R1 inside the exe (DX8) | ✅ 134 | planned |
 | 1265 ² | 2002-12-17 | [`build-1265`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1265) | R1 inside the exe (DX8) | ✅ 1273 | planned |
 | 1465 | 2003-03-05 | [`build-1465`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1465) | R1 inside the exe (**DX9**, first), `xrCore.dll` | ✅ 2974 | planned |
-| 1469 | 2003-05-09 | [`build-1469`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1469) | R1, R2 as DLLs (DX9) | — | planned |
-| 1472 | 2003-05-12 | [`build-1472`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1472) | R1, R2 as DLLs (DX9) | — | planned |
+| 1469 ² | 2003-05-09 | [`build-1469`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1469) | R1, R2 as DLLs (DX9) | ✅ 2616 | planned |
+| 1472 ² | 2003-05-12 | [`build-1472`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1472) | R1, R2 as DLLs (DX9) | ✅ 198 | planned |
 | 1475 | 2003-07-15 | [`build-1475`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1475) | R1, R2 as DLLs (DX9) | — | planned |
 | 1510 | 2003-08-19 | [`build-1510`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1510) | R1, R2 as DLLs (DX9) | — | planned |
 | 1512 | 2003-08-21 | [`build-1512`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1512) | R1, R2 as DLLs (DX9) | — | planned |
@@ -121,7 +121,9 @@ whose number is lower than that of the build before it. The formula reproduces e
 from 749 to 2945, so the dates are authoritative and the table is in date order.
 ² the tag was moved from the last commit of the day to the last commit before the build: 1233 was linked at
 12:08 UTC while the day's last check-in is 17:50; the 1265 exe still contains strings removed at 07:58 although
-it was linked at 08:04 UTC. This build also shows that the commit dates are UTC.
+it was linked at 08:04 UTC. This build also shows that the commit dates are UTC. 1469 was built from sources
+taken between 10:06 and 10:58 (strings of later check-ins are missing); for 1472 two archives hold the day build
+of 12 May, whose R2 DLL was relinked at 12:04, and one holds a night build of 11→12 May.
 
 ## What works
 
