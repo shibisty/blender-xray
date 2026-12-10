@@ -69,8 +69,8 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1512 ² | 2003-08-21 | [`build-1512`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1512) | R1, R2 — DLL (DX9) | ✅ 80 | планируется |
 | 1537 ² | 2003-09-15 | [`build-1537`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1537) | R1, R2 — DLL (DX9) | ✅ 791 | планируется |
 | 1558 ² | 2003-10-06 | [`build-1558`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1558) | R1, R2 — DLL (DX9) | ✅ 886 | планируется |
-| 1569 | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 — DLL (DX9) | — | планируется |
-| 1580 | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 — DLL (DX9) | — | планируется |
+| 1569 ² | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 — DLL (DX9) | ✅ 618 | планируется |
+| 1580 ² | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 — DLL (DX9) | ✅ 867 | планируется |
 | 1610 | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 — DLL (DX9) | — | планируется |
 | 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 — DLL (DX9) | — | планируется |
 | 1623 | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 — DLL (DX9) | — | планируется |
@@ -125,9 +125,9 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 пересобрана в 12:04, а один — ночную сборку 11→12 мая. 1475 собран из исходников, взятых между 05:54 и 07:49, а DLL R2 в нём
 старая, от 11 июля. Для 1510 в архиве только бинарники следующего дня (билд 1511); тег стоит на последнем
 check-in'е перед записанным в логе запуском 1510 — это верхняя граница. 1512 — последний check-in перед
-линковкой в 11:20 UTC. Бинарники в архиве 1537 — сборка середины октября со старой пометкой, поэтому тег 1537
+линковкой в 11:20 UTC. Бинарники в архиве 1537 — это сборка 1569 с переписанной датой в xrCore.dll, поэтому тег 1537
 остаётся на последнем check-in'е 15 сентября как верхняя граница. 1558 сверен по xrGame.dll (09:37 UTC): тег — последний
-check-in перед первым, которого в нём нет.
+check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка.
 
 ## Что работает
 

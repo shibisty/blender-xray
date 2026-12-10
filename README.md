@@ -70,8 +70,8 @@ What the archive shows:
 | 1512 ² | 2003-08-21 | [`build-1512`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1512) | R1, R2 as DLLs (DX9) | ✅ 80 | planned |
 | 1537 ² | 2003-09-15 | [`build-1537`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1537) | R1, R2 as DLLs (DX9) | ✅ 791 | planned |
 | 1558 ² | 2003-10-06 | [`build-1558`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1558) | R1, R2 as DLLs (DX9) | ✅ 886 | planned |
-| 1569 | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 as DLLs (DX9) | — | planned |
-| 1580 | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 as DLLs (DX9) | — | planned |
+| 1569 ² | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 as DLLs (DX9) | ✅ 618 | planned |
+| 1580 ² | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 as DLLs (DX9) | ✅ 867 | planned |
 | 1610 | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 as DLLs (DX9) | — | planned |
 | 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 as DLLs (DX9) | — | planned |
 | 1623 | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 as DLLs (DX9) | — | planned |
@@ -126,9 +126,9 @@ taken between 10:06 and 10:58 (strings of later check-ins are missing); for 1472
 of 12 May, whose R2 DLL was relinked at 12:04, and one holds a night build of 11→12 May. 1475 was built from sources taken between 05:54 and 07:49 and ships
 an older R2 DLL from 11 July. For 1510 the archive holds only binaries of the next day (build 1511); the tag is
 the last check-in before the logged run of 1510, an upper bound. 1512 is the last check-in before its link at
-11:20 UTC. The binaries in the 1537 archive are a mid-October build with a stale label, so the 1537 tag stays on
+11:20 UTC. The binaries in the 1537 archive are the 1569 build with the date in xrCore.dll overwritten, so the 1537 tag stays on
 the last check-in of 15 September as an upper bound. 1558 matches its xrGame.dll (09:37 UTC): the tag is the last
-check-in before the first one missing from it.
+check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds.
 
 ## What works
 
