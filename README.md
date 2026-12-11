@@ -93,8 +93,8 @@ What the archive shows:
 | 1849 ² | 2004-02-24 | [`build-1849`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1849) | R1, R2 as DLLs (DX9) | ✅ 352 | planned |
 | 1833 ¹ ² | 2004-05-08 | [`build-1833`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1833) | R1, R2 as DLLs (DX9) | ✅ 5150 | planned |
 | 1842 | 2004-06-17 | [`build-1842`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1842) | R1, R2 as DLLs (DX9) | ✅ 2313 | planned |
-| 1850 | 2004-06-25 | [`build-1850`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1850) | R1, R2 as DLLs (DX9) | — | planned |
-| 1865 | 2004-08-09 | [`build-1865`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1865) | R1, R2 as DLLs (DX9) | — | planned |
+| 1850 ² | 2004-06-25 | [`build-1850`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1850) | R1, R2 as DLLs (DX9) | ✅ 563 | planned |
+| 1865 | 2004-08-09 | [`build-1865`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1865) | R1, R2 as DLLs (DX9) | ✅ 2929 | planned |
 | 1893 | 2004-09-06 | [`build-1893`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1893) | R1, R2 as DLLs (DX9) | — | planned |
 | 1902 | 2004-09-15 | [`build-1902`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1902) | R1, R2 as DLLs (DX9) | — | planned |
 | 1911 | 2004-09-24 | [`build-1911`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1911) | R1, R2 as DLLs (DX9) | — | planned |
@@ -135,7 +135,7 @@ an older R2 DLL from 11 July. For 1510 the archive holds only binaries of the ne
 the last check-in before the logged run of 1510, an upper bound. 1512 is the last check-in before its link at
 11:20 UTC. The binaries in the 1537 archive are the 1569 build with the date in xrCore.dll overwritten, so the 1537 tag stays on
 the last check-in of 15 September as an upper bound. 1558 matches its xrGame.dll (09:37 UTC): the tag is the last
-check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610 is the last check-in before the first one missing from its binaries; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849 and 1833 are the last check-ins before their core links (for 1834 and 1849, the later of two links).
+check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610 is the last check-in before the first one missing from its binaries; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833 and 1850 are the last check-ins before their core links (for 1834 and 1849, the later of two links).
 
 ## What works
 
