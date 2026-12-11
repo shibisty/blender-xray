@@ -96,11 +96,11 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1865 | 2004-08-09 | [`build-1865`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1865) | R1, R2 — DLL (DX9) | ✅ 2929 | планируется |
 | 1893 ² | 2004-09-06 | [`build-1893`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1893) | R1, R2 — DLL (DX9) | ✅ 1695 | планируется |
 | 1902 | 2004-09-15 | [`build-1902`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1902) | R1, R2 — DLL (DX9) | ✅ 1274 | планируется |
-| 1911 | 2004-09-24 | [`build-1911`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1911) | R1, R2 — DLL (DX9) | — | планируется |
-| 1917 | 2004-09-30 | [`build-1917`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1917) | R1, R2 — DLL (DX9) | — | планируется |
-| 1925 | 2004-10-08 | [`build-1925`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1925) | R1, R2 — DLL (DX9) | — | планируется |
-| 1935 | 2004-10-18 | [`build-1935`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1935) | R1, R2 — DLL (DX9) | — | планируется |
-| 1936 | 2004-10-19 | [`build-1936`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1936) | R1, R2 — DLL (DX9) | — | планируется |
+| 1911 ² | 2004-09-24 | [`build-1911`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1911) | R1, R2 — DLL (DX9) | ✅ 710 | планируется |
+| 1917 ² | 2004-09-30 | [`build-1917`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1917) | R1, R2 — DLL (DX9) | ✅ 448 | планируется |
+| 1925 ² | 2004-10-08 | [`build-1925`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1925) | R1, R2 — DLL (DX9) | ✅ 637 | планируется |
+| 1935 ² | 2004-10-18 | [`build-1935`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1935) | R1, R2 — DLL (DX9) | ✅ 676 | планируется |
+| 1936 | 2004-10-19 | [`build-1936`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1936) | R1, R2 — DLL (DX9) | ✅ 145 | планируется |
 | 1964 | 2004-11-16 | [`build-1964`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1964) | R1, R2 — DLL (DX9) | — | планируется |
 | 1971 | 2004-11-23 | [`build-1971`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1971) | R1, R2 — DLL (DX9) | — | планируется |
 | 1994 | 2004-12-16 | [`build-1994`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1994) | R1, R2 — DLL (DX9) | — | планируется |
@@ -134,7 +134,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 check-in'е перед записанным в логе запуском 1510 — это верхняя граница. 1512 — последний check-in перед
 линковкой в 11:20 UTC. Бинарники в архиве 1537 — это сборка 1569 с переписанной датой в xrCore.dll, поэтому тег 1537
 остаётся на последнем check-in'е 15 сентября как верхняя граница. 1558 сверен по xrGame.dll (09:37 UTC): тег — последний
-check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка; 1610 — последний check-in перед первым, которого нет в его бинарниках; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850 и 1893 — последние check-in'ы перед линковкой ядра (для 1834 и 1849 — перед более поздней из двух).
+check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка; 1610 — последний check-in перед первым, которого нет в его бинарниках; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925 и 1935 — последние check-in'ы перед линковкой ядра (для 1834 и 1849 — перед более поздней из двух).
 
 ## Что работает
 
