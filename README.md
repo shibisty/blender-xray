@@ -68,7 +68,8 @@ What the archive shows:
 | 1154 | 2002-08-28 | [`build-1154`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1154) | R1 inside the exe (DX8) | ✅ 2106 | planned |
 | 1230 | 2002-11-12 | [`build-1230`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1230) | R1 inside the exe (DX8) | ✅ 1800 | planned |
 | 1233 ² | 2002-11-15 | [`build-1233`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1233) | R1 inside the exe (DX8) | ✅ 134 | planned |
-| 1265 ² | 2002-12-17 | [`build-1265`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1265) | R1 inside the exe (DX8) | ✅ 1273 | planned |
+| 1254 | 2002-12-06 | [`build-1254`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1254) | R1 inside the exe (DX8) | ✅ 946 | planned |
+| 1265 ² | 2002-12-17 | [`build-1265`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1265) | R1 inside the exe (DX8) | ✅ 327 | planned |
 | 1465 | 2003-03-05 | [`build-1465`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1465) | R1 inside the exe (**DX9**, first), `xrCore.dll` | ✅ 2974 | planned |
 | 1469 ² | 2003-05-09 | [`build-1469`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1469) | R1, R2 as DLLs (DX9) | ✅ 2616 | planned |
 | 1472 ² | 2003-05-12 | [`build-1472`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1472) | R1, R2 as DLLs (DX9) | ✅ 198 | planned |
@@ -92,7 +93,8 @@ What the archive shows:
 | 1844 ² | 2004-02-19 | [`build-1844`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1844) | R1, R2 as DLLs (DX9) | ✅ 978 | planned |
 | 1849 ² | 2004-02-24 | [`build-1849`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1849) | R1, R2 as DLLs (DX9) | ✅ 352 | planned |
 | 1833 ¹ ² | 2004-05-08 | [`build-1833`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1833) | R1, R2 as DLLs (DX9) | ✅ 5150 | planned |
-| 1842 | 2004-06-17 | [`build-1842`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1842) | R1, R2 as DLLs (DX9) | ✅ 2313 | planned |
+| 1834 (May) ² | 2004-05-09 | [`build-1834-may`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1834-may) | R1, R2 as DLLs (DX9) | ✅ 106 | planned |
+| 1842 | 2004-06-17 | [`build-1842`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1842) | R1, R2 as DLLs (DX9) | ✅ 2207 | planned |
 | 1850 ² | 2004-06-25 | [`build-1850`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1850) | R1, R2 as DLLs (DX9) | ✅ 563 | planned |
 | 1865 | 2004-08-09 | [`build-1865`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1865) | R1, R2 as DLLs (DX9) | ✅ 2929 | planned |
 | 1893 ² | 2004-09-06 | [`build-1893`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1893) | R1, R2 as DLLs (DX9) | ✅ 1695 | planned |
@@ -111,21 +113,23 @@ What the archive shows:
 | 2205 ¹ | 2005-04-15 | [`build-2205`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2205) | R1, R2 as DLLs (DX9) | ✅ 5963 | planned |
 | 2215 ² | 2005-04-25 | [`build-2215`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2215) | R1, R2 as DLLs (DX9) | ✅ 349 | planned |
 | 2217 ² | 2005-07-27 | [`build-2217`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2217) | R1, R2 as DLLs (DX9) | ✅ 4756 | planned |
-| 2232 | 2005-08-11 | [`build-2232`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2232) | R1, R2 as DLLs (DX9) | — | planned |
-| 2307 | 2005-10-25 | [`build-2307`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2307) | R1, R2 as DLLs (DX9) | — | planned |
+| 2232 ² | 2005-08-11 | [`build-2232`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2232) | R1, R2 as DLLs (DX9) | ✅ 1096 | planned |
+| 2307 ² | 2005-10-25 | [`build-2307`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2307) | R1, R2 as DLLs (DX9) | ✅ 4082 | planned |
 | 2571 | 2006-03-16 | [`build-2571`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2571) | R1, R2 as DLLs (DX9) | — | planned |
 | 2559 ¹ | 2006-05-04 | [`build-2559`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2559) | R1, R2 as DLLs (DX9) | — | planned |
 | 2588 | 2006-08-02 | [`build-2588`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2588) | R1, R2 as DLLs (DX9) | — | planned |
+| 2590 | 2006-08-04 | [`build-2590`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2590) | R1, R2 as DLLs (DX9) | — | planned |
 | 2604 | 2006-08-18 | [`build-2604`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2604) | R1, R2 as DLLs (DX9) | — | planned |
 | 2607 | 2006-08-21 | [`build-2607`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2607) | R1, R2 as DLLs (DX9) | — | planned |
 | 2945 | 2007-01-25 | [`build-2945`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2945) | R1, R2 as DLLs (DX9) | — | planned |
 | 2939 ¹ | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 as DLLs (DX9) | — | planned |
+| 2947 | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 as DLLs (DX9) | — | planned |
 
 ¹ build numbers are not in date order because the engine computes them from the compile date and counts days
 only from July (`xr_3da/log.cpp`: `for (mcnt=6; mcnt<mnum; mcnt++)`), so from January to June the number is just
 *day of month + (year−1999)·365*: 1 Jun 2002 gives 1096, after 1114 of 19 May. The mark is on the build
 whose number is lower than that of the build before it. The formula reproduces every build
-from 749 to 2945, so the dates are authoritative and the table is in date order.
+from 749 to 2947 and gives 1834 to both 9 February and 9 May 2004, so the dates are authoritative and the table is in date order.
 ² the tag was moved from the last commit of the day to the last commit before the build: 1233 was linked at
 12:08 UTC while the day's last check-in is 17:50; the 1265 exe still contains strings removed at 07:58 although
 it was linked at 08:04 UTC. This build also shows that the commit dates are UTC. 1469 was built from sources
@@ -135,7 +139,7 @@ an older R2 DLL from 11 July. For 1510 the archive holds only binaries of the ne
 the last check-in before the logged run of 1510, an upper bound. 1512 is the last check-in before its link at
 11:20 UTC. The binaries in the 1537 archive are the 1569 build with the date in xrCore.dll overwritten, so the 1537 tag stays on
 the last check-in of 15 September as an upper bound. 1558 matches its xrGame.dll (09:37 UTC): the tag is the last
-check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610, 2215 and 2217 are the last check-ins before the first one missing from their binaries; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212 and 2218 are the last check-ins before their core links (for 1834 and 1849, the later of two links).
+check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610, 1834 (May), 2215, 2217 and 2232 are the last check-ins before the first one missing from their binaries; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212, 2218 and 2307 are the last check-ins before their core links (for 1834 and 1849, the later of two links).
 
 ## What works
 
