@@ -90,8 +90,8 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1835 ² | 2004-02-10 | [`build-1835`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1835) | R1, R2 — DLL (DX9) | ✅ 139 | планируется |
 | 1844 ² | 2004-02-19 | [`build-1844`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1844) | R1, R2 — DLL (DX9) | ✅ 978 | планируется |
 | 1849 ² | 2004-02-24 | [`build-1849`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1849) | R1, R2 — DLL (DX9) | ✅ 352 | планируется |
-| 1833 ¹ | 2004-05-08 | [`build-1833`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1833) | R1, R2 — DLL (DX9) | — | планируется |
-| 1842 | 2004-06-17 | [`build-1842`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1842) | R1, R2 — DLL (DX9) | — | планируется |
+| 1833 ¹ ² | 2004-05-08 | [`build-1833`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1833) | R1, R2 — DLL (DX9) | ✅ 5150 | планируется |
+| 1842 | 2004-06-17 | [`build-1842`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1842) | R1, R2 — DLL (DX9) | ✅ 2313 | планируется |
 | 1850 | 2004-06-25 | [`build-1850`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1850) | R1, R2 — DLL (DX9) | — | планируется |
 | 1865 | 2004-08-09 | [`build-1865`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1865) | R1, R2 — DLL (DX9) | — | планируется |
 | 1893 | 2004-09-06 | [`build-1893`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1893) | R1, R2 — DLL (DX9) | — | планируется |
@@ -134,7 +134,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 check-in'е перед записанным в логе запуском 1510 — это верхняя граница. 1512 — последний check-in перед
 линковкой в 11:20 UTC. Бинарники в архиве 1537 — это сборка 1569 с переписанной датой в xrCore.dll, поэтому тег 1537
 остаётся на последнем check-in'е 15 сентября как верхняя граница. 1558 сверен по xrGame.dll (09:37 UTC): тег — последний
-check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка; 1610 — последний check-in перед первым, которого нет в его бинарниках; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844 и 1849 — последние check-in'ы перед линковкой ядра (для 1834 и 1849 — перед более поздней из двух).
+check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка; 1610 — последний check-in перед первым, которого нет в его бинарниках; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849 и 1833 — последние check-in'ы перед линковкой ядра (для 1834 и 1849 — перед более поздней из двух).
 
 ## Что работает
 
