@@ -44,7 +44,9 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 русском), а каждый билд ниже — тег `build-<N>`, текст которого описывает, что появилось с предыдущего билда;
 нетронутая история хранится в ветке `original/default`, методика и инструменты — в ветке
 [`museum-notes`](https://github.com/shibisty/xray-vss-archive/tree/museum-notes). Работа идёт по билдам; столбец
-«Коммиты описаны» показывает готовые сегменты.
+«Коммиты описаны» показывает готовые сегменты (✅) и размер ещё не описанных (— / N); все чекпоинты уже
+сверены с бинарниками там, где они есть. После билда 2947 в архиве ещё 109 check-in'ов VSS (до 28.06.2007),
+которые не относятся ни к одному известному билду.
 Каждый билд — бинарный билд из коллекции утёкших сборок. Его тег указывает на **последний коммит архива перед
 линковкой бинарников билда** (метка времени PE, UTC); для описанных сегментов это сверено с бинарниками (метки
 времени, `engine.log`, строки в exe/dll), для остальных пока это последний коммит в дату сборки xrCore.
@@ -114,15 +116,15 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 2217 ² | 2005-07-27 | [`build-2217`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2217) | R1, R2 — DLL (DX9) | ✅ 4756 | планируется |
 | 2232 ² | 2005-08-11 | [`build-2232`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2232) | R1, R2 — DLL (DX9) | ✅ 1096 | планируется |
 | 2307 ² | 2005-10-25 | [`build-2307`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2307) | R1, R2 — DLL (DX9) | ✅ 4082 | планируется |
-| 2571 | 2006-03-16 | [`build-2571`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2571) | R1, R2 — DLL (DX9) | — | планируется |
-| 2559 ¹ | 2006-05-04 | [`build-2559`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2559) | R1, R2 — DLL (DX9) | — | планируется |
-| 2588 | 2006-08-02 | [`build-2588`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2588) | R1, R2 — DLL (DX9) | — | планируется |
-| 2590 | 2006-08-04 | [`build-2590`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2590) | R1, R2 — DLL (DX9) | — | планируется |
-| 2604 | 2006-08-18 | [`build-2604`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2604) | R1, R2 — DLL (DX9) | — | планируется |
-| 2607 | 2006-08-21 | [`build-2607`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2607) | R1, R2 — DLL (DX9) | — | планируется |
-| 2945 | 2007-01-25 | [`build-2945`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2945) | R1, R2 — DLL (DX9) | — | планируется |
-| 2939 ¹ | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 — DLL (DX9) | — | планируется |
-| 2947 | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 — DLL (DX9) | — | планируется |
+| 2571 ² | 2006-03-16 | [`build-2571`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2571) | R1, R2 — DLL (DX9) | — / 7322 | планируется |
+| 2559 ¹ | 2006-05-04 | [`build-2559`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2559) | R1, R2 — DLL (DX9) | — / 1437 | планируется |
+| 2588 ² | 2006-08-02 | [`build-2588`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2588) | R1, R2 — DLL (DX9) | — / 2401 | планируется |
+| 2590 ² | 2006-08-04 | [`build-2590`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2590) | R1, R2 — DLL (DX9) | — / 24 | планируется |
+| 2604 ² | 2006-08-18 | [`build-2604`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2604) | R1, R2 — DLL (DX9) | — / 148 | планируется |
+| 2607 | 2006-08-21 | [`build-2607`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2607) | R1, R2 — DLL (DX9) | — / 139 | планируется |
+| 2945 ² | 2007-01-25 | [`build-2945`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2945) | R1, R2 — DLL (DX9) | — / 3417 | планируется |
+| 2939 ¹ ² | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 — DLL (DX9) | — / 450 | планируется |
+| 2947 | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 — DLL (DX9) | — / 102 | планируется |
 
 ¹ номера билдов идут не по датам: движок считает номер по дате компиляции и прибавляет дни только с июля
 (`xr_3da/log.cpp`: `for (mcnt=6; mcnt<mnum; mcnt++)`), поэтому с января по июнь номер равен *день месяца +
@@ -138,7 +140,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 check-in'е перед записанным в логе запуском 1510 — это верхняя граница. 1512 — последний check-in перед
 линковкой в 11:20 UTC. Бинарники в архиве 1537 — это сборка 1569 с переписанной датой в xrCore.dll, поэтому тег 1537
 остаётся на последнем check-in'е 15 сентября как верхняя граница. 1558 сверен по xrGame.dll (09:37 UTC): тег — последний
-check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка; 1610, 1834 (май), 2215, 2217 и 2232 — последние check-in'ы перед первым, которого нет в их бинарниках; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212, 2218 и 2307 — последние check-in'ы перед линковкой ядра (для 1834 и 1849 — перед более поздней из двух).
+check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка; 1610, 1834 (май), 2215, 2217, 2232 и 2571 — последние check-in'ы перед первым, которого нет в их бинарниках; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212, 2218, 2307, 2588, 2604 и 2939 — последние check-in'ы перед линковкой ядра (для 1834 и 1849 — перед более поздней из двух). У 2590 своего архива нет: его тег — последний check-in перед xrGame.dll, пересобранной 4 августа 2006 г. и лежащей в архиве 2588. В 2945 у DLL ядра метки PE от августа–сентября 2007 г., позже конца архива, поэтому опорой служит xrCPU_Pipe (17:34 UTC); 2939 и 2945 упакованы инсталляторами Inno Setup.
 
 ## Что работает
 
