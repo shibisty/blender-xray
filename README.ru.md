@@ -125,6 +125,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 2945 ² | 2007-01-25 | [`build-2945`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2945) | R1, R2 — DLL (DX9) | ✅ 3417 | планируется |
 | 2939 ¹ ² | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 — DLL (DX9) | ✅ 450 | планируется |
 | 2947 | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 — DLL (DX9) | ✅ 102 | планируется |
+| после 2947 (не билд) | 2007-06-28 | [`build-2947-tail`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947-tail) | движок не меняется | ✅ 109 | последний чекин VSS |
 
 ¹ номера билдов идут не по датам: движок считает номер по дате компиляции и прибавляет дни только с июля
 (`xr_3da/log.cpp`: `for (mcnt=6; mcnt<mnum; mcnt++)`), поэтому с января по июнь номер равен *день месяца +
