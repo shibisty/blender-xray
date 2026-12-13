@@ -123,9 +123,9 @@ What the archive shows:
 | 2590 ² | 2006-08-04 | [`build-2590`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2590) | R1, R2 as DLLs (DX9) | ✅ 24 | planned |
 | 2604 ² | 2006-08-18 | [`build-2604`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2604) | R1, R2 as DLLs (DX9) | ✅ 148 | planned |
 | 2607 | 2006-08-21 | [`build-2607`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2607) | R1, R2 as DLLs (DX9) | ✅ 139 | planned |
-| 2945 ² | 2007-01-25 | [`build-2945`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2945) | R1, R2 as DLLs (DX9) | — / 3417 | planned |
-| 2939 ¹ ² | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 as DLLs (DX9) | — / 450 | planned |
-| 2947 | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 as DLLs (DX9) | — / 102 | planned |
+| 2945 ² | 2007-01-25 | [`build-2945`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2945) | R1, R2 as DLLs (DX9) | ✅ 3417 | planned |
+| 2939 ¹ ² | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 as DLLs (DX9) | ✅ 450 | planned |
+| 2947 | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 as DLLs (DX9) | ✅ 102 | planned |
 
 ¹ build numbers are not in date order because the engine computes them from the compile date and counts days
 only from July (`xr_3da/log.cpp`: `for (mcnt=6; mcnt<mnum; mcnt++)`), so from January to June the number is just
