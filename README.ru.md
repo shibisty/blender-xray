@@ -116,7 +116,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 2217 ² | 2005-07-27 | [`build-2217`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2217) | R1, R2 — DLL (DX9) | ✅ 4756 | планируется |
 | 2232 ² | 2005-08-11 | [`build-2232`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2232) | R1, R2 — DLL (DX9) | ✅ 1096 | планируется |
 | 2307 ² | 2005-10-25 | [`build-2307`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2307) | R1, R2 — DLL (DX9) | ✅ 4082 | планируется |
-| 2571 ² | 2006-03-16 | [`build-2571`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2571) | R1, R2 — DLL (DX9) | — / 7322 | планируется |
+| 2571 ² | 2006-03-16 | [`build-2571`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2571) | R1, R2 — DLL (DX9) | ✅ 7322 | планируется |
 | 2559 ¹ | 2006-05-04 | [`build-2559`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2559) | R1, R2 — DLL (DX9) | — / 1437 | планируется |
 | 2588 ² | 2006-08-02 | [`build-2588`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2588) | R1, R2 — DLL (DX9) | — / 2401 | планируется |
 | 2590 ² | 2006-08-04 | [`build-2590`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2590) | R1, R2 — DLL (DX9) | — / 24 | планируется |
