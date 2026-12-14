@@ -6,10 +6,6 @@ Blender sends its scene (camera, meshes, materials, lights) to an external proce
 X-Ray engine (S.T.A.L.K.E.R.) and shows the frame rendered by the game's real renderer, in the viewport and on
 **Render → Render Image (F12)**. Each engine version is its own host; renderer code is never modified.
 
-![Amazon Lumberyard Bistro in the Blender viewport, rendered by the original X-Ray 1.0 R2 renderer](doc/images/bistro_r2_viewport.jpg)
-
-*Amazon Lumberyard Bistro in the Blender viewport, drawn by the original R2 of Shadow of Chernobyl: Blender Sun as the engine's sun, real-time R2 shadows.*
-
 ![The same Bistro corner, F12 render by the original R2 of Call of Pripyat with hemi baked into the vertices like xrLC](doc/images/bistro_cop16_r2_hemi.jpg)
 
 *The same corner on F12, Call of Pripyat 1.6 R2: the meshes are static level geometry with hemi (sky occlusion) and sun visibility baked into the vertices by the host, xrLC style ("Baked HEMI").*
