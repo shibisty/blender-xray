@@ -145,6 +145,52 @@ the last check-in before the logged run of 1510, an upper bound. 1512 is the las
 the last check-in of 15 September as an upper bound. 1558 matches its xrGame.dll (09:37 UTC): the tag is the last
 check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610, 1834 (May), 2215, 2217, 2232 and 2571 are the last check-ins before the first one missing from their binaries; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212, 2218, 2307, 2588, 2604 and 2939 are the last check-ins before their core links (for 1834 and 1849, the later of two links). 2590 has no archive of its own: its tag is the last check-in before the xrGame.dll relinked on 4 August 2006 and found in the 2588 archive. In 2945 the core DLLs carry PE stamps of August–September 2007, after the end of the archive, so its anchor is xrCPU_Pipe (17:34 UTC); 2939 and 2945 come as Inno Setup installers. 2947 is the retail 1.0000 (xrCore of 27 February 2007); its code has no C++ changes after 2939, and the uncompressed configs in its `gamedata.dba` date the content between 27 February 17:30 and 28 February 09:41 UTC, so its tag is the last check-in of 27 February. Patch 1.0001 (installer of 23 March 2007) carries configs and scripts as of 22 March 19:26 UTC, found byte-exact in its `gamedata.dbb`.
 
+### Unofficial render checkpoints (`no-*`)
+
+Not official builds: 39 dates between them where the renderer really changed, tagged at the end of the day as if a render programmer had built the engine that evening. The number comes from the same formula; where two dates give the same number, the month is added. No binaries of these dates are known.
+
+| Checkpoint | Date | Tag | Inside segment | What the renderer can do |
+|---|---|---|---|---|
+| 1102 | 2002-03-07 | [`no-1102`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1102) | build-1114 | New shader system: blenders, shaders.xr, sorted scene |
+| 1105 | 2002-04-10 | [`no-1105`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1105) | build-1114 | Render-target post-process: blur and grayscale screen passes |
+| 1125 | 2002-04-30 | [`no-1125`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1125) | build-1114 | Multi-texture blenders: lightmap, detail, env-map |
+| 1109 | 2002-06-14 | [`no-1109`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1109) | build-1154 | HOM: software occlusion culling of static geometry |
+| 1121 | 2002-07-26 | [`no-1121`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1121) | build-1154 | Projected blob shadows with blur (CLightShadows) |
+| 1139 | 2002-08-13 | [`no-1139`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1139) | build-1154 | Per-object lighting and LightProjector model shadows |
+| 1189 | 2002-10-02 | [`no-1189`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1189) | build-1230 | LOD billboards: FLOD visuals blended by distance |
+| 1212 | 2002-10-25 | [`no-1212`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1212) | build-1230 | Detail texturing and shader-based detail objects |
+| 1277 | 2002-12-29 | [`no-1277`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1277) | build-1465 | xray2render test bed: deferred G-buffer, shadow-map light |
+| 1476 | 2003-01-16 | [`no-1476`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1476) | build-1465 | Test bed: bump mapping, gloss and HDR-style bloom |
+| 1485 | 2003-02-25 | [`no-1485`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1485) | build-1465 | Engine DX9 shader pipeline: constant tables, detail shader |
+| 1488 | 2003-03-28 | [`no-1488`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1488) | build-1469 | Renderer split out into the xrRender_R1 DLL |
+| 1468-apr | 2003-04-08 | [`no-1468-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-apr) | build-1469 | Deferred R2 renderer draws a G-buffer |
+| 1479 | 2003-04-19 | [`no-1479`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1479) | build-1469 | R2: sun shadow maps and stencil-masked point lights |
+| 1490-apr | 2003-04-30 | [`no-1490-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1490-apr) | build-1469 | R2: bloom, sky pass, spot and unshadowed lights |
+| 1490-may | 2003-05-30 | [`no-1490-may`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1490-may) | build-1475 | R2: post-process anti-aliasing in the combine phase |
+| 1468-jul | 2003-07-08 | [`no-1468-jul`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-jul) | build-1475 | Lights and renderables managed by spatial database |
+| 1482 | 2003-07-22 | [`no-1482`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1482) | build-1510 | Ref-counted shader and render-target resources |
+| 1595 | 2003-11-12 | [`no-1595`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1595) | build-1610 | R1: shared dsgraph and projective spot lights |
+| 1640 | 2003-12-27 | [`no-1640`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1640) | build-1851 | R2: reworked spot/point light accumulation and culling |
+| 1834 | 2004-01-09 | [`no-1834`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1834) | build-1851 | R1: shadow-style point lights and glow interface |
+| 1844 | 2004-01-19 | [`no-1844`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1844) | build-1851 | R2: G-buffer depth decompress pass works |
+| 1849 | 2004-03-24 | [`no-1849`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1849) | build-1833 | R2 lights with occlusion queries and scissors |
+| 1828 | 2004-04-03 | [`no-1828`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1828) | build-1833 | R2 gets indirect light, material table, fast bloom |
+| 1840 | 2004-04-15 | [`no-1840`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1840) | build-1833 | R2 emissive geometry and elevation maps |
+| 1853 | 2004-04-28 | [`no-1853`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1853) | build-1833 | R2 tonemapping, skybox, distortion, shadow vis |
+| 1835 | 2004-06-10 | [`no-1835`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1835) | build-1842 | R1 hardware skinning on vertex shaders |
+| 1841 | 2004-07-16 | [`no-1841`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1841) | build-1865 | LiSPSM sun shadow prototype in TestBed |
+| 2194 | 2005-02-04 | [`no-2194`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2194) | build-2205 | R1/R2 visual classes and fast-path geometry |
+| 2205-feb | 2005-02-15 | [`no-2205-feb`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2205-feb) | build-2205 | R2 Z-prefill and fast-path shadow geometry |
+| 2205-mar | 2005-03-15 | [`no-2205-mar`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2205-mar) | build-2205 | HOM triangle sorting, LOD tuning, dynamic light clip |
+| 2246 | 2005-08-25 | [`no-2246`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2246) | build-2307 | R2 post-process phase and sun ambient scaling |
+| 2265 | 2005-09-13 | [`no-2265`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2265) | build-2307 | Weather mixer in combine, sky textures, lens flares |
+| 2365 | 2005-12-22 | [`no-2365`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2365) | build-2571 | R2 menu render path, portal fixes, quality presets |
+| 2566 | 2006-01-11 | [`no-2566`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2566) | build-2571 | Separate wallmark render pass in R1/R2 |
+| 2562 | 2006-03-07 | [`no-2562`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2562) | build-2571 | Pixel calculator for per-visual LOD coefficients |
+| 2689 | 2006-11-11 | [`no-2689`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2689) | build-2945 | R2 four-channel detail textures with normal maps |
+| 2717 | 2006-12-09 | [`no-2717`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2717) | build-2945 | Dynamic hemisphere light tracking in R2 |
+| 2926 | 2007-01-06 | [`no-2926`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2926) | build-2945 | R2 sun static flag, light LOD and HOM tests |
+
 ## What works
 
 - The add-on is a Blender 4.2+ extension with the render engine **X-Ray (museum)**: the viewport in Rendered

@@ -144,6 +144,52 @@ check-in'е перед записанным в логе запуском 1510 �
 остаётся на последнем check-in'е 15 сентября как верхняя граница. 1558 сверен по xrGame.dll (09:37 UTC): тег — последний
 check-in перед первым, которого в нём нет. 1569 и 1580 — последние check-in'ы перед сборкой движка; 1610, 1834 (май), 2215, 2217, 2232 и 2571 — последние check-in'ы перед первым, которого нет в их бинарниках; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212, 2218, 2307, 2588, 2604 и 2939 — последние check-in'ы перед линковкой ядра (для 1834 и 1849 — перед более поздней из двух). У 2590 своего архива нет: его тег — последний check-in перед xrGame.dll, пересобранной 4 августа 2006 г. и лежащей в архиве 2588. В 2945 у DLL ядра метки PE от августа–сентября 2007 г., позже конца архива, поэтому опорой служит xrCPU_Pipe (17:34 UTC); 2939 и 2945 упакованы инсталляторами Inno Setup. 2947 — розничная 1.0000 (xrCore от 27 февраля 2007 г.); C++ после 2939 не менялся, а несжатые конфиги в её `gamedata.dba` датируют контент между 27 февраля 17:30 и 28 февраля 09:41 UTC, поэтому её тег — последний check-in 27 февраля. Патч 1.0001 (установщик от 23 марта 2007 г.) несёт конфиги и скрипты на 22 марта 19:26 UTC, найденные побайтово в его `gamedata.dbb`.
 
+### Неофициальные чекпоинты рендера (`no-*`)
+
+Не официальные билды: 39 дат между ними, когда рендер реально менялся; тег стоит на конце дня, как если бы программист рендера собрал движок в тот вечер. Номер считается по той же формуле; если две даты дают один номер, к нему добавлен месяц. Бинарники этих дат неизвестны.
+
+| Чекпоинт | Дата | Тег | Внутри сегмента | Что умеет рендер |
+|---|---|---|---|---|
+| 1102 | 2002-03-07 | [`no-1102`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1102) | build-1114 | Новая шейдерная система: блендеры, shaders.xr, сортировка по состояниям |
+| 1105 | 2002-04-10 | [`no-1105`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1105) | build-1114 | Постобработка через render target: размытие и ч/б экран |
+| 1125 | 2002-04-30 | [`no-1125`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1125) | build-1114 | Многотекстурные блендеры: лайтмапа, детейл, env-map |
+| 1109 | 2002-06-14 | [`no-1109`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1109) | build-1154 | HOM: программная окклюзия статической геометрии |
+| 1121 | 2002-07-26 | [`no-1121`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1121) | build-1154 | Проекционные тени от объектов с размытием (CLightShadows) |
+| 1139 | 2002-08-13 | [`no-1139`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1139) | build-1154 | Освещение по объектам и проектор теней CLightProjector |
+| 1189 | 2002-10-02 | [`no-1189`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1189) | build-1230 | LOD-билборды: визуалы FLOD с плавным переходом по дистанции |
+| 1212 | 2002-10-25 | [`no-1212`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1212) | build-1230 | Детейл-текстуры и шейдерные объекты-детали |
+| 1277 | 2002-12-29 | [`no-1277`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1277) | build-1465 | Стенд xray2render: deferred G-buffer и свет с shadow map |
+| 1476 | 2003-01-16 | [`no-1476`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1476) | build-1465 | Стенд: бамп-маппинг, gloss и bloom |
+| 1485 | 2003-02-25 | [`no-1485`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1485) | build-1465 | Шейдерный конвейер DX9 в движке: таблицы констант, детейл |
+| 1488 | 2003-03-28 | [`no-1488`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1488) | build-1469 | Рендер вынесен в отдельную DLL xrRender_R1 |
+| 1468-apr | 2003-04-08 | [`no-1468-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-apr) | build-1469 | Отложенный рендер R2 выводит G-буфер |
+| 1479 | 2003-04-19 | [`no-1479`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1479) | build-1469 | R2: тени от солнца и точечный свет со стенсил-маской |
+| 1490-apr | 2003-04-30 | [`no-1490-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1490-apr) | build-1469 | R2: bloom, небо отдельным проходом, прожекторы |
+| 1490-may | 2003-05-30 | [`no-1490-may`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1490-may) | build-1475 | R2: постобработочное сглаживание в фазе combine |
+| 1468-jul | 2003-07-08 | [`no-1468-jul`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-jul) | build-1475 | Источники света и объекты через пространственную базу |
+| 1482 | 2003-07-22 | [`no-1482`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1482) | build-1510 | Ресурсы шейдеров и целей рендера со счётчиком ссылок |
+| 1595 | 2003-11-12 | [`no-1595`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1595) | build-1610 | R1: общий dsgraph и проективные прожекторы |
+| 1640 | 2003-12-27 | [`no-1640`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1640) | build-1851 | R2: переработанное накопление света и отсечение |
+| 1834 | 2004-01-09 | [`no-1834`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1834) | build-1851 | R1: точечный свет и интерфейс glow |
+| 1844 | 2004-01-19 | [`no-1844`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1844) | build-1851 | R2: заработал проход распаковки глубины G-буфера |
+| 1849 | 2004-03-24 | [`no-1849`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1849) | build-1833 | R2: источники света с occlusion query и scissor |
+| 1828 | 2004-04-03 | [`no-1828`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1828) | build-1833 | R2: непрямой свет, таблица материалов, быстрый bloom |
+| 1840 | 2004-04-15 | [`no-1840`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1840) | build-1833 | R2: излучающая геометрия и карты высот |
+| 1853 | 2004-04-28 | [`no-1853`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1853) | build-1833 | R2: тонмаппинг по яркости, небо, искажения |
+| 1835 | 2004-06-10 | [`no-1835`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1835) | build-1842 | R1: аппаратный скининг на вершинных шейдерах |
+| 1841 | 2004-07-16 | [`no-1841`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1841) | build-1865 | Прототип теней солнца LiSPSM в TestBed |
+| 2194 | 2005-02-04 | [`no-2194`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2194) | build-2205 | R1/R2: новые классы визуалов и быстрая геометрия |
+| 2205-feb | 2005-02-15 | [`no-2205-feb`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2205-feb) | build-2205 | R2: Z-prefill и быстрая геометрия для теней |
+| 2205-mar | 2005-03-15 | [`no-2205-mar`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2205-mar) | build-2205 | Сортировка HOM, подстройка LOD, затухание динамики |
+| 2246 | 2005-08-25 | [`no-2246`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2246) | build-2307 | R2: фаза постобработки и амбиент солнца |
+| 2265 | 2005-09-13 | [`no-2265`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2265) | build-2307 | Смешивание погоды, текстуры неба, блики линз |
+| 2365 | 2005-12-22 | [`no-2365`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2365) | build-2571 | R2: рендер меню, порталы, пресеты качества |
+| 2566 | 2006-01-11 | [`no-2566`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2566) | build-2571 | Отдельный проход следов (wallmarks) в R1/R2 |
+| 2562 | 2006-03-07 | [`no-2562`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2562) | build-2571 | Калькулятор пикселей для LOD-коэффициентов |
+| 2689 | 2006-11-11 | [`no-2689`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2689) | build-2945 | R2: четыре детальные текстуры с нормалями |
+| 2717 | 2006-12-09 | [`no-2717`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2717) | build-2945 | Динамическое полусферическое освещение объектов в R2 |
+| 2926 | 2007-01-06 | [`no-2926`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2926) | build-2945 | R2: статичное солнце, LOD света и тест по HOM |
+
 ## Что работает
 
 - Аддон — расширение Blender 4.2+ с движком рендера **X-Ray (музей)**: вьюпорт в режиме Rendered и F12
