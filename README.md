@@ -42,7 +42,8 @@ the untouched history is kept in branch `original/default`, the method and tools
 [`museum-notes`](https://github.com/shibisty/xray-vss-archive/tree/museum-notes). The work goes build by build; the column
 "Commits described" shows the segments done (✅) and the size of those still planned (— / N); all checkpoints
 are already checked against the binaries where binaries exist. After build 2947 the archive has 109 more
-VSS check-ins (until 28.06.2007): 72 went into patch 1.0001, 37 belong to no known build.
+VSS check-ins (until 28.06.2007): 72 went into patch 1.0001, 10 of the next 14 into patch 1.0003 (its `.bdd` diffs
+are bsdiff 4.0 and were applied without running the patch), and 23 belong to no known build.
 Each build is a binary build from a collection of leaked builds. Its tag points to the **last archive commit
 before the build's binaries were linked** (PE time stamp, UTC); for the described segments this is checked
 against the binaries (time stamps, `engine.log`, string literals present in the exe/dll), for the others it is
@@ -123,7 +124,8 @@ What the archive shows:
 | 2939 ¹ ² | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 as DLLs (DX9) | ✅ 450 | planned |
 | 2947 ² | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 as DLLs (DX9) | ✅ 102 | planned |
 | patch 1.0001 ² | 2007-03-22 | [`build-2947-patch1`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947-patch1) | DLL diffs (sources not in the archive) | ✅ 72 | first patch |
-| after 1.0001 (not a build) | 2007-06-28 | [`build-2947-tail`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947-tail) | no engine changes | ✅ 37 | last VSS check-in |
+| patch 1.0003 | 2007-05-07 | [`build-2947-patch3`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947-patch3) | DLL diffs (sources not in the archive) | ✅ 14 | selective: 10 of 14 |
+| after 1.0003 (not a build) | 2007-06-28 | [`build-2947-tail`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947-tail) | no engine changes | ✅ 23 | last VSS check-in |
 
 ¹ build numbers are not in date order because the engine computes them from the compile date and counts days
 only from July (`xr_3da/log.cpp`: `for (mcnt=6; mcnt<mnum; mcnt++)`), so from January to June the number is just
