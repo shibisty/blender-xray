@@ -125,7 +125,7 @@ What the archive shows:
 | 2607 | 2006-08-21 | [`build-2607`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2607) | R1, R2 as DLLs (DX9) | ✅ 139 | planned |
 | 2945 ² | 2007-01-25 | [`build-2945`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2945) | R1, R2 as DLLs (DX9) | ✅ 3417 | planned |
 | 2939 ¹ ² | 2007-02-19 | [`build-2939`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2939) | R1, R2 as DLLs (DX9) | ✅ 450 | planned |
-| 2947 | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 as DLLs (DX9) | ✅ 102 | planned |
+| 2947 ² | 2007-02-27 | [`build-2947`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947) | R1, R2 as DLLs (DX9) | ✅ 102 | planned |
 | after 2947 (not a build) | 2007-06-28 | [`build-2947-tail`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-2947-tail) | no engine changes | ✅ 109 | last VSS check-in |
 
 ¹ build numbers are not in date order because the engine computes them from the compile date and counts days
@@ -142,7 +142,7 @@ an older R2 DLL from 11 July. For 1510 the archive holds only binaries of the ne
 the last check-in before the logged run of 1510, an upper bound. 1512 is the last check-in before its link at
 11:20 UTC. The binaries in the 1537 archive are the 1569 build with the date in xrCore.dll overwritten, so the 1537 tag stays on
 the last check-in of 15 September as an upper bound. 1558 matches its xrGame.dll (09:37 UTC): the tag is the last
-check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610, 1834 (May), 2215, 2217, 2232 and 2571 are the last check-ins before the first one missing from their binaries; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212, 2218, 2307, 2588, 2604 and 2939 are the last check-ins before their core links (for 1834 and 1849, the later of two links). 2590 has no archive of its own: its tag is the last check-in before the xrGame.dll relinked on 4 August 2006 and found in the 2588 archive. In 2945 the core DLLs carry PE stamps of August–September 2007, after the end of the archive, so its anchor is xrCPU_Pipe (17:34 UTC); 2939 and 2945 come as Inno Setup installers.
+check-in before the first one missing from it. 1569 and 1580 are the last check-ins before their engine builds; 1610, 1834 (May), 2215, 2217, 2232 and 2571 are the last check-ins before the first one missing from their binaries; 1623, 1629, 1632, 1851, 1828, 1829, 1834, 1835, 1844, 1849, 1833, 1850, 1893, 1911, 1917, 1925, 1935, 1964, 1971, 1994, 2212, 2218, 2307, 2588, 2604 and 2939 are the last check-ins before their core links (for 1834 and 1849, the later of two links). 2590 has no archive of its own: its tag is the last check-in before the xrGame.dll relinked on 4 August 2006 and found in the 2588 archive. In 2945 the core DLLs carry PE stamps of August–September 2007, after the end of the archive, so its anchor is xrCPU_Pipe (17:34 UTC); 2939 and 2945 come as Inno Setup installers. 2947 is the retail 1.0000 (xrCore of 27 February 2007); its code has no C++ changes after 2939, and the uncompressed configs in its `gamedata.dba` date the content between 27 February 17:30 and 28 February 09:41 UTC, so its tag is the last check-in of 27 February.
 
 ## What works
 
