@@ -32,7 +32,6 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | X-Ray Monolith, движок Anomaly (`themrdemonized/xray-monolith` `all-in-one-vs2022-wpo` @ `6082a14`) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | планируется |
 | IXRay 1.6 STCoP (`ixray-team/ixray-1.6-stcop` `default` @ `6d39b1e`, x64; данные ТЧ, ЧН, ЗП и CoC) | R1, R2a, R2 (DX9), R4 (DX11) | — | планируется |
 | X-Ray 2.0, S.T.A.L.K.E.R. 2 (2011, отменён) — исходники движка `tsnest/xray-2-2011` @ `1795aa3` (полное утёкшее дерево; также `bazik210/xray_2` `loxotron` @ `053030f`, восстановление на CMake, и `tyabus/xray-2.0`, билд 661); шейдеры из сборки-прототипа от 7 декабря 2011 (`xr2-dsgn/resources/sources/shaders`) | DX11 Light Pre-Pass (`render/core/dx11`), DX9 | — | планируется: исходники HLSL `sm_4_0` (119 `.ps`, 46 `.vs`, 6 `.gs`, 86 `.h`) и `sm_3_0`; скомпилированного кэша шейдеров в сборке нет |
-| Vostok, движок Survarium (потомок X-Ray 2.0; декомпиляция `srp-survarium/vostok` `v0.10b` @ `2abd75e`, рендер совпадает на 95%) | DX11 | — | планируется: исходники шейдеров в декомпиляции (`resources/sources/shaders`) |
 | Билды X-Ray 1.0 времён разработки 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | планируется, [по билдам](#билды-x-ray-10-времён-разработки-план) |
 
 ## Билды X-Ray 1.0 времён разработки (план)

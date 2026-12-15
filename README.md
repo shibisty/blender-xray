@@ -28,7 +28,6 @@ Protocol: [doc/protocol.md](doc/protocol.md).
 | X-Ray Monolith, the Anomaly engine (`themrdemonized/xray-monolith` `all-in-one-vs2022-wpo` @ `6082a14`) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | planned |
 | IXRay 1.6 STCoP (`ixray-team/ixray-1.6-stcop` `default` @ `6d39b1e`, x64; SoC, CS, CoP and CoC data) | R1, R2a, R2 (DX9), R4 (DX11) | — | planned |
 | X-Ray 2.0, S.T.A.L.K.E.R. 2 (2011, cancelled) — engine sources `tsnest/xray-2-2011` @ `1795aa3` (full leaked tree; also `bazik210/xray_2` `loxotron` @ `053030f`, CMake restoration, and `tyabus/xray-2.0`, build 661); shaders from the Dec 7, 2011 prototype build (`xr2-dsgn/resources/sources/shaders`) | DX11 Light Pre-Pass (`render/core/dx11`), DX9 | — | planned: HLSL sources `sm_4_0` (119 `.ps`, 46 `.vs`, 6 `.gs`, 86 `.h`) and `sm_3_0`; the build has no compiled shader cache |
-| Vostok, the Survarium engine (X-Ray 2.0 descendant; decompilation `srp-survarium/vostok` `v0.10b` @ `2abd75e`, render 95% matched) | DX11 | — | planned: shader sources in the decompilation (`resources/sources/shaders`) |
 | X-Ray 1.0 development builds 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | planned, [by build](#x-ray-10-development-builds-planned) |
 
 ## X-Ray 1.0 development builds (planned)
