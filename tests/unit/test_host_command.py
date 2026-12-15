@@ -109,6 +109,28 @@ class HostCommandTest(unittest.TestCase):
             with self.assertRaises(client.XrbError):
                 session.host_command(cfg("olr-3.0", exe, r), 47032)
 
+    def test_xray2(self):
+        """X-Ray 2.0: раскладка прототипа (xr2-dsgn\\build\\x64, mounts), текстуры сцены — ключом -xrb_gamedata."""
+        dsgn = os.path.join(self.tmp.name, "runtime", "xray-2.0", "xr2-dsgn")
+        bin_dir = os.path.join(dsgn, "build", "x64")
+        os.makedirs(bin_dir)
+        exe = os.path.join(bin_dir, session.EXE_NAMES["xray-2.0"])
+        open(exe, "wb").close()
+        c = cfg("xray-2.0", exe, "dx11")
+        c.gamedata = os.path.join(dsgn, "xrb_gamedata")
+        with self.assertRaises(client.XrbError):                # без mounts\\resources.mount — не из build.ps1
+            session.host_command(c, 47040)
+        os.makedirs(os.path.join(dsgn, "mounts"))
+        open(os.path.join(dsgn, "mounts", "resources.mount"), "w").close()
+        args, cwd, appdata = session.host_command(c, 47041)
+        self.assertEqual(args[:3], [exe, "-xrb_port", "47041"])
+        self.assertEqual(args[args.index("-xrb_gamedata") + 1], c.gamedata)
+        self.assertEqual(cwd, bin_dir)
+        self.assertEqual(appdata, os.path.join(dsgn, "appdata"))
+        with self.assertRaises(client.XrbError):
+            session.host_command(cfg("xray-2.0", exe, "r4"), 47042)
+        self.assertIn("xray-2.0", session.PLAIN_OGF)           # модели — обычным OGF, не жёсткой моделью ЧН/ЗП
+
     def test_cs_ignores_soc_game_root(self):
         root, exe = runtime(self.tmp.name, "cs-1.5")
         c = cfg("cs-1.5", exe, "r3")

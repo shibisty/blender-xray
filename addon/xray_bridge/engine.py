@@ -75,6 +75,9 @@ def gamedata_dir(p, profile="soc-1.0"):
     if profile == "soc-1.0" and p.soc_game_root:
         return os.path.join(bpy.path.abspath(p.soc_game_root), "gamedata")
     exe = p.exe_for(profile)
+    if profile == "xray-2.0":
+        # xr2-dsgn\build\x64\xrb-xray2.exe -> xr2-dsgn\xrb_gamedata (только текстуры сцены)
+        return os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(exe))), "xrb_gamedata") if exe else ""
     return os.path.join(os.path.dirname(os.path.dirname(exe)), "gamedata") if exe else ""
 
 
@@ -98,7 +101,7 @@ def session_for(cfg, start=True):
         stop_session()
     if _session is None and start:
         gd = cfg.gamedata
-        if cfg.level == STAGE_LEVEL:
+        if cfg.level == STAGE_LEVEL and cfg.profile != "xray-2.0":     # у X-Ray 2.0 нет уровней: сцена и есть кадр
             if not gd or not os.path.isdir(gd):
                 raise client.XrbError("host gamedata not found: %s", gd)
             # уровень пишется до запуска: движок читает список файлов один раз при старте
@@ -106,7 +109,7 @@ def session_for(cfg, start=True):
             log("подставка %s записана (земля %.2f)" % (os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground))
         log("аддон %s: запуск хоста %s, рендер %s, уровень %r, gamedata %s" % (
             ADDON_VERSION, cfg.exe, cfg.renderer, cfg.level, gd))
-        _sync = scene_sync.SceneSync(gd, rigid=cfg.profile not in session_mod.SOC_FAMILY)
+        _sync = scene_sync.SceneSync(gd, rigid=cfg.profile not in session_mod.PLAIN_OGF)
         _sync_dirty = True
         _session = Session(cfg)
         _session.on_frame = _frame_ready

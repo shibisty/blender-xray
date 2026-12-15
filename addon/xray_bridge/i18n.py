@@ -220,6 +220,45 @@ T = {
         "Oblivion Lost Remake: OLR-Engine auf X-Ray 1.0 (R1, R2)", "Oblivion Lost Remake : moteur OLR sur X-Ray 1.0 (R1, R2)",
         "Oblivion Lost Remake: motor OLR sobre X-Ray 1.0 (R1, R2)", "Oblivion Lost Remake：X-Ray 1.0 ベースの OLR エンジン（R1、R2）",
         "Oblivion Lost Remake：基于 X-Ray 1.0 的 OLR 引擎（R1、R2）"),
+    "X-Ray 2.0": ("X-Ray 2.0",) * 7,
+    "DX11": ("DX11",) * 7,
+    "S.T.A.L.K.E.R. 2 prototype engine (2011), DX11": (
+        "Движок прототипа S.T.A.L.K.E.R. 2 (2011), DX11", "Рушій прототипу S.T.A.L.K.E.R. 2 (2011), DX11",
+        "Engine des S.T.A.L.K.E.R.-2-Prototyps (2011), DX11", "Moteur du prototype de S.T.A.L.K.E.R. 2 (2011), DX11",
+        "Motor del prototipo de S.T.A.L.K.E.R. 2 (2011), DX11", "S.T.A.L.K.E.R. 2 プロトタイプのエンジン（2011年）、DX11",
+        "S.T.A.L.K.E.R. 2 原型引擎（2011），DX11"),
+    "X-Ray 2.0 renderer: Direct3D 11, deferred (2011)": (
+        "Рендер X-Ray 2.0: Direct3D 11, отложенное освещение (2011)", "Рендер X-Ray 2.0: Direct3D 11, відкладене освітлення (2011)",
+        "Renderer von X-Ray 2.0: Direct3D 11, Deferred Shading (2011)", "Moteur de rendu de X-Ray 2.0 : Direct3D 11, rendu différé (2011)",
+        "Renderizador de X-Ray 2.0: Direct3D 11, sombreado diferido (2011)", "X-Ray 2.0 のレンダラー：Direct3D 11、ディファード（2011年）",
+        "X-Ray 2.0 渲染器：Direct3D 11，延迟着色（2011）"),
+    "X-Ray 2.0 host": ("Хост X-Ray 2.0", "Хост X-Ray 2.0", "X-Ray-2.0-Host", "Hôte X-Ray 2.0", "Host de X-Ray 2.0",
+                       "X-Ray 2.0 ホスト", "X-Ray 2.0 宿主"),
+    "xrb-xray2.exe in runtime/xray-2.0/xr2-dsgn/build/x64 made by build.bat -Exhibit xray-2.0 (resources come from "
+    "the archive of the 2011 prototype). Empty: next to the SoC host": (
+        "xrb-xray2.exe в runtime/xray-2.0/xr2-dsgn/build/x64 из build.bat -Exhibit xray-2.0 (ресурсы — из архива "
+        "прототипа 2011 года). Пусто — рядом с хостом ТЧ",
+        "xrb-xray2.exe у runtime/xray-2.0/xr2-dsgn/build/x64 з build.bat -Exhibit xray-2.0 (ресурси — з архіву "
+        "прототипу 2011 року). Порожньо — поруч з хостом ТЧ",
+        "xrb-xray2.exe in runtime/xray-2.0/xr2-dsgn/build/x64 aus build.bat -Exhibit xray-2.0 (Ressourcen aus dem "
+        "Archiv des Prototyps von 2011). Leer: neben dem SoC-Host",
+        "xrb-xray2.exe dans runtime/xray-2.0/xr2-dsgn/build/x64 produit par build.bat -Exhibit xray-2.0 (ressources "
+        "tirées de l'archive du prototype de 2011). Vide : à côté de l'hôte SoC",
+        "xrb-xray2.exe en runtime/xray-2.0/xr2-dsgn/build/x64 creado por build.bat -Exhibit xray-2.0 (recursos del "
+        "archivo del prototipo de 2011). Vacío: junto al host de SoC",
+        "build.bat -Exhibit xray-2.0 が作る runtime/xray-2.0/xr2-dsgn/build/x64 の xrb-xray2.exe（リソースは 2011年の"
+        "プロトタイプのアーカイブから）。空なら SoC ホストの隣",
+        "build.bat -Exhibit xray-2.0 生成的 runtime/xray-2.0/xr2-dsgn/build/x64 中的 xrb-xray2.exe（资源来自 2011 年原型的"
+        "存档）。留空：SoC 宿主旁边"),
+    "X-Ray 2.0: S.T.A.L.K.E.R. 2 prototype, 2011 (DX11)": (
+        "X-Ray 2.0: прототип S.T.A.L.K.E.R. 2, 2011 (DX11)", "X-Ray 2.0: прототип S.T.A.L.K.E.R. 2, 2011 (DX11)",
+        "X-Ray 2.0: Prototyp von S.T.A.L.K.E.R. 2, 2011 (DX11)", "X-Ray 2.0 : prototype de S.T.A.L.K.E.R. 2, 2011 (DX11)",
+        "X-Ray 2.0: prototipo de S.T.A.L.K.E.R. 2, 2011 (DX11)", "X-Ray 2.0：S.T.A.L.K.E.R. 2 プロトタイプ、2011年（DX11）",
+        "X-Ray 2.0：S.T.A.L.K.E.R. 2 原型，2011（DX11）"),
+    "%s not found: host not built by build.ps1?": (
+        "нет %s — хост не из build.ps1?", "немає %s — хост не з build.ps1?", "%s nicht gefunden: Host nicht von build.ps1 erstellt?",
+        "%s introuvable : hôte non construit par build.ps1 ?", "no se encontró %s: ¿host no creado por build.ps1?",
+        "%s がありません：build.ps1 で作ったホストではない？", "未找到 %s：宿主不是由 build.ps1 生成？"),
     "Lost Alpha host": ("Хост Lost Alpha", "Хост Lost Alpha", "Lost-Alpha-Host", "Hôte Lost Alpha", "Host de Lost Alpha",
                         "Lost Alpha ホスト", "Lost Alpha 宿主"),
     "XR_3DA.exe in runtime/lost-alpha/bin made by build.bat -Exhibit lost-alpha (resources come from the archives of "

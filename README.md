@@ -27,7 +27,7 @@ Protocol: [doc/protocol.md](doc/protocol.md).
 | OGSR Engine (`OGSR/OGSR-Engine` `main` @ `68fbac8`, x64; Shadow of Chernobyl) | R4 (DX11) | — | planned |
 | X-Ray Monolith, the Anomaly engine (`themrdemonized/xray-monolith` `all-in-one-vs2022-wpo` @ `6082a14`) | R1, R2a, R2 (DX9), R3 (DX10), R4 (DX11) | — | planned |
 | IXRay 1.6 STCoP (`ixray-team/ixray-1.6-stcop` `default` @ `6d39b1e`, x64; SoC, CS, CoP and CoC data) | R1, R2a, R2 (DX9), R4 (DX11) | — | planned |
-| X-Ray 2.0, S.T.A.L.K.E.R. 2 (2011, cancelled) — engine sources `tsnest/xray-2-2011` @ `1795aa3` (full leaked tree; also `bazik210/xray_2` `loxotron` @ `053030f`, CMake restoration, and `tyabus/xray-2.0`, build 661); shaders from the Dec 7, 2011 prototype build (`xr2-dsgn/resources/sources/shaders`) | DX11 Light Pre-Pass (`render/core/dx11`), DX9 | — | planned: HLSL sources `sm_4_0` (119 `.ps`, 46 `.vs`, 6 `.gs`, 86 `.h`) and `sm_3_0`; the build has no compiled shader cache |
+| X-Ray 2.0, S.T.A.L.K.E.R. 2 (2011, cancelled) — engine sources `tsnest/xray-2-2011` @ `1795aa3` (full leaked tree; also `bazik210/xray_2` `loxotron` @ `053030f`, CMake restoration, and `tyabus/xray-2.0`, build 661); shaders from the Dec 7, 2011 prototype build (`xr2-dsgn/resources/sources/shaders`) | DX11 Light Pre-Pass (`render/core/dx11`) | `hosts/xray-2.0` ([notes](doc/xray-2.0.md)) | **works**: F12 in Blender 5.1 — textured meshes, sun with shadows, point and spot lights (`build.bat -Exhibit xray-2.0 -Xr2Archive <prototype .7z>`, built from sources; resources from the Dec 7, 2011 prototype); viewport not checked yet |
 | X-Ray 1.0 development builds 1096–2945 (2002–2007, DX8 → DX9) | R1 (DX8/DX9), R2 | `build-<N>` | planned, [by build](#x-ray-10-development-builds-planned) |
 
 ## X-Ray 1.0 development builds (planned)
@@ -216,7 +216,7 @@ addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
 hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
 hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
 build.bat, build.ps1 environment check, sources, build and runtime layout in one command
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0`, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-OlrGame` OLR folder)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|xray-2.0`, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-OlrGame` OLR folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
 test.bat, test.ps1   add-on tests (unit and inside Blender)
 tests/               the tests
 tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests

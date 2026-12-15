@@ -92,7 +92,8 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("cop-1.6", "X-Ray 1.6 (CoP)", "S.T.A.L.K.E.R.: Call of Pripyat, DX9/DX10/DX11"),
                ("openxray", "OpenXRay", "OpenXRay (xray-16 dev, x64) on Call of Pripyat data: DX11 and OpenGL"),
                ("lost-alpha", "Lost Alpha", "S.T.A.L.K.E.R.: Lost Alpha (engine of 2014), DX9/DX10"),
-               ("olr-3.0", "OLR", "Oblivion Lost Remake engine (X-Ray 1.0 mod), DX9")],
+               ("olr-3.0", "OLR", "Oblivion Lost Remake engine (X-Ray 1.0 mod), DX9"),
+               ("xray-2.0", "X-Ray 2.0", "S.T.A.L.K.E.R. 2 prototype engine (2011), DX11")],
         default="soc-1.0", update=_on_change)
     renderer: EnumProperty(
         name="Renderer",
@@ -102,7 +103,8 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("r2.5", "R2.5", "R2 with sun shafts, soft particles and better water (DX9); Clear Sky and later"),
                ("r3", "R3", "R2.5 on Direct3D 10; Clear Sky and later"),
                ("r4", "R4", "R2.5 on Direct3D 11 (tessellation, compute shaders); Call of Pripyat and later"),
-               ("rgl", "OpenGL", "OpenXRay's OpenGL renderer (R2.5-R4 features)")],
+               ("rgl", "OpenGL", "OpenXRay's OpenGL renderer (R2.5-R4 features)"),
+               ("dx11", "DX11", "X-Ray 2.0 renderer: Direct3D 11, deferred (2011)")],
         default="r2", update=_on_change)
     stage: EnumProperty(
         name="Scene",

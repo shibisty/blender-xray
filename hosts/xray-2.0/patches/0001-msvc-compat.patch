@@ -1,0 +1,487 @@
+diff --git a/sources/SpeedTree/Forest/CellContainer.inl b/sources/SpeedTree/Forest/CellContainer.inl
+index 5616200d..7d06e632 100644
+--- a/sources/SpeedTree/Forest/CellContainer.inl
++++ b/sources/SpeedTree/Forest/CellContainer.inl
+@@ -117,7 +117,7 @@ inline const TCellType* CCellContainer<TCellType>::GetCellPtrByPos(const Vec3& v
+ //  CCellContainer::GetCellItrByRowCol_Add
+ 
+ template<class TCellType>
+-inline typename CCellContainer<TCellType>::iterator CCellContainer<TCellType>::GetCellItrByRowCol_Add(st_int32 nRow, st_int32 nCol)
++inline typename CCellContainer<TCellType>::TCellIterator CCellContainer<TCellType>::GetCellItrByRowCol_Add(st_int32 nRow, st_int32 nCol)
+ {
+     // use a cell key to see if the map already contains this row/col cell
+     SCellKey sKey(nRow, nCol);
+@@ -152,7 +152,7 @@ inline typename CCellContainer<TCellType>::iterator CCellContainer<TCellType>::G
+ //  CCellContainer::GetCellItrByRowCol
+ 
+ template<class TCellType>
+-inline typename CCellContainer<TCellType>::const_iterator CCellContainer<TCellType>::GetCellItrByRowCol(st_int32 nRow, st_int32 nCol) const
++inline typename CCellContainer<TCellType>::TCellConstIterator CCellContainer<TCellType>::GetCellItrByRowCol(st_int32 nRow, st_int32 nCol) const
+ {
+     // use a cell key to see if the map already contains this row/col cell
+     SCellKey sKey(nRow, nCol);
+@@ -166,7 +166,7 @@ inline typename CCellContainer<TCellType>::const_iterator CCellContainer<TCellTy
+ //  CCellContainer::GetCellItrByPos_Add
+ 
+ template<class TCellType>
+-inline typename CCellContainer<TCellType>::iterator CCellContainer<TCellType>::GetCellItrByPos_Add(const Vec3& vPos)
++inline typename CCellContainer<TCellType>::TCellIterator CCellContainer<TCellType>::GetCellItrByPos_Add(const Vec3& vPos)
+ {
+     // convert 3D position to a row/col pair
+     st_int32 nRow, nCol;
+@@ -181,7 +181,7 @@ inline typename CCellContainer<TCellType>::iterator CCellContainer<TCellType>::G
+ //  CCellContainer::GetCellItrByPos
+ 
+ template<class TCellType>
+-inline typename CCellContainer<TCellType>::const_iterator CCellContainer<TCellType>::GetCellItrByPos(const Vec3& vPos) const
++inline typename CCellContainer<TCellType>::TCellConstIterator CCellContainer<TCellType>::GetCellItrByPos(const Vec3& vPos) const
+ {
+     // convert 3D position to a row/col pair
+     st_int32 nRow, nCol;
+@@ -196,7 +196,7 @@ inline typename CCellContainer<TCellType>::const_iterator CCellContainer<TCellTy
+ //  CCellContainer::Erase
+ 
+ template<class TCellType>
+-inline typename CCellContainer<TCellType>::iterator CCellContainer<TCellType>::Erase(typename CCellContainer<TCellType>::iterator iCell)
++inline typename CCellContainer<TCellType>::TCellIterator CCellContainer<TCellType>::Erase(typename CCellContainer<TCellType>::TCellIterator iCell)
+ {
+     return erase(iCell);
+ }
+diff --git a/sources/cs/core/sources/shared_string_manager.cpp b/sources/cs/core/sources/shared_string_manager.cpp
+index 129ec3ad..82bc0011 100644
+--- a/sources/cs/core/sources/shared_string_manager.cpp
++++ b/sources/cs/core/sources/shared_string_manager.cpp
+@@ -102,14 +102,13 @@ void shared_string_manager::collect_garbage								()
+ {
+ 	m_mutex.lock						();
+ 
+-	m_storage.erase						(
+-		std::remove_if(
+-			m_storage.begin(),
+-			m_storage.end(),
+-			remove_predicate()
+-		),
+-		m_storage.end()
+-	);
++	// std::remove_if over a std::set (const elements) compiled only with STLport; same result, erased in place
++	for (STORAGE::iterator i = m_storage.begin(); i != m_storage.end(); ) {
++		if (remove_predicate()(*i))
++			i							= m_storage.erase(i);
++		else
++			++i;
++	}
+ 
+ 	m_mutex.unlock						();
+ }
+diff --git a/sources/freeimage/LibOpenJPEG/opj_includes.h b/sources/freeimage/LibOpenJPEG/opj_includes.h
+index c963b660..70275527 100644
+--- a/sources/freeimage/LibOpenJPEG/opj_includes.h
++++ b/sources/freeimage/LibOpenJPEG/opj_includes.h
+@@ -90,8 +90,8 @@ Most compilers implement their own version of this keyword ...
+ 	#endif
+ #endif
+ 
+-/* MSVC does not have lrintf */
+-#ifdef _MSC_VER
++/* MSVC does not have lrintf (before VS2013) */
++#if defined(_MSC_VER) && _MSC_VER < 1800
+ static INLINE long lrintf(float f){
+ 	//int i;
+ 
+diff --git a/sources/xray/animation/sources/bone_names.cpp b/sources/xray/animation/sources/bone_names.cpp
+index 5c6c099f..d42e43fc 100644
+--- a/sources/xray/animation/sources/bone_names.cpp
++++ b/sources/xray/animation/sources/bone_names.cpp
+@@ -138,7 +138,7 @@ bone_index_type	bone_names::bone_index( pcstr name )const
+ 	//u32 crc = string_crc( name );
+ 	bone_name_index temp( u32(-1), name );
+ 
+-	vector<bone_name_index>::const_iterator r = std::lower_bound( bone_names_idx(), bone_names_idx() + m_bone_count, temp, crc_cmp );
++	bone_name_index const* r = std::lower_bound( bone_names_idx(), bone_names_idx() + m_bone_count, temp, crc_cmp );
+ 
+ 	if ( temp.crc == r->crc &&
+ 		name[ 0 ] == r->name[0] 
+@@ -156,7 +156,7 @@ bone_index_type	bone_names::bone_index( pcstr name )const
+ 
+ pcstr bone_names::bone_name		( bone_index_type index )const
+ {
+-	vector<bone_name_index>::const_iterator it = bone_names_idx();
++	bone_name_index const* it = bone_names_idx();
+ 	for (; it!=bone_names_idx() + m_bone_count; ++it)
+ 		if (it->index == index)
+ 			return it->name;
+diff --git a/sources/xray/core/sources/core_entry_point.cpp b/sources/xray/core/sources/core_entry_point.cpp
+index ff3c320e..00b15103 100644
+--- a/sources/xray/core/sources/core_entry_point.cpp
++++ b/sources/xray/core/sources/core_entry_point.cpp
+@@ -40,10 +40,12 @@
+ 		&calloc,
+ 		&realloc,
+ 		&free,
++#if _MSC_VER < 1900 // internal allocation functions of the VS2008 CRT, not exported by the universal CRT
+ 		&_malloc_crt,
+ 		&_calloc_crt,
+ 		&_realloc_crt,
+ 		&_recalloc_crt,
++#endif
+ 		&_msize
+ 	};
+ #	pragma warning( pop )
+diff --git a/sources/xray/core/sources/math_convex.cpp b/sources/xray/core/sources/math_convex.cpp
+index c407555a..93cb99a1 100644
+--- a/sources/xray/core/sources/math_convex.cpp
++++ b/sources/xray/core/sources/math_convex.cpp
+@@ -23,7 +23,7 @@ using xray::math::float4;
+ 
+ struct edge_less : public std::binary_function< convex::cache::edges_type::value_type const&, convex::cache::edges_type::value_type const&, bool >
+ {
+-	bool operator()( convex::cache::edges_type::value_type const& left, convex::cache::edges_type::value_type const& right )
++	bool operator()( convex::cache::edges_type::value_type const& left, convex::cache::edges_type::value_type const& right ) const
+ 	{
+ 		return left.first < right.first || ( left.first == right.first && left.second < right.second );
+ 	}
+diff --git a/sources/xray/core/sources/memory_crt_allocator_win.cpp b/sources/xray/core/sources/memory_crt_allocator_win.cpp
+index 06936794..89a89042 100644
+--- a/sources/xray/core/sources/memory_crt_allocator_win.cpp
++++ b/sources/xray/core/sources/memory_crt_allocator_win.cpp
+@@ -163,6 +163,8 @@ crt_allocator::crt_allocator		( ) :
+ #ifdef _DLL
+ #	if _MSC_VER == 1500
+ 		pcstr const library_name	= "msvcr90.dll";
++#	elif _MSC_VER >= 1900 // universal CRT
++		pcstr const library_name	= "ucrtbase.dll";
+ #	else // #if _MSC_VER == 1500
+ #		error define correct library name here
+ #	endif // #if _MSC_VER == 1500
+diff --git a/sources/xray/core/sources/memory_doug_lea_allocator.cpp b/sources/xray/core/sources/memory_doug_lea_allocator.cpp
+index bcf9cc5f..a9f2dd75 100644
+--- a/sources/xray/core/sources/memory_doug_lea_allocator.cpp
++++ b/sources/xray/core/sources/memory_doug_lea_allocator.cpp
+@@ -9,6 +9,7 @@
+ #if !XRAY_USE_CRT_MEMORY_ALLOCATOR
+ #include "memory_leak_detector.h"
+ #include <xray/memory_doug_lea_allocator.h>
++#include "xrb_bootstrap_arena.h"
+ 
+ #define USE_DL_PREFIX
+ #include "ptmalloc3/malloc-2.8.3.h"
+@@ -114,6 +115,9 @@ inline bool doug_lea_allocator::initialized	( ) const
+ 
+ pvoid doug_lea_allocator::malloc_impl	( size_t const size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION_DECLARATION XRAY_CORE_DEBUG_PARAMETERS_DECLARATION )
+ {
++	if ( !initialized ( ) )
++		return					xray::memory::xrb_bootstrap::alloc( size );
++
+ 	if ( m_out_of_memory )
+ 		return					0;
+ 
+@@ -133,6 +137,14 @@ pvoid doug_lea_allocator::malloc_impl	( size_t const size XRAY_CORE_DEBUG_PARAME
+ 
+ pvoid doug_lea_allocator::realloc_impl	( pvoid pointer, size_t const new_size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION_DECLARATION XRAY_CORE_DEBUG_PARAMETERS_DECLARATION )
+ {
++	if ( !initialized ( ) || xray::memory::xrb_bootstrap::owns( pointer ) ) {
++		pvoid const result		= !new_size ? 0 :
++			initialized ( ) ? malloc_impl( new_size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION XRAY_CORE_DEBUG_PARAMETERS ) :
++			xray::memory::xrb_bootstrap::alloc( new_size );
++		xray::memory::xrb_bootstrap::copy( result, pointer, new_size );
++		return					result;
++	}
++
+ 	m_out_of_memory				= m_out_of_memory && (new_size != 0);
+ 
+ 	ASSERT						( initialized ( ) );
+@@ -168,6 +180,9 @@ void doug_lea_allocator::free_impl		( pvoid pointer XRAY_CORE_DEBUG_PARAMETERS_D
+ {
+ 	XRAY_CORE_DEBUG_PARAMETERS_UNREFERENCED_GUARD;
+ 
++	if ( xray::memory::xrb_bootstrap::owns( pointer ) )
++		return;
++
+ 	ASSERT						( initialized ( ) );
+ 
+ 	if ( !pointer )
+diff --git a/sources/xray/core/sources/memory_doug_lea_mt_allocator.cpp b/sources/xray/core/sources/memory_doug_lea_mt_allocator.cpp
+index 048c9ac4..4480ab84 100644
+--- a/sources/xray/core/sources/memory_doug_lea_mt_allocator.cpp
++++ b/sources/xray/core/sources/memory_doug_lea_mt_allocator.cpp
+@@ -10,6 +10,7 @@
+ #if !XRAY_USE_CRT_MEMORY_ALLOCATOR
+ #include "memory_leak_detector.h"
+ #include <xray/memory_doug_lea_mt_allocator.h>
++#include "xrb_bootstrap_arena.h"
+ 
+ using xray::memory::doug_lea_mt_allocator;
+ 
+@@ -53,18 +54,24 @@ doug_lea_mt_allocator::doug_lea_mt_allocator(
+ 
+ pvoid doug_lea_mt_allocator::malloc_impl	( size_t size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION_DECLARATION XRAY_CORE_DEBUG_PARAMETERS_DECLARATION )
+ {
++	if ( !base_allocator::initialized( ) )	// before construction: no mutex yet
++		return	super::malloc_impl( size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION XRAY_CORE_DEBUG_PARAMETERS );
+ 	mutex_mt_raii	guard( *this );
+ 	return		super::malloc_impl( size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION XRAY_CORE_DEBUG_PARAMETERS );
+ }
+ 
+ pvoid doug_lea_mt_allocator::realloc_impl	( pvoid pointer, size_t new_size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION_DECLARATION XRAY_CORE_DEBUG_PARAMETERS_DECLARATION )
+ {
++	if ( !base_allocator::initialized( ) )
++		return	super::realloc_impl( pointer, new_size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION XRAY_CORE_DEBUG_PARAMETERS );
+ 	mutex_mt_raii	guard( *this );
+ 	return		super::realloc_impl( pointer, new_size XRAY_CORE_DEBUG_PARAMETERS_DESCRIPTION XRAY_CORE_DEBUG_PARAMETERS );
+ }
+ 
+ void doug_lea_mt_allocator::free_impl		( pvoid pointer XRAY_CORE_DEBUG_PARAMETERS_DECLARATION )
+ {
++	if ( xray::memory::xrb_bootstrap::owns( pointer ) )
++		return;
+ 	mutex_mt_raii	guard( *this );
+ 	super::free_impl( pointer XRAY_CORE_DEBUG_PARAMETERS );
+ }
+diff --git a/sources/xray/core/sources/xrb_bootstrap_arena.h b/sources/xray/core/sources/xrb_bootstrap_arena.h
+new file mode 100644
+index 00000000..16d3fa53
+--- /dev/null
++++ b/sources/xray/core/sources/xrb_bootstrap_arena.h
+@@ -0,0 +1,47 @@
++////////////////////////////////////////////////////////////////////////////
++//	blender-xray museum (hosts/xray-2.0), MSVC compat
++//	STLport containers did not allocate in their default constructors, MSVC STL node containers
++//	(map/set/list/unordered_*) do: a global container (e.g. ai_entry_point.cpp g_pointers) now
++//	allocates during static initialization, before its allocator is constructed or initialized.
++//	Such allocations are served from this static arena; freeing them is a no-op, reallocating
++//	moves them into the real arena once the allocator is initialized.
++////////////////////////////////////////////////////////////////////////////
++
++#ifndef XRB_BOOTSTRAP_ARENA_H_INCLUDED
++#define XRB_BOOTSTRAP_ARENA_H_INCLUDED
++
++#include <intrin.h>
++#include <string.h>
++
++namespace xray {
++namespace memory {
++namespace xrb_bootstrap {
++
++alignas(16) inline char		arena[ 4 << 20 ];
++inline long long volatile	offset;
++
++inline bool		owns	( void const* pointer )	{ return pointer >= arena && pointer < arena + sizeof(arena); }
++inline size_t	size_of	( void const* pointer )	{ return ((size_t const*)pointer)[-2]; }
++
++inline void*	alloc	( size_t const size )
++{
++	long long const needed		= (long long)( ( size + 16 + 15 ) & ~(size_t)15 );
++	long long const start		= _InterlockedExchangeAdd64( &offset, needed );
++	if ( start + needed > (long long)sizeof(arena) )
++		return					0;
++	char* const result			= arena + start + 16;
++	((size_t*)result)[-2]		= size;
++	return						result;
++}
++
++inline void		copy	( void* destination, void const* source, size_t const new_size )
++{
++	if ( destination && source )
++		memcpy					( destination, source, size_of( source ) < new_size ? size_of( source ) : new_size );
++}
++
++} // namespace xrb_bootstrap
++} // namespace memory
++} // namespace xray
++
++#endif // #ifndef XRB_BOOTSTRAP_ARENA_H_INCLUDED
+diff --git a/sources/xray/macro_unreferenced_parameter.h b/sources/xray/macro_unreferenced_parameter.h
+index d7bba7fb..a05b9afb 100644
+--- a/sources/xray/macro_unreferenced_parameter.h
++++ b/sources/xray/macro_unreferenced_parameter.h
+@@ -4,7 +4,8 @@
+ 
+ namespace xray {
+ namespace detail {
+-	inline void	unreferenced_parameter_helper ( ... ) {}
++	template < typename ... T >
++	inline void	unreferenced_parameter_helper ( T const& ... ) {}
+ } // namespace detail
+ } // namespace xray
+ 
+diff --git a/sources/xray/math_convex.h b/sources/xray/math_convex.h
+index 454ca67f..ba36226b 100644
+--- a/sources/xray/math_convex.h
++++ b/sources/xray/math_convex.h
+@@ -28,7 +28,7 @@ public:
+ 		float bounding_radius;
+ 	};
+ 	
+-	struct plane_similar : public std::binary_function< xray::math::aabb_plane const&, xray::math::plane const&, bool >
++	struct plane_similar : public std::binary_function< xray::math::aabb_plane, xray::math::plane, bool >
+ 	{
+ 		plane_similar( float normal_epsilon = xray::math::epsilon_3, float distance_epsilon = xray::math::epsilon_3 ):
+ 		normal_e( normal_epsilon ),
+diff --git a/sources/xray/maya_animation/sources/discrete_data.cpp b/sources/xray/maya_animation/sources/discrete_data.cpp
+index 965a6af1..101c424c 100644
+--- a/sources/xray/maya_animation/sources/discrete_data.cpp
++++ b/sources/xray/maya_animation/sources/discrete_data.cpp
+@@ -457,8 +457,10 @@ static void set_fp_state( u32& previous_denormals, u32& previous_control_word )
+ #if XRAY_PLATFORM_WINDOWS
+ 	previous_denormals					= _mm_getcsr();
+ 
++#ifndef _MM_DENORMALS_ZERO_MASK // a macro in <pmmintrin.h> of newer MSVC
+ 	u32 const _MM_DENORMALS_ZERO_MASK	= 0x0040;
+ 	u32 const _MM_DENORMALS_ZERO_ON		= 0x0040;
++#endif
+ 	_MM_SET_FLUSH_ZERO_MODE				(_MM_FLUSH_ZERO_ON);
+ 	_mm_setcsr							( (previous_denormals & ~_MM_DENORMALS_ZERO_MASK) | _MM_DENORMALS_ZERO_ON );
+ #else
+diff --git a/sources/xray/network/sources/device_traits_meta_functions.h b/sources/xray/network/sources/device_traits_meta_functions.h
+index 4e71ba8c..4be20c64 100644
+--- a/sources/xray/network/sources/device_traits_meta_functions.h
++++ b/sources/xray/network/sources/device_traits_meta_functions.h
+@@ -17,9 +17,9 @@ struct is_seekable_writer
+ {
+ 	typedef	typename T::size_type			size_type;
+ 
+-	template <void (T::*seek_func_spec)(size_type const)>
++	template <void (T::*seek_func)(size_type const)>
+ 	struct seek_func_spec {};
+-	template <size_type (T::*position_func_spec)() const>
++	template <size_type (T::*position_func)() const>
+ 	struct position_func_spec {};
+ 	
+ 	template <typename C>
+diff --git a/sources/xray/network/sources/io_service.h b/sources/xray/network/sources/io_service.h
+index 073a85a3..5a7cf7ac 100644
+--- a/sources/xray/network/sources/io_service.h
++++ b/sources/xray/network/sources/io_service.h
+@@ -7,6 +7,7 @@
+ #ifndef IO_SERVICE_H_INCLUDED
+ #define IO_SERVICE_H_INCLUDED
+ 
++#include <boost/array.hpp>
+ #include "asio_handler_hook.h"
+ #include "asio_types_multi.h"
+ #include "async_handler_host.h"
+diff --git a/sources/xray/pointer_iterators.h b/sources/xray/pointer_iterators.h
+new file mode 100644
+index 00000000..ef6059d2
+--- /dev/null
++++ b/sources/xray/pointer_iterators.h
+@@ -0,0 +1,45 @@
++////////////////////////////////////////////////////////////////////////////
++//	blender-xray museum (hosts/xray-2.0): build on the MSVC STL instead of STLport.
++//	STLport vector iterators are plain pointers and the engine relies on it
++//	(iterator = pointer, pointer arithmetic, std::lower_bound(ptr, ptr) into an
++//	iterator...). This restores that for xray::vector / xray::vectora; the
++//	storage and the allocator stay the ones of std::vector.
++////////////////////////////////////////////////////////////////////////////
++
++#ifndef XRAY_POINTER_ITERATORS_H_INCLUDED
++#define XRAY_POINTER_ITERATORS_H_INCLUDED
++
++#include <iterator>
++
++#define XRAY_POINTER_ITERATORS( T, super )																	\
++public:																										\
++	typedef T*										iterator;												\
++	typedef T const*								const_iterator;											\
++	typedef ::std::reverse_iterator<iterator>		reverse_iterator;										\
++	typedef ::std::reverse_iterator<const_iterator>	const_reverse_iterator;									\
++	inline iterator					begin		( )			{ return super::data(); }						\
++	inline const_iterator			begin		( ) const	{ return super::data(); }						\
++	inline iterator					end			( )			{ return super::data() + super::size(); }		\
++	inline const_iterator			end			( ) const	{ return super::data() + super::size(); }		\
++	inline const_iterator			cbegin		( ) const	{ return begin(); }								\
++	inline const_iterator			cend		( ) const	{ return end(); }								\
++	inline reverse_iterator			rbegin		( )			{ return reverse_iterator( end() ); }			\
++	inline const_reverse_iterator	rbegin		( ) const	{ return const_reverse_iterator( end() ); }		\
++	inline reverse_iterator			rend		( )			{ return reverse_iterator( begin() ); }		\
++	inline const_reverse_iterator	rend		( ) const	{ return const_reverse_iterator( begin() ); }	\
++	inline iterator	insert	( const_iterator where, T const& value )										\
++	{	typename super::size_type const offset = where - begin();											\
++		super::insert( super::begin() + offset, value ); return begin() + offset; }						\
++	inline void		insert	( const_iterator where, typename super::size_type count, T const& value )		\
++	{	super::insert( super::begin() + ( where - begin() ), count, value ); }								\
++	template < typename input_iterator >																	\
++	inline void		insert	( const_iterator where, input_iterator first, input_iterator last )			\
++	{	super::insert( super::begin() + ( where - begin() ), first, last ); }								\
++	inline iterator	erase	( const_iterator where )														\
++	{	typename super::size_type const offset = where - begin();											\
++		super::erase( super::begin() + offset ); return begin() + offset; }								\
++	inline iterator	erase	( const_iterator first, const_iterator last )									\
++	{	typename super::size_type const offset = first - begin();											\
++		super::erase( super::begin() + offset, super::begin() + ( last - begin() ) ); return begin() + offset; }
++
++#endif // #ifndef XRAY_POINTER_ITERATORS_H_INCLUDED
+diff --git a/sources/xray/render/core/backend.h b/sources/xray/render/core/backend.h
+index b2ff4d1a..a4c0c2d1 100644
+--- a/sources/xray/render/core/backend.h
++++ b/sources/xray/render/core/backend.h
+@@ -161,10 +161,10 @@ public:
+ 
+ 	inline	void set_render_output			( res_render_output const * render_output);
+ 
+-	inline	void set_render_target			( enum_render_target_enum slot, render_target const * rt);
++	void set_render_target			( enum_render_target_enum slot, render_target const * rt); // defined in backend.cpp (not inline)
+ 	inline	void set_render_targets			( render_target const * rt0, render_target const * rt1, render_target const * rt2, render_target const * rt3);
+ 
+-	inline	void set_depth_stencil_target	( render_target const * zrt);
++	void set_depth_stencil_target	( render_target const * zrt); // defined in backend.cpp (not inline)
+ 	// Reset to base targets
+ 	inline	void reset_render_targets		( bool only_the_base = false);
+ 	inline	void reset_depth_stencil_target	();
+diff --git a/sources/xray/render/core/sources/resource_manager.cpp b/sources/xray/render/core/sources/resource_manager.cpp
+index b79f9622..7e9cc908 100644
+--- a/sources/xray/render/core/sources/resource_manager.cpp
++++ b/sources/xray/render/core/sources/resource_manager.cpp
+@@ -1861,7 +1861,7 @@ struct load_texture_delegate
+ 		if ( !data.is_successful() || !data[0].get_managed_resource())
+ 		{
+ 			dest_texture = 0;
+-			DELETE ((load_texture_delegate*)this);
++			load_texture_delegate* self = this; DELETE (self);
+ 			return;
+ 		}
+ 		
+@@ -1945,7 +1945,7 @@ struct load_texture_delegate
+ 			mip_height /= 2;
+ 		}
+ 		
+-		DELETE ((load_texture_delegate*)this);
++		load_texture_delegate* self = this; DELETE (self);
+ 	}
+ 
+ private:
+diff --git a/sources/xray/vector.h b/sources/xray/vector.h
+index f51904ee..f58f1d5d 100644
+--- a/sources/xray/vector.h
++++ b/sources/xray/vector.h
+@@ -21,6 +21,8 @@ public:
+ 	typedef typename super::reference				reference;
+ 	typedef typename super::const_reference			const_reference;
+ 
++	XRAY_POINTER_ITERATORS( T, super )
++
+ public:
+ 	inline						vector		( );
+ 	inline						vector		( size_type count, value_type const& value );
+diff --git a/sources/xray/vectora.h b/sources/xray/vectora.h
+index d68ff383..3a0fdc4f 100644
+--- a/sources/xray/vectora.h
++++ b/sources/xray/vectora.h
+@@ -7,6 +7,8 @@
+ #ifndef XRAY_VECTORA_H_INCLUDED
+ #define XRAY_VECTORA_H_INCLUDED
+ 
++#include <xray/pointer_iterators.h>
++
+ namespace xray {
+ 
+ #ifdef _STLP_USE_PTR_SPECIALIZATIONS
+@@ -81,6 +83,8 @@ public:
+ 	typedef typename super::size_type								size_type;
+ 	typedef typename super::value_type								value_type;
+ 
++	XRAY_POINTER_ITERATORS( T, super )
++
+ public:
+ 	inline				vectora		( allocator_type allocator );
+ 	inline				vectora		( xray::memory::base_allocator* allocator );

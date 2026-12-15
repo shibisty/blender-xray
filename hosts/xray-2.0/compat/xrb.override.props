@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Imported by every converted project of the X-Ray 2.0 tree ($(XrbOverrideProps), see vcproj2vcxproj.py).
+     Build settings for a new MSVC (VS2022+, x64) only; the source code is not changed here:
+     - no /GL + /LTCG, no listings, /MP;
+     - C++17 (guaranteed copy elision: VS2008 accepted returning noncopyable temporaries) with the removed
+       C++98 library parts back (_HAS_AUTO_PTR_ETC), permissive mode: the tree was written for VS2008;
+     - MSVC STL instead of STLport (the converter drops `stlport` from the include paths);
+     - DirectX: Windows SDK (d3d11, dxgi, d3dcompiler), D3DX9/D3DX11 from the Microsoft.DXSDK.D3DX NuGet
+       package ($(XrbD3dx)), the rest of DirectX SDK June 2010 headers last ($(DXSDK_DIR)). -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <XrbCompatInclude>$(MSBuildThisFileDirectory)include</XrbCompatInclude>
+    <IncludePath>$(IncludePath);$(XrbD3dx)include;$(DXSDK_DIR)Include</IncludePath>
+    <LibraryPath>$(LibraryPath);$(XrbD3dx)release\lib\x64;$(DXSDK_DIR)Lib\x64;$(XrbLibDir)</LibraryPath>
+  </PropertyGroup>
+  <!-- sound: XAudio2 2.7 / X3DAudio / XAPO of DirectX SDK June 2010 (the Windows SDK has the 2.9 API) -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'sound'">
+    <IncludePath>$(DXSDK_DIR)Include;$(IncludePath)</IncludePath>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AssemblerOutput>NoListing</AssemblerOutput>
+      <AssemblerListingLocation></AssemblerListingLocation>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
+      <MinimalRebuild>false</MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PreprocessorDefinitions>_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_WINSOCK_DEPRECATED_NO_WARNINGS;_HAS_ITERATOR_DEBUGGING=0;_HAS_AUTO_PTR_ETC=1;_HAS_STD_BYTE=0;_ENFORCE_MATCHING_ALLOCATORS=0;NOBITMAP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DisableSpecificWarnings>4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+      <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
+      <AdditionalDependencies>%(AdditionalDependencies);legacy_stdio_definitions.lib</AdditionalDependencies>
+    </Link>
+    <Lib>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
+    <!-- afxres.h (MFC) for .rc files without MFC installed -->
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+  </ItemDefinitionGroup>
+  <!-- cs libraries (cs/, luabind/: prebuilt in the original tree) share headers with the engine (fastdelegate,
+       luabind policies) that expect the engine macros; as static libraries they get the empty/no-op variants -->
+  <ItemDefinitionGroup Condition="$(MSBuildProjectDirectory.Replace('\','/').Contains('/sources/cs/')) Or $(MSBuildProjectDirectory.Replace('\','/').Contains('/sources/luabind/'))">
+    <ClCompile>
+      <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_cs_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <Target Name="XrbCompileOverrides" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile>
+        <AssemblerOutput>NoListing</AssemblerOutput>
+        <AssemblerListingLocation></AssemblerListingLocation>
+        <WholeProgramOptimization>false</WholeProgramOptimization>
+        <MinimalRebuild>false</MinimalRebuild>
+        <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+        <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+</Project>

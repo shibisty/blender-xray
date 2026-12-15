@@ -57,13 +57,18 @@ RENDERERS = {
     "lost-alpha": ("r1", "r2a", "r2", "r3"),
     # Oblivion Lost Remake (движок OLR на X-Ray 1.0): R1, R2a, R2 (DX9), выбор — как у ТЧ
     "olr-3.0": ("r1", "r2a", "r2"),
+    # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
+    "xray-2.0": ("dx11",),
 }
 
 # профили на движке ТЧ: R2 выбирается ключом -r2/-r2a, модели — форматом ТЧ (без жёсткого скелета ЧН/ЗП)
 SOC_FAMILY = ("soc-1.0", "olr-3.0")
 
+# профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
+PLAIN_OGF = SOC_FAMILY + ("xray-2.0",)
+
 # имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
-EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe"}
+EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe"}
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -108,7 +113,9 @@ def host_command(cfg, port):
     ЗП: только runtime/cop-1.6 (gamedata из build.ps1: ресурсы игры + оригинальные шейдеры 1.6.02).
     OpenXRay: только runtime/openxray (данные ЗП ссылками, шейдеры и конфиги OpenXRay).
     Lost Alpha: только runtime/lost-alpha (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
-    OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх)."""
+    OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх).
+    X-Ray 2.0: runtime/xray-2.0/xr2-dsgn (раскладка прототипа: build\\x64\\xrb-xray2.exe, mounts, resources);
+    текстуры сцены — в cfg.gamedata (xr2-dsgn\\xrb_gamedata), хост берёт их ключом -xrb_gamedata."""
     if cfg.profile not in RENDERERS:
         raise client.XrbError("profile %s is not supported yet", cfg.profile)
     if cfg.renderer not in RENDERERS[cfg.profile]:
@@ -117,7 +124,16 @@ def host_command(cfg, port):
         raise client.XrbError("host executable not found: %s (run build.bat)", cfg.exe or "-")
     args = [cfg.exe, "-xrb_port", str(port), "-nosound", "-noprefetch"]
     game_root = cfg.game_root if cfg.profile == "soc-1.0" else ""
-    if game_root:
+    if cfg.profile == "xray-2.0":
+        # cwd — каталог exe: движок читает ../../mounts/resources.mount, ресурсы — ../../resources
+        cwd = os.path.dirname(os.path.abspath(cfg.exe))
+        root = os.path.dirname(os.path.dirname(cwd))
+        if not os.path.isfile(os.path.join(root, "mounts", "resources.mount")):
+            raise client.XrbError("%s not found: host not built by build.ps1?", os.path.join(root, "mounts", "resources.mount"))
+        appdata = os.path.join(root, "appdata")
+        if cfg.gamedata:
+            args += ["-xrb_gamedata", cfg.gamedata]
+    elif game_root:
         # игра ТЧ: её fsgame.ltx и ресурсы, свой $app_data_root$ (-overlaypath, путь без пробелов)
         cwd = game_root
         if not os.path.isfile(os.path.join(cwd, "fsgame.ltx")):

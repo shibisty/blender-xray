@@ -49,6 +49,8 @@ class AddonTest(unittest.TestCase):
         self.assertEqual(exe_for(p, "soc-1.0"), soc)
         self.assertEqual(exe_for(p, "cs-1.5"), os.path.join(os.sep, "x", "runtime", "cs-1.5", "bin", "xrEngine.exe"))
         self.assertEqual(exe_for(p, "cop-1.6"), os.path.join(os.sep, "x", "runtime", "cop-1.6", "bin", "xrEngine.exe"))
+        self.assertEqual(exe_for(p, "xray-2.0"), os.path.join(os.sep, "x", "runtime", "xray-2.0", "xr2-dsgn", "build",
+                                                           "x64", "xrb-xray2.exe"))
         p.cs_exe = os.path.join(os.sep, "y", "cs.exe")
         self.assertEqual(exe_for(p, "cs-1.5"), p.cs_exe)
 

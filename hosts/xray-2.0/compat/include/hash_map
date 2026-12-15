@@ -1,0 +1,4 @@
+// blender-xray museum: STLport <hash_map> -> std::hash_map alias of the unordered container (xrb_compat.h)
+#pragma once
+#include <unordered_map>
+#include <unordered_set>

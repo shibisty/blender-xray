@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- XRB host for X-Ray 2.0 (Release|x64, VS2022+). Settings follow stalker2_pc.vcxproj (converted by
+     tools/vcproj2vcxproj.py): the same libraries without the game module (xray_game.lib).
+     Build with the same properties as the engine tree: SolutionDir = museum/xray-2.0/sources/, XrbOverrideProps, ...
+     (hosts/xray-2.0/build.ps1). Output: museum/xray-2.0/binaries/x64/xrb-xray2.exe next to xray_engine_pc.dll. -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{6E0B5E1A-7C2D-4F7B-9C1E-2B6D5A7E3F10}</ProjectGuid>
+    <ProjectName>xrb_host</ProjectName>
+    <RootNamespace>xrb_host</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)../binaries/$(Platform)/intermediates/$(Configuration)/$(ProjectName)\</OutDir>
+    <IntDir>$(SolutionDir)../binaries/$(Platform)/intermediates/$(Configuration)/$(ProjectName)\</IntDir>
+    <TargetName>xrb-xray2</TargetName>
+    <TargetExt>.exe</TargetExt>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalOptions>/MP %(AdditionalOptions)</AdditionalOptions>
+      <Optimization>MaxSpeed</Optimization>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(SolutionDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN64;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <StringPooling>true</StringPooling>
+      <ExceptionHandling>false</ExceptionHandling>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <FloatingPointModel>Fast</FloatingPointModel>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)\xrb_host.pch</PrecompiledHeaderOutputFile>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <AdditionalOptions>/ignore:4096 %(AdditionalOptions)</AdditionalOptions>
+      <OutputFile>$(SolutionDir)../binaries/$(Platform)/xrb-xray2.exe</OutputFile>
+      <AdditionalLibraryDirectories>$(SolutionDir)../binaries/$(Platform)/libraries/;$(SolutionDir)cs/libraries/$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <IgnoreSpecificDefaultLibraries>libcmt</IgnoreSpecificDefaultLibraries>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <ProgramDatabaseFile>$(SolutionDir)../binaries/$(Platform)/$(TargetName).pdb</ProgramDatabaseFile>
+      <SubSystem>Windows</SubSystem>
+      <LargeAddressAware>true</LargeAddressAware>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <RandomizedBaseAddress>false</RandomizedBaseAddress>
+      <FixedBaseAddress>false</FixedBaseAddress>
+      <ImportLibrary>$(IntDir)$(TargetName).lib</ImportLibrary>
+      <TargetMachine>MachineX64</TargetMachine>
+      <AdditionalDependencies>$(SolutionDir)../binaries/$(Platform)/libraries/xray_engine_pc.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_texture_compressor.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_render_engine_dx11.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_render_core_dx11.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_engine.lib;$(SolutionDir)../binaries/$(Platform)/intermediates/$(Configuration)/bugtrap\/bugtrap-x64.lib;$(SolutionDir)../binaries/$(Platform)/libraries/zlibN.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_nvtt.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_FreeImage.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_debug.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_vorbis.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_network.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_logging.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_input.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_animation.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_ai.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_rtp.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_maya_animation.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_particle.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_core.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_physics.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_vorbisfile.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_sound.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_opcode.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_vfs.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_fs.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_ai_navigation.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_collision.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_render_facade.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_ode.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_ui.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_ogg.lib;$(SolutionDir)../binaries/$(Platform)/libraries/zlib.lib;$(SolutionDir)../binaries/$(Platform)/libraries/minizip.lib;$(SolutionDir)../binaries/$(Platform)/intermediates/$(Configuration)/squish\squish.lib;$(SolutionDir)../binaries/$(Platform)/intermediates/$(Configuration)/nvcore\nvcore.lib;$(SolutionDir)../binaries/$(Platform)/intermediates/$(Configuration)/nvimage\nvimage.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_LibOpenJPEG.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_LibTIFF.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_LibMNG.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_OpenEXR.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_LibPNG.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_LibJPEG.lib;$(SolutionDir)../binaries/$(Platform)/libraries/xray_bullet.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="xrb_entry_point.cpp" />
+    <ClCompile Include="xrb_library_linkage.cpp" />
+    <ClCompile Include="xrb_world.cpp" />
+    <!-- plain side: no X-Ray headers, CRT memory -->
+    <ClCompile Include="xrb_plain.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="xrb_ogf.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="xrb_world.h" />
+    <ClInclude Include="xrb_plain.h" />
+    <ClInclude Include="xrb_ogf.h" />
+  </ItemGroup>
+  <Import Project="$(XrbOverrideProps)" Condition="'$(XrbOverrideProps)' != ''" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

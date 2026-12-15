@@ -41,6 +41,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the "
                     "installed Oblivion Lost Remake). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    xr2_exe: StringProperty(
+        name="X-Ray 2.0 host",
+        description="xrb-xray2.exe in runtime/xray-2.0/xr2-dsgn/build/x64 made by build.bat -Exhibit xray-2.0 "
+                    "(resources come from the archive of the 2011 prototype). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     soc_game_root: StringProperty(
         name="SoC game (optional)",
         description="SoC game folder with fsgame.ltx, to use its textures and levels. Empty: only the resources from the sources",
@@ -62,11 +67,15 @@ class XRB_Preferences(bpy.types.AddonPreferences):
     def exe_for(self, profile):
         """Хост экспоната; ЧН без своего пути — рядом с хостом ТЧ (runtime\\cs-1.5 рядом с runtime\\soc-1.0)."""
         own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", ""), "openxray": getattr(self, "oxr_exe", ""),
-               "lost-alpha": getattr(self, "la_exe", ""), "olr-3.0": getattr(self, "olr_exe", "")}
+               "lost-alpha": getattr(self, "la_exe", ""), "olr-3.0": getattr(self, "olr_exe", ""),
+               "xray-2.0": getattr(self, "xr2_exe", "")}
         if profile in own:
             if own[profile]:
                 return bpy.path.abspath(own[profile])
             soc = bpy.path.abspath(self.soc_exe)
+            if soc and profile == "xray-2.0":       # раскладка прототипа: xr2-dsgn\build\x64
+                return os.path.normpath(os.path.join(os.path.dirname(soc), "..", "..", profile, "xr2-dsgn", "build",
+                                                     "x64", session.EXE_NAMES[profile]))
             if soc:
                 return os.path.normpath(os.path.join(os.path.dirname(soc), "..", "..", profile, "bin",
                                                      session.EXE_NAMES.get(profile, "xrEngine.exe")))
@@ -115,6 +124,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "olr_exe")
         if not self.olr_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("olr-3.0")), translate=False)
+        box = col.box()
+        box.label(text="X-Ray 2.0: S.T.A.L.K.E.R. 2 prototype, 2011 (DX11)")
+        box.prop(self, "xr2_exe")
+        if not self.xr2_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("xray-2.0")), translate=False)
         col.prop(self, "show_window")
         col.prop(self, "extra_args")
 

@@ -28,3 +28,7 @@
 	path = museum/olr-3.0
 	url = https://github.com/OLR-xray/OLR-3.0
 	shallow = true
+[submodule "museum/xray-2.0"]
+	path = museum/xray-2.0
+	url = https://github.com/tsnest/xray-2-2011
+	shallow = true
