@@ -6,6 +6,8 @@
      - DirectX SDK June 2010 первым в путях (как у остальных экспонатов: D3DX9_43 есть в NuGet и в рантайме
        DirectX; SDK дерева — февраль 2007 г., d3dx9_34.dll); $(DXSDK_DIR) задаёт build.ps1;
      - без листингов .asm и без /GL + /LTCG; C++14; hash_map/hash_set/typeinfo.h/_Construct — compat\include;
+     - DXSDK June 2010 ещё и через /I (впереди путей проектов): проекты задают IncludePath сами, и старый SDK дерева
+       (февраль 2007, rpcsal.h без __RPC__*_xcount*) иначе перекрывает Windows SDK;
      - без /Gm, с /MP; предупреждения не ошибки; legacy_stdio_definitions.lib, без SAFESEH и LIBCMT. -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
@@ -24,15 +26,20 @@
       <MinimalRebuild>false</MinimalRebuild>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <TreatWarningAsError>false</TreatWarningAsError>
-      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories Condition="'$(DXSDK_DIR)'!=''">$(DXSDK_DIR)Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+        <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
       <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <PreprocessorDefinitions>_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_WINSOCK_DEPRECATED_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <ImportLibrary Condition="'$(XrbOlrRoot)'!='' And '$(MSBuildProjectName)'!='xrBridgeGame'">$(XrbOlrRoot)libraries\$(TargetName).lib</ImportLibrary>
+      <AdditionalLibraryDirectories Condition="'$(DXSDK_DIR)'!=''">$(DXSDK_DIR)Lib\x86;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories Condition="'$(XrbOlrRoot)'!=''">%(AdditionalLibraryDirectories);$(XrbOlrRoot)libraries</AdditionalLibraryDirectories>
       <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
       <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
       <AdditionalDependencies>%(AdditionalDependencies);legacy_stdio_definitions.lib</AdditionalDependencies>
+      <!-- GUID DirectPlay8 (xrNetServer) есть только в старых dxguid.lib: у June 2010 их нет — берём dxguid.lib дерева (фев. 2007) -->
+      <AdditionalDependencies Condition="'$(MSBuildProjectName)'=='xrNetServer' And '$(XrbOlrRoot)'!=''">%(AdditionalDependencies);$(XrbOlrRoot)src\3rd party\dxsdk\Lib\x86\dxguid.lib</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries);libcmt.lib</IgnoreSpecificDefaultLibraries>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
@@ -50,6 +57,7 @@
         <AssemblerListingLocation></AssemblerListingLocation>
         <WholeProgramOptimization>false</WholeProgramOptimization>
         <MinimalRebuild>false</MinimalRebuild>
+        <AdditionalIncludeDirectories Condition="'$(DXSDK_DIR)'!=''">$(DXSDK_DIR)Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
         <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
         <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       </ClCompile>

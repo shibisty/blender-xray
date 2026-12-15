@@ -19,13 +19,6 @@ $SocTree    = Join-Path $Museum 'soc-1.0'
 $SocExt     = Join-Path $SocTree 'Sources\Externals'
 $CsTreeDir  = Join-Path $Museum 'cs-1.5'
 
-function Ensure-Junction($link, $target) {
-    if (-not (Test-Path $target)) { Fail "нет $target" }
-    if (Test-Path $link) { return }
-    New-Item -ItemType Directory -Force (Split-Path $link) | Out-Null
-    New-Item -ItemType Junction -Path $link -Target $target | Out-Null
-}
-
 # ------------------------------------------------------------------------------------------------
 Step 'ЗП 1.6: исходники'
 

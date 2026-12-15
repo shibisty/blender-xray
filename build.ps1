@@ -90,6 +90,22 @@ function Run($exe, [string[]] $argv) {
     return $LASTEXITCODE
 }
 
+function Ensure-Junction($link, $target) {
+    # ссылка-папка (junction) $link -> $target; устаревшая (на другой путь, например после переноса репозитория) пересоздаётся,
+    # настоящая папка не трогается
+    if (-not (Test-Path $target)) { Fail "нет $target" }
+    $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+    if ($item) {
+        if (-not $item.LinkType) { return }
+        $want = (Resolve-Path $target).Path.TrimEnd('\')
+        if ((@($item.Target)[0] -replace '^\\\?\\', '').TrimEnd('\') -ieq $want) { return }
+        cmd /c rmdir "$link" | Out-Null
+        Warn "ссылка $link вела не туда — пересоздаю"
+    }
+    New-Item -ItemType Directory -Force (Split-Path $link) | Out-Null
+    New-Item -ItemType Junction -Path $link -Target $target | Out-Null
+}
+
 function Reset-Submodule($dir) {
     # подмодуль на закреплённом коммите и без наших правок прошлого запуска (Output\ в .gitignore — остаётся)
     if ((Run 'git' @('-C', $dir, 'reset', '-q', '--hard')) -ne 0) { Fail "git reset в $dir" }

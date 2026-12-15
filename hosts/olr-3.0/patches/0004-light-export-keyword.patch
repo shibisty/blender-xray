@@ -1,0 +1,41 @@
+Рендеры R1/R2: метод light::export — 'export' зарезервированное слово C++, новый MSVC его не пропускает (C2059). Переименован в _export, как в дереве ТЧ (та же правка у ЗП); поведение не меняется.
+
+diff --git a/src/xray/xr_3da/xrRender/Light_DB.cpp b/src/xray/xr_3da/xrRender/Light_DB.cpp
+index 87ff134..2d89a40 100644
+--- a/src/xray/xr_3da/xrRender/Light_DB.cpp
++++ b/src/xray/xr_3da/xrRender/Light_DB.cpp
+@@ -131,7 +131,7 @@ void			CLight_DB::add_light		(light* L)
+ 	L->frame_render							=	Device.dwFrame		;
+ 	if (RImplementation.o.noshadows)		L->flags.bShadow		= FALSE;
+ 	if (L->flags.bStatic && !ps_r2_ls_flags.test(R2FLAG_R1LIGHTS))	return;
+-	L->export								(package);
++	L->_export								(package);
+ }
+ #endif
+ 
+diff --git a/src/xray/xr_3da/xrRender/light.cpp b/src/xray/xr_3da/xrRender/light.cpp
+index 8afffc1..912dc13 100644
+--- a/src/xray/xr_3da/xrRender/light.cpp
++++ b/src/xray/xr_3da/xrRender/light.cpp
+@@ -252,7 +252,7 @@ void	light::xform_calc			()
+ static	Fvector cmNorm[6]	= {{0.f,1.f,0.f}, {0.f,1.f,0.f}, {0.f,0.f,-1.f},{0.f,0.f,1.f}, {0.f,1.f,0.f}, {0.f,1.f,0.f}};
+ static	Fvector cmDir[6]	= {{1.f,0.f,0.f}, {-1.f,0.f,0.f},{0.f,1.f,0.f}, {0.f,-1.f,0.f},{0.f,0.f,1.f}, {0.f,0.f,-1.f}};
+ 
+-void	light::export		(light_Package& package)
++void	light::_export		(light_Package& package)
+ {
+ 	if (flags.bShadow)			{
+ 		switch (flags.type)	{
+diff --git a/src/xray/xr_3da/xrRender/light.h b/src/xray/xr_3da/xrRender/light.h
+index 291839d..08a1fb2 100644
+--- a/src/xray/xr_3da/xrRender/light.h
++++ b/src/xray/xr_3da/xrRender/light.h
+@@ -123,7 +123,7 @@ public:
+ 	void			xform_calc				();
+ 	void			vis_prepare				();
+ 	void			vis_update				();
+-	void			export 					(light_Package& dest);
++	void			_export 					(light_Package& dest);
+ #endif
+ 
+ 	float			get_LOD					();

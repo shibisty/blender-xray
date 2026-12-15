@@ -24,12 +24,14 @@ function Olr-Link($link, $target) {
     catch { Copy-Item $target $link -Force }
 }
 
-function Olr-Merge($dst, $game, $overlay) {
+function Olr-Merge($dst, $game, $overlay, $only = $null) {
     # $dst: своя папка; в ней — ссылки на всё из $game, кроме того, что есть в $overlay; файлы $overlay — копиями
+    # ($only — имена верхнего уровня $overlay, которые берутся; остальное из $overlay пропускается)
     New-Item -ItemType Directory -Force $dst | Out-Null
     $own = @{}
     if ($overlay -and (Test-Path $overlay)) {
         foreach ($o in Get-ChildItem $overlay -Force) {
+            if ($only -and ($only -notcontains $o.Name.ToLower())) { continue }
             $own[$o.Name.ToLower()] = $true
             $d = Join-Path $dst $o.Name
             if ($o.PSIsContainer) {
@@ -65,9 +67,8 @@ if (-not (Test-Path (Join-Path $dxSrc 'Include\d3dx9.h'))) {
     if ((Run 'git' @('-C', $Root, 'submodule', 'update', '--init', '--checkout', '--', 'museum/soc-1.0')) -ne 0) { Fail 'нужен подмодуль museum/soc-1.0 (DirectX SDK June 2010)' }
 }
 $dx = Join-Path $Root 'deps\dxsdk_jun2010'
-New-Item -ItemType Directory -Force (Join-Path $dx 'Lib') | Out-Null
-if (-not (Test-Path (Join-Path $dx 'Include'))) { New-Item -ItemType Junction -Path (Join-Path $dx 'Include') -Target (Join-Path $dxSrc 'Include') | Out-Null }
-if (-not (Test-Path (Join-Path $dx 'Lib\x86'))) { New-Item -ItemType Junction -Path (Join-Path $dx 'Lib\x86') -Target (Join-Path $dxSrc 'Lib') | Out-Null }
+Ensure-Junction (Join-Path $dx 'Include') (Join-Path $dxSrc 'Include')
+Ensure-Junction (Join-Path $dx 'Lib\x86') (Join-Path $dxSrc 'Lib')
 $env:DXSDK_DIR = "$dx\"
 Ok "DXSDK_DIR = $env:DXSDK_DIR"
 
@@ -155,10 +156,15 @@ if ($need) {
     }
 }
 
-# игра: каталог установленной OLR (fsgame.ltx, архивы *.db* и/или распакованная gamedata)
+# игра: каталог установленной OLR (fsgame.ltx, архивы *.db* и/или распакованная gamedata). У OLR 2.5 (репак с fixx) вместо
+# fsgame.ltx — _bin_olr_\fsolr.ltx (exe пропатчен), пути в нём — от корня игры, как в fsgame.ltx
 $olrGamePathFile = Join-Path $OlrRuntime 'game_path.txt'
 if (-not $OlrGame -and (Test-Path $olrGamePathFile)) { $OlrGame = (Get-Content $olrGamePathFile -Raw).Trim() }
-if (-not $OlrGame -or -not (Test-Path (Join-Path $OlrGame 'fsgame.ltx'))) {
+$olrFs = $null
+if ($OlrGame) {
+    $olrFs = @((Join-Path $OlrGame 'fsgame.ltx'), (Join-Path $OlrGame '_bin_olr_\fsolr.ltx')) | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $olrFs) {
     Warn 'Движок и мост собраны, но runtime без игры не готов: нужна установленная Oblivion Lost Remake (каталог с fsgame.ltx):'
     Warn 'build.bat -Exhibit olr-3.0 -OlrGame "<каталог OLR>" (путь запомнится)'
     return
@@ -179,19 +185,36 @@ foreach ($f in $olrArch) {
 }
 Ok "архивы: $($olrArch.Count) ($OlrGame)"
 
-# fsgame.ltx игры, $app_data_root$ — свой (appdata\ в runtime)
+# fsgame.ltx игры, $app_data_root$ — свой (appdata\ в runtime); ключи, которых у игры нет, а у движка дерева есть
+# (у OLR 2.5 — $mod_dir$), — из fsgame.ltx дерева
 $out = New-Object System.Collections.Generic.List[string]
-foreach ($l in [IO.File]::ReadAllLines((Join-Path $OlrGame 'fsgame.ltx'), $Cp1251)) {
+$keys = @{}
+foreach ($l in [IO.File]::ReadAllLines($olrFs, $Cp1251)) {
+    if ($l -match '^\s*(\$[^$]+\$)') { $keys[$Matches[1].ToLower()] = $true }
     if ($l -match '^\s*\$app_data_root\$') { $out.Add('$app_data_root$         = false|  false| $fs_root$|            appdata\'); continue }
     $out.Add($l)
 }
+foreach ($l in [IO.File]::ReadAllLines((Join-Path $OlrTree 'fsgame.ltx'), $Cp1251)) {
+    if ($l -match '^\s*(\$[^$]+\$)' -and -not $keys.ContainsKey($Matches[1].ToLower())) { $out.Add($l); Info "fsgame.ltx: + $($Matches[1]) (из дерева)" }
+}
 [IO.File]::WriteAllLines((Join-Path $OlrRuntime 'fsgame.ltx'), $out, $Cp1251)
 
-# gamedata: игра (ссылками) + gamedata дерева OLR поверх (копиями); levels и textures — свои папки (туда пишет аддон)
+# gamedata: игра (ссылками) + из gamedata дерева OLR поверх (копиями) только то, что нужно рендеру: shaders и textures.
+# Остальное в дереве (config, scripts, meshes, gamemtl.xr) — игровой контент OLR 3.0 в работе: с конфигами игры он
+# расходится (OLR 2.5: «Duplicate section 'wpn_aks74_hud'» — секция в w_ak74.ltx дерева и в другом файле игры).
+# levels и textures — свои папки (туда пишет аддон)
 $olrGd = Join-Path $OlrRuntime 'gamedata'
 $gameGd = Join-Path $OlrGame 'gamedata'
 if (-not (Test-Path $gameGd)) { $gameGd = $null }
-Olr-Merge $olrGd $gameGd (Join-Path $OlrTree 'gamedata')
+$olrOverlay = @('shaders', 'textures')
+foreach ($o in Get-ChildItem (Join-Path $OlrTree 'gamedata') -Force) {
+    # копии прошлых раскладок, которых теперь нет в наложении: снять (rmdir /s не идёт внутрь ссылок на игру)
+    $p = Join-Path $olrGd $o.Name
+    if (($olrOverlay -contains $o.Name.ToLower()) -or -not (Test-Path $p)) { continue }
+    $it = Get-Item $p -Force
+    if ($it.LinkType) { $it.Delete() } elseif ($it.PSIsContainer) { cmd /c rmdir /s /q "$p" | Out-Null } else { Remove-Item $p -Force }
+}
+Olr-Merge $olrGd $gameGd (Join-Path $OlrTree 'gamedata') $olrOverlay
 foreach ($d in @('levels', 'textures')) {
     $p = Join-Path $olrGd $d
     if ((Test-Path $p) -and (Get-Item $p -Force).LinkType -eq 'Junction') {

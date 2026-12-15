@@ -32,9 +32,8 @@ if (-not (Test-Path (Join-Path $dxSrc 'Include\d3dx10.h'))) {
     if ((Run 'git' @('-C', $Root, 'submodule', 'update', '--init', '--checkout', '--', 'museum/soc-1.0')) -ne 0) { Fail 'нужен подмодуль museum/soc-1.0 (DirectX SDK June 2010)' }
 }
 $dx = Join-Path $Root 'deps\dxsdk_jun2010'
-New-Item -ItemType Directory -Force (Join-Path $dx 'Lib') | Out-Null
-if (-not (Test-Path (Join-Path $dx 'Include'))) { New-Item -ItemType Junction -Path (Join-Path $dx 'Include') -Target (Join-Path $dxSrc 'Include') | Out-Null }
-if (-not (Test-Path (Join-Path $dx 'Lib\x86'))) { New-Item -ItemType Junction -Path (Join-Path $dx 'Lib\x86') -Target (Join-Path $dxSrc 'Lib') | Out-Null }
+Ensure-Junction (Join-Path $dx 'Include') (Join-Path $dxSrc 'Include')
+Ensure-Junction (Join-Path $dx 'Lib\x86') (Join-Path $dxSrc 'Lib')
 $env:DXSDK_DIR = "$dx\"
 Ok "DXSDK_DIR = $env:DXSDK_DIR"
 
