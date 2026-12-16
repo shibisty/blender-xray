@@ -2,9 +2,12 @@
 // Names from the old MSVC STL (VS2008-2013) that are gone from the new one (14.50+), without changing the tree sources:
 //   std::_Construct / std::_Destroy - used by the allocators xalloc (xrCore/_stl_extensions.h)
 //   and doug_lea_alloc (xrRender/r__dsgraph_types.h).
+//   std::binary_function / unary_function - 14.52 declares them only in <functional> (earlier: <xstddef>, included
+//   by every STL header); the tree uses them without including <functional>.
 #pragma once
 #if defined(__cplusplus) && defined(_MSC_VER)
 #include <new>
+#include <functional>
 
 namespace std
 {

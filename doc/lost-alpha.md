@@ -19,6 +19,19 @@ R2.5 и R4 у этого движка нет. Выбор — консольно�
   (`ForceImportAfterCppTargets`): без `/GL`/LTCG и листингов `.asm`, C++14, `hash_map`/`hash_set`/`typeinfo.h` и
   `std::_Construct` из `compat\include` (те же, что у ЧН/ЗП), `legacy_stdio_definitions.lib`, без SAFESEH,
   **`UACExecutionLevel=AsInvoker`** (в проекте `XR_3DA` стоит `RequireAdministrator` — аддон не смог бы запустить хост).
+  Ещё там же:
+  - `libcmt.lib` игнорируется везде, кроме `Router` (`OpenAL32.dll` сам собран с `/MT`: без libcmt у него нет ни CRT,
+    ни kernel32 — LNK2019 `malloc`/`EnterCriticalSection`);
+  - `xrParticles` берёт `x:\libraries_release\xrCPU_Pipe.lib` из `AdditionalOptions` линкера (команда собирала с
+    диска `X:` через `subst`) — цель `XrbLinkOverrides` переводит путь на `museum\lost-alpha\libraries_release`.
+- `compat\include\xrb_compat.h` (принудительный include) подключает `<functional>`: MSVC 14.52 объявляет
+  `std::binary_function`/`unary_function` только там, а дерево берёт их без этого заголовка.
+- Правки дерева только для компиляции — `hosts/lost-alpha/patches/*.patch`, `git apply` по порядку после сброса
+  подмодуля (те же, что у olr-3.0, по путям `xray-svn-trunk/`):
+  1. `0001` xrCore `xr_delete(T* const&)`: вызов функтора разбирался как объявление переменной (C2440);
+  2. `0002` xrCore `xrDebugNew.cpp`: своё объявление `_set_new_handler` против UCRT `<new.h>` (C2375) — закомментировано;
+  3. `0003` xrCore `_quaternion.h`: шаблон без `XRCORE_API` (новый MSVC не встраивает методы dllimport-шаблона — LNK2001);
+  4. `0004` рендеры: `light::export` → `_export` (`export` — ключевое слово).
 
 ## Мост
 
@@ -54,4 +67,20 @@ R2.5 и R4 у этого движка нет. Выбор — консольно�
 
 ## Состояние
 
-Код моста и сборки написан, первая сборка — впереди.
+**Работает (16.12.2026)** на ресурсах Lost Alpha 1.3000: F12 в Blender 5.1 на **R1, R2a, R2** — уровень-подставка,
+объекты и текстуры из Blender, погода LA; на R2a/R2 — тени солнца, на R1 — без теней. В журнале движка нет FATAL.
+Вьюпорт не проверялся.
+
+**R3 (DX10): чёрный кадр.** Сцена рисуется, шейдеры `shaders\r3` игры компилируются без ошибок, но в проходе
+солнца появляются inf/NaN, которые блум и тонмаппинг разносят на весь кадр:
+- с `r2_sun off` и `r2_tonemap off` изображение есть;
+- при `r2_tonemap_amount 1` кадр белый, а не чёрный;
+- порог блума (`r2_ls_bloom_threshold`: в LA `0.00001`, у GSC было `0.3`) один не помогает.
+
+Это ошибка самого рендера LA (или несовпадение шейдеров 1.3000 с этим деревом), а не моста: R1/R2 с тем же уровнем
+рисуются верно. Снимок R3 при этом исправен: при выключенных солнце и тонмаппинге `ScreenshotAsync` отдаёт картинку.
+Код рендера не меняем, поэтому R3 остаётся в списке, но как нерабочий.
+
+Попутно в мосте: ответ на `hello` перечисляет все уровни игры (у LA — сотни), и строка не помещалась в 16 КБ
+буфера `xrb_json_writer` — обрезалась без `}\n`, и аддон ждал `hello` до тайм-аута. Теперь буфер растёт
+(`hosts/common/xrb_json.h`, общий для всех хостов).

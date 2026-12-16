@@ -1,0 +1,15 @@
+xrCore _quaternion.h: шаблон целиком в заголовке, но помечен XRCORE_API; новый MSVC не встраивает inline-методы dllimport-шаблона и ищет их в xrCore.dll (LNK2001). XRCORE_API снят, как в дереве ТЧ (та же правка у ЗП и OLR).
+
+diff --git a/xray-svn-trunk/xrCore/_quaternion.h b/xray-svn-trunk/xrCore/_quaternion.h
+index 17c76e28..795974c7 100644
+--- a/xray-svn-trunk/xrCore/_quaternion.h
++++ b/xray-svn-trunk/xrCore/_quaternion.h
+@@ -140,7 +140,7 @@
+ #define QEPSILON				0.00001f
+ 
+ template <class T>
+-struct XRCORE_API _quaternion {
++struct _quaternion {
+ public:
+ 	typedef T				TYPE;
+ 	typedef _quaternion<T>	Self;

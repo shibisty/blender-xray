@@ -1,6 +1,7 @@
 // Minimal flat JSON reader/writer for XRB messages.
 // Reads one object with values: number, string, true/false/null, array of numbers. Nested objects are skipped.
-// C++98, header-only, no allocations beyond fixed buffers.
+// C++98, header-only. The reader works on the caller's buffer; the writer grows its own (malloc/realloc): a reply may
+// be long (hello lists every level of the game: Lost Alpha has hundreds), and a cut line without "}\n" hangs the client.
 #pragma once
 
 #include <string.h>
@@ -151,13 +152,28 @@ public:
 // Builds one JSON line: {"k":v,...}\n
 class xrb_json_writer
 {
-	char	m_buf[16384];
+	char*	m_buf;
 	int		m_len;
+	int		m_cap;
 	bool	m_first;
-	void raw(const char* s) { int n = (int)strlen(s); if (m_len + n < (int)sizeof(m_buf) - 2) { memcpy(m_buf + m_len, s, n); m_len += n; m_buf[m_len] = 0; } }
+	void raw(const char* s)
+	{
+		int n = (int)strlen(s);
+		if (m_len + n + 1 > m_cap)
+		{
+			int cap = m_cap * 2; while (m_len + n + 1 > cap) cap *= 2;
+			char* b = (char*)realloc(m_buf, cap);
+			if (!b) return;
+			m_buf = b; m_cap = cap;
+		}
+		memcpy(m_buf + m_len, s, n); m_len += n; m_buf[m_len] = 0;
+	}
+	xrb_json_writer(const xrb_json_writer&);				// not copyable (owns m_buf)
+	xrb_json_writer& operator=(const xrb_json_writer&);
 	void key(const char* k) { raw(m_first ? "\"" : ",\""); m_first = false; raw(k); raw("\":"); }
 public:
-	xrb_json_writer() { m_len = 0; m_buf[0] = 0; m_first = true; m_arr_first = true; m_closed = false; raw("{"); }
+	xrb_json_writer() { m_cap = 16384; m_buf = (char*)malloc(m_cap); m_len = 0; m_buf[0] = 0; m_first = true; m_arr_first = true; m_closed = false; raw("{"); }
+	~xrb_json_writer() { free(m_buf); }
 	xrb_json_writer& n(const char* k, double v)	{ char t[64]; sprintf(t, "%.9g", v); key(k); raw(t); return *this; }
 	xrb_json_writer& i(const char* k, int v)		{ char t[32]; sprintf(t, "%d", v); key(k); raw(t); return *this; }
 	xrb_json_writer& b(const char* k, bool v)		{ key(k); raw(v ? "true" : "false"); return *this; }

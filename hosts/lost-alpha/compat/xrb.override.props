@@ -30,8 +30,9 @@
       <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
       <!-- dxerr.lib (DirectX SDK) ссылается на старые функции stdio CRT -->
       <AdditionalDependencies>%(AdditionalDependencies);legacy_stdio_definitions.lib</AdditionalDependencies>
-      <!-- статические библиотеки SDK (Xiph и др.) собраны с /MT, дерево — /MD -->
-      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries);libcmt.lib</IgnoreSpecificDefaultLibraries>
+      <!-- статические библиотеки SDK (Xiph и др.) собраны с /MT, дерево — /MD; кроме проектов, которые сами /MT
+           (Router = OpenAL32.dll: без libcmt нет ни CRT, ни kernel32 по умолчанию — LNK2019 malloc/EnterCriticalSection) -->
+      <IgnoreSpecificDefaultLibraries Condition="'$(MSBuildProjectName)'!='Router'">%(IgnoreSpecificDefaultLibraries);libcmt.lib</IgnoreSpecificDefaultLibraries>
       <!-- nvapi.lib / atimgpud из SDK собраны без таблиц SAFESEH -->
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
       <UACExecutionLevel>AsInvoker</UACExecutionLevel>
@@ -51,6 +52,18 @@
         <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
         <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       </ClCompile>
+    </ItemGroup>
+  </Target>
+  <!-- xrParticles: в AdditionalOptions линкера — "x:\libraries_release\xrCPU_Pipe.lib" (команда собирала с диска X: через
+       subst); переносим на museum\lost-alpha\libraries_release, диск X: не нужен -->
+  <PropertyGroup>
+    <XrbLaLibDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\museum\lost-alpha\libraries_release\'))</XrbLaLibDir>
+  </PropertyGroup>
+  <Target Name="XrbLinkOverrides" BeforeTargets="Link">
+    <ItemGroup>
+      <Link>
+        <AdditionalOptions>$([System.String]::Copy('%(Link.AdditionalOptions)').Replace('x:\libraries_release\','$(XrbLaLibDir)').Replace('x:\libraries\','$(XrbLaLibDir)'))</AdditionalOptions>
+      </Link>
     </ItemGroup>
   </Target>
 </Project>
