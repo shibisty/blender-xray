@@ -92,6 +92,7 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("cop-1.6", "X-Ray 1.6 (CoP)", "S.T.A.L.K.E.R.: Call of Pripyat, DX9/DX10/DX11"),
                ("openxray", "OpenXRay", "OpenXRay (xray-16 dev, x64) on Call of Pripyat data: DX11 and OpenGL"),
                ("lost-alpha", "Lost Alpha", "S.T.A.L.K.E.R.: Lost Alpha (engine of 2014), DX9/DX10"),
+               ("lost-alpha-dc", "Lost Alpha DC", "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut (engine 1.4007, 2018), DX9/DX10/DX11"),
                ("olr-3.0", "OLR", "Oblivion Lost Remake engine (X-Ray 1.0 mod), DX9"),
                ("xray-2.0", "X-Ray 2.0", "S.T.A.L.K.E.R. 2 prototype engine (2011), DX11")],
         default="soc-1.0", update=_on_change)

@@ -32,3 +32,7 @@
 	path = museum/xray-2.0
 	url = https://github.com/tsnest/xray-2-2011
 	shallow = true
+[submodule "museum/lost-alpha-dc/engine"]
+	path = museum/lost-alpha-dc/engine
+	url = https://github.com/xrLil-Batya/lost-alpha-dc-sources-master
+	shallow = true

@@ -1,0 +1,15 @@
+xrCore xrDebugNew.cpp: _set_new_handler уже объявлен в <new.h> UCRT с другим связыванием (C2375). Объявление закомментировано, как в дереве ТЧ (та же правка у ЗП и OLR).
+
+diff --git a/xray-svn-trunk/xrCore/xrDebugNew.cpp b/xray-svn-trunk/xrCore/xrDebugNew.cpp
+index 69f2cd7f..63b1616c 100644
+--- a/xray-svn-trunk/xrCore/xrDebugNew.cpp
++++ b/xray-svn-trunk/xrCore/xrDebugNew.cpp
+@@ -710,7 +710,7 @@ LONG WINAPI UnhandledFilter	(_EXCEPTION_POINTERS *pExceptionInfo)
+ #else
+     typedef int		(__cdecl * _PNH)( size_t );
+     _CRTIMP int		__cdecl _set_new_mode( int );
+-    _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++//  _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );	// xrb: ��������� � <new.h> UCRT
+ 
+ #ifndef USE_BUG_TRAP
+ 	void _terminate		()

@@ -55,6 +55,8 @@ RENDERERS = {
     "openxray": ("r2a", "r2", "r2.5", "r3", "r4", "rgl"),
     # Lost Alpha (движок 2014 г. на базе ТЧ): R1, R2a, R2 (DX9) и R3 (DX10); R2.5 нет
     "lost-alpha": ("r1", "r2a", "r2", "r3"),
+    # Lost Alpha Developer's Cut (движок 1.4007, 2018): к рендерам LA добавлен R4 (DX11)
+    "lost-alpha-dc": ("r1", "r2a", "r2", "r3", "r4"),
     # Oblivion Lost Remake (движок OLR на X-Ray 1.0): R1, R2a, R2 (DX9), выбор — как у ТЧ
     "olr-3.0": ("r1", "r2a", "r2"),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
@@ -68,7 +70,7 @@ SOC_FAMILY = ("soc-1.0", "olr-3.0")
 PLAIN_OGF = SOC_FAMILY + ("xray-2.0",)
 
 # имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
-EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe"}
+EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "lost-alpha-dc": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe"}
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -112,7 +114,7 @@ def host_command(cfg, port):
     ЧН: только runtime/cs-1.5 (fsgame.ltx из build.ps1 указывает на архивы установленной игры).
     ЗП: только runtime/cop-1.6 (gamedata из build.ps1: ресурсы игры + оригинальные шейдеры 1.6.02).
     OpenXRay: только runtime/openxray (данные ЗП ссылками, шейдеры и конфиги OpenXRay).
-    Lost Alpha: только runtime/lost-alpha (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
+    Lost Alpha (и DC): только runtime/lost-alpha[-dc] (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
     OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх).
     X-Ray 2.0: runtime/xray-2.0/xr2-dsgn (раскладка прототипа: build\\x64\\xrb-xray2.exe, mounts, resources);
     текстуры сцены — в cfg.gamedata (xr2-dsgn\\xrb_gamedata), хост берёт их ключом -xrb_gamedata."""

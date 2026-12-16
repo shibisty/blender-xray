@@ -36,6 +36,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="XR_3DA.exe in runtime/lost-alpha/bin made by build.bat -Exhibit lost-alpha (resources come from "
                     "the archives of the installed game). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    ladc_exe: StringProperty(
+        name="Lost Alpha DC host",
+        description="XR_3DA.exe in runtime/lost-alpha-dc/bin made by build.bat -Exhibit lost-alpha-dc (resources come "
+                    "from the installed Developer's Cut). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     olr_exe: StringProperty(
         name="OLR host",
         description="XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the "
@@ -67,7 +72,8 @@ class XRB_Preferences(bpy.types.AddonPreferences):
     def exe_for(self, profile):
         """Хост экспоната; ЧН без своего пути — рядом с хостом ТЧ (runtime\\cs-1.5 рядом с runtime\\soc-1.0)."""
         own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", ""), "openxray": getattr(self, "oxr_exe", ""),
-               "lost-alpha": getattr(self, "la_exe", ""), "olr-3.0": getattr(self, "olr_exe", ""),
+               "lost-alpha": getattr(self, "la_exe", ""), "lost-alpha-dc": getattr(self, "ladc_exe", ""),
+               "olr-3.0": getattr(self, "olr_exe", ""),
                "xray-2.0": getattr(self, "xr2_exe", "")}
         if profile in own:
             if own[profile]:
@@ -119,6 +125,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "la_exe")
         if not self.la_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("lost-alpha")), translate=False)
+        box = col.box()
+        box.label(text="Lost Alpha DC: Developer's Cut engine 1.4007 (R1, R2, R3, R4)")
+        box.prop(self, "ladc_exe")
+        if not self.ladc_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("lost-alpha-dc")), translate=False)
         box = col.box()
         box.label(text="Oblivion Lost Remake: OLR engine on X-Ray 1.0 (R1, R2)")
         box.prop(self, "olr_exe")

@@ -1,0 +1,71 @@
+// <hash_map>: stdext::hash_map was removed from the MSVC STL (14.50+, VS2026).
+// Compatibility for the X-Ray 1.5/1.6 trees: hash_map/hash_multimap and hash_compare on top of std::unordered_*.
+// The interface matches what xrCore uses (xr_hash_map<K,V,hash_compare<K,less<K>>,xalloc<pair<K,V>>>).
+#pragma once
+#include <unordered_map>
+#include <functional>
+#include <memory>
+#include <string>
+#include <cstring>
+#include <cwchar>
+
+namespace stdext
+{
+    using std::less;
+    using std::equal_to;
+
+    template <class K> inline size_t hash_value(const K& k) { return std::hash<K>()(k); }
+    inline size_t hash_value(const char* s)    { return std::hash<std::string>()(s ? s : ""); }
+    inline size_t hash_value(const wchar_t* s) { return std::hash<std::wstring>()(s ? s : L""); }
+
+    // old MSVC trait: operator()(k) is the hash, operator()(a, b) is the ordering
+    template <class K, class Pr = std::less<K> >
+    class hash_compare
+    {
+    public:
+        enum { bucket_size = 1, min_buckets = 8 };
+        hash_compare() : comp() {}
+        hash_compare(Pr p) : comp(p) {}
+        size_t operator()(const K& k) const { return (size_t)hash_value(k); }
+        bool operator()(const K& a, const K& b) const { return comp(a, b); }
+    protected:
+        Pr comp;
+    };
+
+    namespace xrb_detail
+    {
+        template <class K, class Tr> struct hasher
+        {
+            Tr tr;
+            size_t operator()(const K& k) const { return tr(k); }
+        };
+        template <class K, class Tr> struct key_eq
+        {
+            Tr tr;
+            bool operator()(const K& a, const K& b) const { return !tr(a, b) && !tr(b, a); }
+        };
+        template <class A, class T> using rebind = typename std::allocator_traits<A>::template rebind_alloc<T>;
+    }
+
+    template <class K, class V, class Tr = hash_compare<K, std::less<K> >, class A = std::allocator<std::pair<const K, V> > >
+    class hash_map : public std::unordered_map<K, V, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>,
+                                               xrb_detail::rebind<A, std::pair<const K, V> > >
+    {
+        typedef std::unordered_map<K, V, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>,
+                                   xrb_detail::rebind<A, std::pair<const K, V> > > base;
+    public:
+        using base::base;
+        hash_map() {}
+    };
+
+    template <class K, class V, class Tr = hash_compare<K, std::less<K> >, class A = std::allocator<std::pair<const K, V> > >
+    class hash_multimap : public std::unordered_multimap<K, V, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>,
+                                                         xrb_detail::rebind<A, std::pair<const K, V> > >
+    {
+        typedef std::unordered_multimap<K, V, xrb_detail::hasher<K, Tr>, xrb_detail::key_eq<K, Tr>,
+                                        xrb_detail::rebind<A, std::pair<const K, V> > > base;
+    public:
+        using base::base;
+        hash_multimap() {}
+    };
+}

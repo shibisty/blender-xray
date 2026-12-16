@@ -9,3 +9,8 @@ __pycache__/
 /museum/lost-alpha/libraries*/
 /museum/lost-alpha/intermediate/
 /museum/lost-alpha/bridge/
+# выходы дерева Lost Alpha DC
+/museum/lost-alpha-dc/binaries*/
+/museum/lost-alpha-dc/libraries*/
+/museum/lost-alpha-dc/intermediate/
+/museum/lost-alpha-dc/bridge/

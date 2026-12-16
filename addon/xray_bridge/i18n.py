@@ -191,6 +191,7 @@ T = {
         "X-Ray 1.6：普里皮亚季的召唤（R1、R2、R2.5、R3、R4）"),
     "OpenXRay": ("OpenXRay",) * 7,
     "Lost Alpha": ("Lost Alpha",) * 7,
+    "Lost Alpha DC": ("Lost Alpha DC",) * 7,
     "OpenGL": ("OpenGL",) * 7,
     "OLR": ("OLR",) * 7,
     "OLR host": ("Хост OLR", "Хост OLR", "OLR-Host", "Hôte OLR", "Host de OLR", "OLR ホスト", "OLR 宿主"),
@@ -286,6 +287,40 @@ T = {
         "Lost Alpha: Engine von 2014 auf X-Ray 1.0 (R1, R2, R3)", "Lost Alpha : moteur de 2014 sur X-Ray 1.0 (R1, R2, R3)",
         "Lost Alpha: motor de 2014 sobre X-Ray 1.0 (R1, R2, R3)", "Lost Alpha：X-Ray 1.0 ベースの 2014 年エンジン（R1、R2、R3）",
         "Lost Alpha：基于 X-Ray 1.0 的 2014 年引擎（R1、R2、R3）"),
+    "Lost Alpha DC host": ("Хост Lost Alpha DC", "Хост Lost Alpha DC", "Lost-Alpha-DC-Host", "Hôte Lost Alpha DC",
+                           "Host de Lost Alpha DC", "Lost Alpha DC ホスト", "Lost Alpha DC 宿主"),
+    "XR_3DA.exe in runtime/lost-alpha-dc/bin made by build.bat -Exhibit lost-alpha-dc (resources come from the "
+    "installed Developer's Cut). Empty: next to the SoC host": (
+        "XR_3DA.exe в runtime/lost-alpha-dc/bin из build.bat -Exhibit lost-alpha-dc (ресурсы — из установленной "
+        "Developer's Cut). Пусто — рядом с хостом ТЧ",
+        "XR_3DA.exe у runtime/lost-alpha-dc/bin з build.bat -Exhibit lost-alpha-dc (ресурси — з встановленої "
+        "Developer's Cut). Порожньо — поруч з хостом ТЧ",
+        "XR_3DA.exe in runtime/lost-alpha-dc/bin aus build.bat -Exhibit lost-alpha-dc (Ressourcen aus dem "
+        "installierten Developer's Cut). Leer: neben dem SoC-Host",
+        "XR_3DA.exe dans runtime/lost-alpha-dc/bin produit par build.bat -Exhibit lost-alpha-dc (ressources du "
+        "Developer's Cut installé). Vide : à côté de l'hôte SoC",
+        "XR_3DA.exe en runtime/lost-alpha-dc/bin creado por build.bat -Exhibit lost-alpha-dc (recursos del "
+        "Developer's Cut instalado). Vacío: junto al host de SoC",
+        "build.bat -Exhibit lost-alpha-dc が作る runtime/lost-alpha-dc/bin の XR_3DA.exe（リソースはインストール済みの "
+        "Developer's Cut から）。空なら SoC ホストの隣",
+        "build.bat -Exhibit lost-alpha-dc 生成的 runtime/lost-alpha-dc/bin 中的 XR_3DA.exe（资源来自已安装的 "
+        "Developer's Cut）。留空：SoC 宿主旁边"),
+    "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut (engine 1.4007, 2018), DX9/DX10/DX11": (
+        "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut (движок 1.4007, 2018), DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut (рушій 1.4007, 2018), DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut (Engine 1.4007, 2018), DX9/DX10/DX11",
+        "S.T.A.L.K.E.R. : Lost Alpha Developer's Cut (moteur 1.4007, 2018), DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut (motor 1.4007, 2018), DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut（エンジン 1.4007、2018 年）、DX9/DX10/DX11",
+        "S.T.A.L.K.E.R.: Lost Alpha Developer's Cut（引擎 1.4007，2018），DX9/DX10/DX11"),
+    "Lost Alpha DC: Developer's Cut engine 1.4007 (R1, R2, R3, R4)": (
+        "Lost Alpha DC: движок Developer's Cut 1.4007 (R1, R2, R3, R4)",
+        "Lost Alpha DC: рушій Developer's Cut 1.4007 (R1, R2, R3, R4)",
+        "Lost Alpha DC: Engine des Developer's Cut 1.4007 (R1, R2, R3, R4)",
+        "Lost Alpha DC : moteur du Developer's Cut 1.4007 (R1, R2, R3, R4)",
+        "Lost Alpha DC: motor del Developer's Cut 1.4007 (R1, R2, R3, R4)",
+        "Lost Alpha DC：Developer's Cut エンジン 1.4007（R1、R2、R3、R4）",
+        "Lost Alpha DC：Developer's Cut 引擎 1.4007（R1、R2、R3、R4）"),
     "OpenXRay host": ("Хост OpenXRay", "Хост OpenXRay", "OpenXRay-Host", "Hôte OpenXRay", "Host de OpenXRay",
                       "OpenXRay ホスト", "OpenXRay 宿主"),
     "xrEngine.exe in runtime/openxray/bin made by build.bat -Exhibit openxray (x64; uses the CoP exhibit's game data). "
