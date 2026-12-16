@@ -36,3 +36,7 @@
 	path = museum/lost-alpha-dc/engine
 	url = https://github.com/xrLil-Batya/lost-alpha-dc-sources-master
 	shallow = true
+[submodule "museum/ixray-1.6"]
+	path = museum/ixray-1.6
+	url = https://github.com/ixray-team/ixray-1.6-stcop
+	shallow = true

@@ -41,6 +41,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="XR_3DA.exe in runtime/lost-alpha-dc/bin made by build.bat -Exhibit lost-alpha-dc (resources come "
                     "from the installed Developer's Cut). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    ixr_exe: StringProperty(
+        name="IX-Ray host",
+        description="xrEngine.exe in runtime/ixray-1.6/bin made by build.bat -Exhibit ixray-1.6 (x64; Call of "
+                    "Pripyat resources). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     olr_exe: StringProperty(
         name="OLR host",
         description="XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the "
@@ -73,7 +78,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         """Хост экспоната; ЧН без своего пути — рядом с хостом ТЧ (runtime\\cs-1.5 рядом с runtime\\soc-1.0)."""
         own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", ""), "openxray": getattr(self, "oxr_exe", ""),
                "lost-alpha": getattr(self, "la_exe", ""), "lost-alpha-dc": getattr(self, "ladc_exe", ""),
-               "olr-3.0": getattr(self, "olr_exe", ""),
+               "ixray-1.6": getattr(self, "ixr_exe", ""), "olr-3.0": getattr(self, "olr_exe", ""),
                "xray-2.0": getattr(self, "xr2_exe", "")}
         if profile in own:
             if own[profile]:
@@ -130,6 +135,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "ladc_exe")
         if not self.ladc_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("lost-alpha-dc")), translate=False)
+        box = col.box()
+        box.label(text="IX-Ray 1.6: x64 engine on Call of Pripyat (R1, R2, R4)")
+        box.prop(self, "ixr_exe")
+        if not self.ixr_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("ixray-1.6")), translate=False)
         box = col.box()
         box.label(text="Oblivion Lost Remake: OLR engine on X-Ray 1.0 (R1, R2)")
         box.prop(self, "olr_exe")

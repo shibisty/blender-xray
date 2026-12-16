@@ -28,6 +28,8 @@
   (LVutner/LostAlpha_Engine @ 950d413, R1/R2/R3), ресурсы — архивы установленной игры (-LaGame).
   Lost Alpha DC (-Exhibit lost-alpha-dc, только явно): hosts\lost-alpha-dc\build.ps1 — museum\lost-alpha-dc\engine
   (xrLil-Batya/lost-alpha-dc-sources-master @ fbb61af, R1/R2/R3/R4), ресурсы — установленная DC 1.4007 (-LadcGame).
+  IX-Ray (-Exhibit ixray-1.6, только явно): hosts\ixray-1.6\build.ps1 — museum\ixray-1.6 (ixray-team/ixray-1.6-stcop
+  @ r1.3.5, x64, CMake, R1/R2/R4), ресурсы — gamedata IX-Ray поверх распакованной gamedata ЗП (-CopGame).
   OLR (-Exhibit olr-3.0, только явно): hosts\olr-3.0\build.ps1 — museum\olr-3.0 (OLR-xray/OLR-3.0 @ 2905fbd,
   R1/R2), ресурсы — установленная Oblivion Lost Remake (-OlrGame).
   X-Ray 2.0 (-Exhibit xray-2.0, только явно): hosts\xray-2.0\build.ps1 — museum\xray-2.0 (tsnest/xray-2-2011 @ 1795aa3,
@@ -39,6 +41,7 @@
   build.bat -Exhibit openxray
   build.bat -Exhibit lost-alpha -LaGame "C:\games\Lost Alpha"
   build.bat -Exhibit lost-alpha-dc -LadcGame "C:\games\Lost Alpha DC"
+  build.bat -Exhibit ixray-1.6 -CopGame "C:\games\stalker\Call of Pripyat"
   build.bat -Exhibit olr-3.0 -OlrGame "C:\games\OLR"
   build.bat -Exhibit xray-2.0 -Xr2Archive "D:\S.T.A.L.K.E.R. 2 (Dec 7, 2011 prototype).7z"
   build.bat -Config Mixed
@@ -62,8 +65,8 @@ param(
     [string] $OlrGame = '',
     # архив прототипа «S.T.A.L.K.E.R. 2 (Dec 7, 2011 prototype).7z»; запоминается в runtime\xray-2.0\archive_path.txt
     [string] $Xr2Archive = '',
-    # какие экспонаты собирать (openxray, lost-alpha, lost-alpha-dc, olr-3.0 и xray-2.0 — только явно: свои зависимости, несколько ГБ)
-    [ValidateSet('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'olr-3.0', 'xray-2.0')] [string[]] $Exhibit = @('all')
+    # какие экспонаты собирать (openxray, lost-alpha, lost-alpha-dc, ixray-1.6, olr-3.0 и xray-2.0 — только явно: свои зависимости, несколько ГБ)
+    [ValidateSet('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'ixray-1.6', 'olr-3.0', 'xray-2.0')] [string[]] $Exhibit = @('all')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,6 +82,7 @@ $BuildCop = ($Exhibit -contains 'all') -or ($Exhibit -contains 'cop-1.6')
 $BuildOxr = ($Exhibit -contains 'openxray')
 $BuildLa  = ($Exhibit -contains 'lost-alpha')
 $BuildLadc = ($Exhibit -contains 'lost-alpha-dc')
+$BuildIxr = ($Exhibit -contains 'ixray-1.6')
 $BuildOlr = ($Exhibit -contains 'olr-3.0')
 $BuildXr2 = ($Exhibit -contains 'xray-2.0')
 
@@ -126,7 +130,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail 'нет git в 
 Ok "git: $((git --version) -join ' ')"
 # «dubious ownership»: владелец папок подмодулей может отличаться от текущего пользователя (например, Администраторы)
 # — доверяем только своему репозиторию и подмодулям, только для git внутри этого скрипта
-$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc'), (Join-Path $Root 'museum\cs-1.5'), (Join-Path $Root 'museum\cop-1.6'), (Join-Path $Root 'museum\cop-1.6-res'), (Join-Path $Root 'museum\openxray'), (Join-Path $Root 'museum\lost-alpha\engine'), (Join-Path $Root 'museum\lost-alpha-dc\engine'), (Join-Path $Root 'museum\olr-3.0'), (Join-Path $Root 'museum\xray-2.0')) | ForEach-Object { $_ -replace '\\', '/' }
+$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc'), (Join-Path $Root 'museum\cs-1.5'), (Join-Path $Root 'museum\cop-1.6'), (Join-Path $Root 'museum\cop-1.6-res'), (Join-Path $Root 'museum\openxray'), (Join-Path $Root 'museum\lost-alpha\engine'), (Join-Path $Root 'museum\lost-alpha-dc\engine'), (Join-Path $Root 'museum\ixray-1.6'), (Join-Path $Root 'museum\olr-3.0'), (Join-Path $Root 'museum\xray-2.0')) | ForEach-Object { $_ -replace '\\', '/' }
 $env:GIT_CONFIG_COUNT = "$($safe.Count)"
 for ($i = 0; $i -lt $safe.Count; $i++) {
     Set-Item "env:GIT_CONFIG_KEY_$i" 'safe.directory'
@@ -348,6 +352,7 @@ if ($BuildCop) { . (Join-Path $Root 'hosts\cop-1.6\build.ps1') }
 if ($BuildOxr) { . (Join-Path $Root 'hosts\openxray\build.ps1') }
 if ($BuildLa) { . (Join-Path $Root 'hosts\lost-alpha\build.ps1') }
 if ($BuildLadc) { . (Join-Path $Root 'hosts\lost-alpha-dc\build.ps1') }
+if ($BuildIxr) { . (Join-Path $Root 'hosts\ixray-1.6\build.ps1') }
 if ($BuildOlr) { . (Join-Path $Root 'hosts\olr-3.0\build.ps1') }
 if ($BuildXr2) { . (Join-Path $Root 'hosts\xray-2.0\build.ps1') }
 
@@ -383,6 +388,9 @@ if ($BuildLa) {
 }
 if ($BuildLadc) {
     Info "Хост Lost Alpha DC: $(Join-Path $Root 'runtime\lost-alpha-dc\bin\XR_3DA.exe') (игра: $LadcGame)"
+}
+if ($BuildIxr) {
+    Info "Хост IX-Ray: $(Join-Path $Root 'runtime\ixray-1.6\bin\xrEngine.exe') (ресурсы ЗП: $CopGame)"
 }
 if ($BuildOlr) {
     Info "Хост OLR: $(Join-Path $Root 'runtime\olr-3.0\bin\XR_3DA.exe') (игра: $OlrGame)"

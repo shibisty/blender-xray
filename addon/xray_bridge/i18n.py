@@ -192,6 +192,7 @@ T = {
     "OpenXRay": ("OpenXRay",) * 7,
     "Lost Alpha": ("Lost Alpha",) * 7,
     "Lost Alpha DC": ("Lost Alpha DC",) * 7,
+    "IX-Ray": ("IX-Ray",) * 7,
     "OpenGL": ("OpenGL",) * 7,
     "OLR": ("OLR",) * 7,
     "OLR host": ("Хост OLR", "Хост OLR", "OLR-Host", "Hôte OLR", "Host de OLR", "OLR ホスト", "OLR 宿主"),
@@ -321,6 +322,35 @@ T = {
         "Lost Alpha DC: motor del Developer's Cut 1.4007 (R1, R2, R3, R4)",
         "Lost Alpha DC：Developer's Cut エンジン 1.4007（R1、R2、R3、R4）",
         "Lost Alpha DC：Developer's Cut 引擎 1.4007（R1、R2、R3、R4）"),
+    "IX-Ray host": ("Хост IX-Ray", "Хост IX-Ray", "IX-Ray-Host", "Hôte IX-Ray", "Host de IX-Ray",
+                    "IX-Ray ホスト", "IX-Ray 宿主"),
+    "xrEngine.exe in runtime/ixray-1.6/bin made by build.bat -Exhibit ixray-1.6 (x64; Call of Pripyat resources). "
+    "Empty: next to the SoC host": (
+        "xrEngine.exe в runtime/ixray-1.6/bin из build.bat -Exhibit ixray-1.6 (x64; ресурсы Зова Припяти). "
+        "Пусто — рядом с хостом ТЧ",
+        "xrEngine.exe у runtime/ixray-1.6/bin з build.bat -Exhibit ixray-1.6 (x64; ресурси Поклику Прип'яті). "
+        "Порожньо — поруч з хостом ТЧ",
+        "xrEngine.exe in runtime/ixray-1.6/bin aus build.bat -Exhibit ixray-1.6 (x64; Call-of-Pripyat-Ressourcen). "
+        "Leer: neben dem SoC-Host",
+        "xrEngine.exe dans runtime/ixray-1.6/bin produit par build.bat -Exhibit ixray-1.6 (x64 ; ressources de Call "
+        "of Pripyat). Vide : à côté de l'hôte SoC",
+        "xrEngine.exe en runtime/ixray-1.6/bin creado por build.bat -Exhibit ixray-1.6 (x64; recursos de Call of "
+        "Pripyat). Vacío: junto al host de SoC",
+        "build.bat -Exhibit ixray-1.6 が作る runtime/ixray-1.6/bin の xrEngine.exe（x64、Call of Pripyat のリソース）。"
+        "空なら SoC ホストの隣",
+        "build.bat -Exhibit ixray-1.6 生成的 runtime/ixray-1.6/bin 中的 xrEngine.exe（x64，普里皮亚季的召唤资源）。"
+        "留空：SoC 宿主旁边"),
+    "IX-Ray 1.6: x64 engine on Call of Pripyat (R1, R2, R4)": (
+        "IX-Ray 1.6: движок x64 на Зове Припяти (R1, R2, R4)", "IX-Ray 1.6: рушій x64 на Поклику Прип'яті (R1, R2, R4)",
+        "IX-Ray 1.6: x64-Engine auf Call of Pripyat (R1, R2, R4)", "IX-Ray 1.6 : moteur x64 sur Call of Pripyat (R1, R2, R4)",
+        "IX-Ray 1.6: motor x64 sobre Call of Pripyat (R1, R2, R4)", "IX-Ray 1.6：Call of Pripyat ベースの x64 エンジン（R1、R2、R4）",
+        "IX-Ray 1.6：基于普里皮亚季的召唤的 x64 引擎（R1、R2、R4）"),
+    "IX-Ray 1.6 (x64) on Call of Pripyat data: DX9 and DX11": (
+        "IX-Ray 1.6 (x64) на данных Зова Припяти: DX9 и DX11", "IX-Ray 1.6 (x64) на даних Поклику Прип'яті: DX9 і DX11",
+        "IX-Ray 1.6 (x64) mit Call-of-Pripyat-Daten: DX9 und DX11",
+        "IX-Ray 1.6 (x64) avec les données de Call of Pripyat : DX9 et DX11",
+        "IX-Ray 1.6 (x64) con los datos de Call of Pripyat: DX9 y DX11",
+        "IX-Ray 1.6（x64）、Call of Pripyat のデータ：DX9 と DX11", "IX-Ray 1.6（x64），使用普里皮亚季的召唤数据：DX9 和 DX11"),
     "OpenXRay host": ("Хост OpenXRay", "Хост OpenXRay", "OpenXRay-Host", "Hôte OpenXRay", "Host de OpenXRay",
                       "OpenXRay ホスト", "OpenXRay 宿主"),
     "xrEngine.exe in runtime/openxray/bin made by build.bat -Exhibit openxray (x64; uses the CoP exhibit's game data). "
