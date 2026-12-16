@@ -1,0 +1,18 @@
+# Внешние компоненты OGSR Engine: Update_Components.cmd дерева клонирует их перед сборкой с плавающих веток.
+# Здесь они закреплены на коммитах, с которыми CI собрал релизы 30.11.2026 (последний коммит ветки до времени сборки:
+# SoC 3.613 — 17:56 UTC, CoP 3.615 — 18:26 UTC). Отличается только zstd: между сборками в dev вошёл ead8791 (CLI).
+# имя | репозиторий | ветка/тег | коммит SoC | коммит CoP | путь в дереве
+DirectXTex      | https://github.com/microsoft/DirectXTex.git      | mar2025    | 92682bfa8a0d0cae18c0f4b89b7dfe68c4d085e2 | = | 3rd_party/Src/DirectXTex/DirectXTex
+DirectXMesh     | https://github.com/OGSR/DirectXMesh.git          | main       | 4bd73ff11ad668216307a1f682a9be6304d1d90f | = | 3rd_party/Src/DirectXMesh/DirectXMesh
+DirectXMath     | https://github.com/microsoft/DirectXMath.git     | main       | 6ac6a3c51d4d99237656f22486ae5177c14c565d | = | 3rd_party/Src/DirectXMath/DirectXMath
+concurrentqueue | https://github.com/cameron314/concurrentqueue.git | master    | f8ea55c7e889fe9ba009eee166283ea24a531001 | = | 3rd_party/Src/concurrentqueue/concurrentqueue
+squashfs-tools-ng | https://github.com/AgentD/squashfs-tools-ng.git | master    | e3dcf1770fd77a0babcca422dcbe7b2cc7b8ab90 | = | 3rd_party/Src/libsquashfs/squashfs-tools-ng
+lz4             | https://github.com/lz4/lz4.git                   | dev        | 8ec66ba62a961b1393055d6437ee9e62e2077ae2 | = | 3rd_party/Src/lz4/lz4
+zstd            | https://github.com/facebook/zstd.git             | dev        | 9a576818dc2f41503250adb67093015c23485ba7 | ead87912d3258b1782b960c4a1d06c6f04990e30 | 3rd_party/Src/zstd/zstd
+mimalloc        | https://github.com/microsoft/mimalloc.git        | v3.5.1     | 34fbd7e7cd4627424490afe19b20f8066bfc537d | = | 3rd_party/Src/mimalloc/mimalloc
+DLSS            | https://github.com/NVIDIA/DLSS.git               | v310.7.0   | a291cc7d2cc642a51566f3dfd5376f635cd1b284 | = | 3rd_party/Src/NVIDIA_DLSS/DLSS
+cpputils        | https://github.com/tzcnt/cpputils.git            | main       | 1627271be1fc3a75b9398a17c2ef36c4f21d4eb3 | = | 3rd_party/Src/cpputils/cpputils
+discord-rpc     | https://github.com/OGSR/discord-rpc.git          | master     | d9fbcddc13bb51d58298c0e08b19a42a2e791975 | = | 3rd_party/Src/DiscordRPC/DiscordRPC
+rapidjson       | https://github.com/Tencent/rapidjson.git         | v1.1.0     | f54b0e47a08782a6131cc3d60f94d038fa6e0a51 | = | 3rd_party/Src/DiscordRPC/DiscordRPC/thirdparty/rapidjson-1.1.0
+FidelityFX-SDK  | https://github.com/OGSR/FidelityFX-SDK.git       | release-FSR3-3.1.2-DX11-Native-API | db812a9e5e858294e35ef619989492cb206ca137 | = | 3rd_party/Src/FidelityFX-SDK/FidelityFX-SDK
+tracy           | https://github.com/xrSimpAI/tracy.git            | master     | b657d87bf78ef349bf6fbb02f09ad0cc0764d7d5 | = | 3rd_party/Src/tracy/tracy

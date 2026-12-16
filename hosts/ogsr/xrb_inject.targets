@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключение моста к сборке OGSR без правки файлов дерева: build.ps1 собирает XR_3DA.vcxproj с
+     -p:ForceImportAfterCppTargets=<этот файл> -p:XrbBridgeProject=<xrBridgeGame.vcxproj моста>.
+     Импорт идёт после Microsoft.Cpp.targets, когда элементы проекта уже заданы: ссылку на xrGame заменяем ссылкой
+     на мост — линкер берёт его библиотеку вместо xrGame.lib (там xrFactory_Create/Destroy и AttachGame). -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'XR_3DA' and '$(XrbBridgeProject)' != ''">
+    <ProjectReference Remove="..\xrGame\xrGame.vcxproj" />
+    <ProjectReference Include="$(XrbBridgeProject)" />
+    <!-- ветка main_cop_cs: xr_object_list.cpp движка берёт NET_Packet::r_advance/w_seek из xrNetServer, а он
+         подключён только к xrGame (ссылки статических библиотек транзитивны) — подключаем напрямую -->
+    <ProjectReference Include="..\xrNetServer\xrNetServer.vcxproj" Condition="Exists('$(MSBuildProjectDirectory)\..\xrNetServer\xrNetServer.vcxproj')" />
+  </ItemGroup>
+</Project>

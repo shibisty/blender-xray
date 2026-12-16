@@ -46,6 +46,16 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="xrEngine.exe in runtime/ixray-1.6/bin made by build.bat -Exhibit ixray-1.6 (x64; Call of "
                     "Pripyat resources). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    ogsr_soc_exe: StringProperty(
+        name="OGSR (SoC) host",
+        description="xrEngine.exe in runtime/ogsr-soc/bin made by build.bat -Exhibit ogsr-soc (x64; Shadow of "
+                    "Chernobyl resources). Empty: next to the SoC host",
+        subtype="FILE_PATH")
+    ogsr_cop_exe: StringProperty(
+        name="OGSR (CoP) host",
+        description="xrEngine.exe in runtime/ogsr-cop/bin made by build.bat -Exhibit ogsr-cop (x64; Call of "
+                    "Pripyat resources). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     olr_exe: StringProperty(
         name="OLR host",
         description="XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the "
@@ -79,6 +89,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         own = {"cs-1.5": self.cs_exe, "cop-1.6": getattr(self, "cop_exe", ""), "openxray": getattr(self, "oxr_exe", ""),
                "lost-alpha": getattr(self, "la_exe", ""), "lost-alpha-dc": getattr(self, "ladc_exe", ""),
                "ixray-1.6": getattr(self, "ixr_exe", ""), "olr-3.0": getattr(self, "olr_exe", ""),
+               "ogsr-soc": getattr(self, "ogsr_soc_exe", ""), "ogsr-cop": getattr(self, "ogsr_cop_exe", ""),
                "xray-2.0": getattr(self, "xr2_exe", "")}
         if profile in own:
             if own[profile]:
@@ -140,6 +151,14 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "ixr_exe")
         if not self.ixr_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("ixray-1.6")), translate=False)
+        box = col.box()
+        box.label(text="OGSR Engine: x64 engine on Shadow of Chernobyl and Call of Pripyat (R4)")
+        box.prop(self, "ogsr_soc_exe")
+        if not self.ogsr_soc_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("ogsr-soc")), translate=False)
+        box.prop(self, "ogsr_cop_exe")
+        if not self.ogsr_cop_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("ogsr-cop")), translate=False)
         box = col.box()
         box.label(text="Oblivion Lost Remake: OLR engine on X-Ray 1.0 (R1, R2)")
         box.prop(self, "olr_exe")

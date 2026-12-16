@@ -40,3 +40,11 @@
 	path = museum/ixray-1.6
 	url = https://github.com/ixray-team/ixray-1.6-stcop
 	shallow = true
+[submodule "museum/ogsr-soc"]
+	path = museum/ogsr-soc
+	url = https://github.com/OGSR/OGSR-Engine
+	shallow = true
+[submodule "museum/ogsr-cop"]
+	path = museum/ogsr-cop
+	url = https://github.com/OGSR/OGSR-Engine
+	shallow = true

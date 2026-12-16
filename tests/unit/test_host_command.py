@@ -109,6 +109,22 @@ class HostCommandTest(unittest.TestCase):
             with self.assertRaises(client.XrbError):
                 session.host_command(cfg("olr-3.0", exe, r), 47032)
 
+    def test_ogsr(self):
+        """OGSR (ТЧ и ЗП): только R4; user.ltx — ключом -ltx (своё имя у OGSR — user_ogsr.ltx); рисует и без фокуса."""
+        for profile, port in (("ogsr-soc", 47033), ("ogsr-cop", 47035)):
+            root, exe = runtime(self.tmp.name, profile)
+            c = cfg(profile, exe, "r4")
+            args, cwd, appdata = session.host_command(c, port)
+            self.assertEqual(cwd, root)
+            self.assertEqual(appdata, os.path.join(root, "appdata"))
+            self.assertEqual(args[args.index("-ltx") + 1], "user.ltx")
+            self.assertNotIn("-r2", args)
+            self.assertIn("rs_always_active on\n", session.user_ltx(c))
+            for r in ("r1", "r2", "r3"):
+                with self.assertRaises(client.XrbError):
+                    session.host_command(cfg(profile, exe, r), port + 1)
+        self.assertNotIn("-ltx", session.host_command(cfg("ixray-1.6", runtime(self.tmp.name, "ixray-1.6")[1], "r4"), 47037)[0])
+
     def test_xray2(self):
         """X-Ray 2.0: раскладка прототипа (xr2-dsgn\\build\\x64, mounts), текстуры сцены — ключом -xrb_gamedata."""
         dsgn = os.path.join(self.tmp.name, "runtime", "xray-2.0", "xr2-dsgn")

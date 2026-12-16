@@ -193,6 +193,62 @@ T = {
     "Lost Alpha": ("Lost Alpha",) * 7,
     "Lost Alpha DC": ("Lost Alpha DC",) * 7,
     "IX-Ray": ("IX-Ray",) * 7,
+    "OGSR (SoC)": ("OGSR (ТЧ)", "OGSR (ТЧ)", "OGSR (SoC)", "OGSR (SoC)", "OGSR (SoC)", "OGSR (SoC)", "OGSR (SoC)"),
+    "OGSR (CoP)": ("OGSR (ЗП)", "OGSR (ПП)", "OGSR (CoP)", "OGSR (CoP)", "OGSR (CoP)", "OGSR (CoP)", "OGSR (CoP)"),
+    "OGSR (SoC) host": ("Хост OGSR (ТЧ)", "Хост OGSR (ТЧ)", "OGSR-Host (SoC)", "Hôte OGSR (SoC)", "Host de OGSR (SoC)",
+                        "OGSR（SoC）ホスト", "OGSR（SoC）宿主"),
+    "OGSR (CoP) host": ("Хост OGSR (ЗП)", "Хост OGSR (ПП)", "OGSR-Host (CoP)", "Hôte OGSR (CoP)", "Host de OGSR (CoP)",
+                        "OGSR（CoP）ホスト", "OGSR（CoP）宿主"),
+    "xrEngine.exe in runtime/ogsr-soc/bin made by build.bat -Exhibit ogsr-soc (x64; Shadow of Chernobyl resources). "
+    "Empty: next to the SoC host": (
+        "xrEngine.exe в runtime/ogsr-soc/bin из build.bat -Exhibit ogsr-soc (x64; ресурсы Тени Чернобыля). "
+        "Пусто — рядом с хостом ТЧ",
+        "xrEngine.exe у runtime/ogsr-soc/bin з build.bat -Exhibit ogsr-soc (x64; ресурси Тіні Чорнобиля). "
+        "Порожньо — поруч з хостом ТЧ",
+        "xrEngine.exe in runtime/ogsr-soc/bin aus build.bat -Exhibit ogsr-soc (x64; Shadow-of-Chernobyl-Ressourcen). "
+        "Leer: neben dem SoC-Host",
+        "xrEngine.exe dans runtime/ogsr-soc/bin produit par build.bat -Exhibit ogsr-soc (x64 ; ressources de Shadow "
+        "of Chernobyl). Vide : à côté de l'hôte SoC",
+        "xrEngine.exe en runtime/ogsr-soc/bin creado por build.bat -Exhibit ogsr-soc (x64; recursos de Shadow of "
+        "Chernobyl). Vacío: junto al host de SoC",
+        "build.bat -Exhibit ogsr-soc が作る runtime/ogsr-soc/bin の xrEngine.exe（x64、Shadow of Chernobyl のリソース）。"
+        "空なら SoC ホストの隣",
+        "build.bat -Exhibit ogsr-soc 生成的 runtime/ogsr-soc/bin 中的 xrEngine.exe（x64，切尔诺贝利的阴影资源）。"
+        "留空：SoC 宿主旁边"),
+    "xrEngine.exe in runtime/ogsr-cop/bin made by build.bat -Exhibit ogsr-cop (x64; Call of Pripyat resources). "
+    "Empty: next to the SoC host": (
+        "xrEngine.exe в runtime/ogsr-cop/bin из build.bat -Exhibit ogsr-cop (x64; ресурсы Зова Припяти). "
+        "Пусто — рядом с хостом ТЧ",
+        "xrEngine.exe у runtime/ogsr-cop/bin з build.bat -Exhibit ogsr-cop (x64; ресурси Поклику Прип'яті). "
+        "Порожньо — поруч з хостом ТЧ",
+        "xrEngine.exe in runtime/ogsr-cop/bin aus build.bat -Exhibit ogsr-cop (x64; Call-of-Pripyat-Ressourcen). "
+        "Leer: neben dem SoC-Host",
+        "xrEngine.exe dans runtime/ogsr-cop/bin produit par build.bat -Exhibit ogsr-cop (x64 ; ressources de Call "
+        "of Pripyat). Vide : à côté de l'hôte SoC",
+        "xrEngine.exe en runtime/ogsr-cop/bin creado por build.bat -Exhibit ogsr-cop (x64; recursos de Call of "
+        "Pripyat). Vacío: junto al host de SoC",
+        "build.bat -Exhibit ogsr-cop が作る runtime/ogsr-cop/bin の xrEngine.exe（x64、Call of Pripyat のリソース）。"
+        "空なら SoC ホストの隣",
+        "build.bat -Exhibit ogsr-cop 生成的 runtime/ogsr-cop/bin 中的 xrEngine.exe（x64，普里皮亚季的召唤资源）。"
+        "留空：SoC 宿主旁边"),
+    "OGSR Engine: x64 engine on Shadow of Chernobyl and Call of Pripyat (R4)": (
+        "OGSR Engine: движок x64 на Тени Чернобыля и Зове Припяти (R4)",
+        "OGSR Engine: рушій x64 на Тіні Чорнобиля і Поклику Прип'яті (R4)",
+        "OGSR Engine: x64-Engine auf Shadow of Chernobyl und Call of Pripyat (R4)",
+        "OGSR Engine : moteur x64 sur Shadow of Chernobyl et Call of Pripyat (R4)",
+        "OGSR Engine: motor x64 sobre Shadow of Chernobyl y Call of Pripyat (R4)",
+        "OGSR Engine：Shadow of Chernobyl と Call of Pripyat ベースの x64 エンジン（R4）",
+        "OGSR Engine：基于切尔诺贝利的阴影和普里皮亚季的召唤的 x64 引擎（R4）"),
+    "OGSR Engine (x64) on Shadow of Chernobyl data, DX11": (
+        "OGSR Engine (x64) на данных Тени Чернобыля, DX11", "OGSR Engine (x64) на даних Тіні Чорнобиля, DX11",
+        "OGSR Engine (x64) mit Shadow-of-Chernobyl-Daten, DX11", "OGSR Engine (x64) avec les données de Shadow of Chernobyl, DX11",
+        "OGSR Engine (x64) con los datos de Shadow of Chernobyl, DX11", "OGSR Engine（x64）、Shadow of Chernobyl のデータ、DX11",
+        "OGSR Engine（x64），使用切尔诺贝利的阴影数据，DX11"),
+    "OGSR Engine (x64) on Call of Pripyat data, DX11": (
+        "OGSR Engine (x64) на данных Зова Припяти, DX11", "OGSR Engine (x64) на даних Поклику Прип'яті, DX11",
+        "OGSR Engine (x64) mit Call-of-Pripyat-Daten, DX11", "OGSR Engine (x64) avec les données de Call of Pripyat, DX11",
+        "OGSR Engine (x64) con los datos de Call of Pripyat, DX11", "OGSR Engine（x64）、Call of Pripyat のデータ、DX11",
+        "OGSR Engine（x64），使用普里皮亚季的召唤数据，DX11"),
     "OpenGL": ("OpenGL",) * 7,
     "OLR": ("OLR",) * 7,
     "OLR host": ("Хост OLR", "Хост OLR", "OLR-Host", "Hôte OLR", "Host de OLR", "OLR ホスト", "OLR 宿主"),
