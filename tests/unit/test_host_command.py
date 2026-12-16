@@ -125,6 +125,20 @@ class HostCommandTest(unittest.TestCase):
                     session.host_command(cfg(profile, exe, r), port + 1)
         self.assertNotIn("-ltx", session.host_command(cfg("ixray-1.6", runtime(self.tmp.name, "ixray-1.6")[1], "r4"), 47037)[0])
 
+    def test_monolith(self):
+        """X-Ray Monolith: bin\\AnomalyDX11.exe, только R4; окно — rs_screenmode windowed, без ключа -ltx."""
+        root, exe = runtime(self.tmp.name, "monolith")
+        self.assertEqual(os.path.basename(exe), "AnomalyDX11.exe")
+        c = cfg("monolith", exe, "r4")
+        args, cwd, appdata = session.host_command(c, 47038)
+        self.assertEqual(cwd, root)
+        self.assertEqual(appdata, os.path.join(root, "appdata"))
+        self.assertNotIn("-ltx", args)
+        self.assertIn("rs_screenmode windowed\n", session.user_ltx(c))
+        for r in ("r1", "r2", "r3"):
+            with self.assertRaises(client.XrbError):
+                session.host_command(cfg("monolith", exe, r), 47039)
+
     def test_xray2(self):
         """X-Ray 2.0: раскладка прототипа (xr2-dsgn\\build\\x64, mounts), текстуры сцены — ключом -xrb_gamedata."""
         dsgn = os.path.join(self.tmp.name, "runtime", "xray-2.0", "xr2-dsgn")

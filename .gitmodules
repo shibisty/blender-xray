@@ -48,3 +48,8 @@
 	path = museum/ogsr-cop
 	url = https://github.com/OGSR/OGSR-Engine
 	shallow = true
+[submodule "museum/monolith"]
+	path = museum/monolith
+	url = https://github.com/themrdemonized/xray-monolith
+	branch = master
+	shallow = true

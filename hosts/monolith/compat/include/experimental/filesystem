@@ -1,0 +1,7 @@
+// <experimental/filesystem>: MSVC STL 14.50+ (VS2026, v145) его убрал, а 14.4x (v143) с C++17 требует
+// _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING. В дереве Monolith его берёт только xrCore/LocatorAPI.cpp
+// (поиск fsgame.ltx: path, exists, absolute, parent_path, generic_string) — xrb.override.props собирает этот файл
+// с C++17, а имена берутся из <filesystem>.
+#pragma once
+#include <filesystem>
+namespace std { namespace experimental { namespace filesystem = std::filesystem; } }

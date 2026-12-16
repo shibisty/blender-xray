@@ -56,6 +56,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="xrEngine.exe in runtime/ogsr-cop/bin made by build.bat -Exhibit ogsr-cop (x64; Call of "
                     "Pripyat resources). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    mono_exe: StringProperty(
+        name="X-Ray Monolith host",
+        description="AnomalyDX11.exe in runtime/monolith/bin made by build.bat -Exhibit monolith (x64; resources come "
+                    "from the installed Anomaly 1.5.3). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     olr_exe: StringProperty(
         name="OLR host",
         description="XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the "
@@ -90,6 +95,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
                "lost-alpha": getattr(self, "la_exe", ""), "lost-alpha-dc": getattr(self, "ladc_exe", ""),
                "ixray-1.6": getattr(self, "ixr_exe", ""), "olr-3.0": getattr(self, "olr_exe", ""),
                "ogsr-soc": getattr(self, "ogsr_soc_exe", ""), "ogsr-cop": getattr(self, "ogsr_cop_exe", ""),
+               "monolith": getattr(self, "mono_exe", ""),
                "xray-2.0": getattr(self, "xr2_exe", "")}
         if profile in own:
             if own[profile]:
@@ -159,6 +165,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "ogsr_cop_exe")
         if not self.ogsr_cop_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("ogsr-cop")), translate=False)
+        box = col.box()
+        box.label(text="X-Ray Monolith: the S.T.A.L.K.E.R. Anomaly 1.5.3 engine, x64 (R4)")
+        box.prop(self, "mono_exe")
+        if not self.mono_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("monolith")), translate=False)
         box = col.box()
         box.label(text="Oblivion Lost Remake: OLR engine on X-Ray 1.0 (R1, R2)")
         box.prop(self, "olr_exe")

@@ -33,6 +33,8 @@
   OGSR (-Exhibit ogsr-soc / ogsr-cop, только явно): hosts\ogsr\build.ps1 — museum\ogsr-soc (OGSR/OGSR-Engine main
   @ 68fbac8, данные ТЧ: -Game) и museum\ogsr-cop (main_cop_cs @ e5c1798, данные ЗП: -CopGame), x64, R4; внешние
   компоненты закреплены в hosts\ogsr\components.txt (deps\ogsr, около 1,5 ГБ).
+  X-Ray Monolith (-Exhibit monolith, только явно): hosts\monolith\build.ps1 — museum\monolith (themrdemonized/xray-monolith
+  master @ 028ccf5, движок Anomaly 1.5.3, x64, R4), ресурсы — установленная Anomaly 1.5.3 (-AnomalyGame).
   OLR (-Exhibit olr-3.0, только явно): hosts\olr-3.0\build.ps1 — museum\olr-3.0 (OLR-xray/OLR-3.0 @ 2905fbd,
   R1/R2), ресурсы — установленная Oblivion Lost Remake (-OlrGame).
   X-Ray 2.0 (-Exhibit xray-2.0, только явно): hosts\xray-2.0\build.ps1 — museum\xray-2.0 (tsnest/xray-2-2011 @ 1795aa3,
@@ -46,6 +48,7 @@
   build.bat -Exhibit lost-alpha-dc -LadcGame "C:\games\Lost Alpha DC"
   build.bat -Exhibit ixray-1.6 -CopGame "C:\games\stalker\Call of Pripyat"
   build.bat -Exhibit ogsr-soc,ogsr-cop
+  build.bat -Exhibit monolith -AnomalyGame "C:\games\Anomaly"
   build.bat -Exhibit olr-3.0 -OlrGame "C:\games\OLR"
   build.bat -Exhibit xray-2.0 -Xr2Archive "D:\S.T.A.L.K.E.R. 2 (Dec 7, 2011 prototype).7z"
   build.bat -Config Mixed
@@ -65,12 +68,14 @@ param(
     [string] $LaGame = '',
     # каталог установленной Lost Alpha DC (gamedata.db*, fsgame.ltx); запоминается в runtime\lost-alpha-dc\game_path.txt
     [string] $LadcGame = '',
+    # каталог установленной Anomaly 1.5.3 (bin\, db\, fsgame.ltx); запоминается в runtime\monolith\game_path.txt
+    [string] $AnomalyGame = '',
     # каталог установленной Oblivion Lost Remake (fsgame.ltx); запоминается в runtime\olr-3.0\game_path.txt
     [string] $OlrGame = '',
     # архив прототипа «S.T.A.L.K.E.R. 2 (Dec 7, 2011 prototype).7z»; запоминается в runtime\xray-2.0\archive_path.txt
     [string] $Xr2Archive = '',
-    # какие экспонаты собирать (openxray, lost-alpha, lost-alpha-dc, ixray-1.6, ogsr-soc, ogsr-cop, olr-3.0 и xray-2.0 — только явно: свои зависимости, несколько ГБ)
-    [ValidateSet('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'ixray-1.6', 'ogsr-soc', 'ogsr-cop', 'olr-3.0', 'xray-2.0')] [string[]] $Exhibit = @('all')
+    # какие экспонаты собирать (openxray, lost-alpha, lost-alpha-dc, ixray-1.6, ogsr-soc, ogsr-cop, monolith, olr-3.0 и xray-2.0 — только явно: свои зависимости, несколько ГБ)
+    [ValidateSet('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'ixray-1.6', 'ogsr-soc', 'ogsr-cop', 'monolith', 'olr-3.0', 'xray-2.0')] [string[]] $Exhibit = @('all')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -89,6 +94,7 @@ $BuildLadc = ($Exhibit -contains 'lost-alpha-dc')
 $BuildIxr = ($Exhibit -contains 'ixray-1.6')
 $BuildOgsrSoc = ($Exhibit -contains 'ogsr-soc')
 $BuildOgsrCop = ($Exhibit -contains 'ogsr-cop')
+$BuildMono = ($Exhibit -contains 'monolith')
 $BuildOlr = ($Exhibit -contains 'olr-3.0')
 $BuildXr2 = ($Exhibit -contains 'xray-2.0')
 
@@ -138,7 +144,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail 'нет git в 
 Ok "git: $((git --version) -join ' ')"
 # «dubious ownership»: владелец папок подмодулей может отличаться от текущего пользователя (например, Администраторы)
 # — доверяем только своему репозиторию и подмодулям, только для git внутри этого скрипта
-$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc'), (Join-Path $Root 'museum\cs-1.5'), (Join-Path $Root 'museum\cop-1.6'), (Join-Path $Root 'museum\cop-1.6-res'), (Join-Path $Root 'museum\openxray'), (Join-Path $Root 'museum\lost-alpha\engine'), (Join-Path $Root 'museum\lost-alpha-dc\engine'), (Join-Path $Root 'museum\ixray-1.6'), (Join-Path $Root 'museum\ogsr-soc'), (Join-Path $Root 'museum\ogsr-cop'), (Join-Path $Root 'museum\olr-3.0'), (Join-Path $Root 'museum\xray-2.0')) | ForEach-Object { $_ -replace '\\', '/' }
+$safe = @($Root, (Join-Path $Root 'museum\soc-1.0'), (Join-Path $Root 'museum\soc-1.0-gsc'), (Join-Path $Root 'museum\cs-1.5'), (Join-Path $Root 'museum\cop-1.6'), (Join-Path $Root 'museum\cop-1.6-res'), (Join-Path $Root 'museum\openxray'), (Join-Path $Root 'museum\lost-alpha\engine'), (Join-Path $Root 'museum\lost-alpha-dc\engine'), (Join-Path $Root 'museum\ixray-1.6'), (Join-Path $Root 'museum\ogsr-soc'), (Join-Path $Root 'museum\ogsr-cop'), (Join-Path $Root 'museum\monolith'), (Join-Path $Root 'museum\olr-3.0'), (Join-Path $Root 'museum\xray-2.0')) | ForEach-Object { $_ -replace '\\', '/' }
 $env:GIT_CONFIG_COUNT = "$($safe.Count)"
 for ($i = 0; $i -lt $safe.Count; $i++) {
     Set-Item "env:GIT_CONFIG_KEY_$i" 'safe.directory'
@@ -363,6 +369,7 @@ if ($BuildLadc) { . (Join-Path $Root 'hosts\lost-alpha-dc\build.ps1') }
 if ($BuildIxr) { . (Join-Path $Root 'hosts\ixray-1.6\build.ps1') }
 if ($BuildOgsrSoc) { $OgsrName = 'ogsr-soc'; . (Join-Path $Root 'hosts\ogsr\build.ps1') }
 if ($BuildOgsrCop) { $OgsrName = 'ogsr-cop'; . (Join-Path $Root 'hosts\ogsr\build.ps1') }
+if ($BuildMono) { . (Join-Path $Root 'hosts\monolith\build.ps1') }
 if ($BuildOlr) { . (Join-Path $Root 'hosts\olr-3.0\build.ps1') }
 if ($BuildXr2) { . (Join-Path $Root 'hosts\xray-2.0\build.ps1') }
 
@@ -407,6 +414,9 @@ if ($BuildOgsrSoc) {
 }
 if ($BuildOgsrCop) {
     Info "Хост OGSR (ЗП): $(Join-Path $Root 'runtime\ogsr-cop\bin\xrEngine.exe') (игра: $CopGame)"
+}
+if ($BuildMono) {
+    Info "Хост X-Ray Monolith: $(Join-Path $Root 'runtime\monolith\bin\AnomalyDX11.exe') (игра: $AnomalyGame)"
 }
 if ($BuildOlr) {
     Info "Хост OLR: $(Join-Path $Root 'runtime\olr-3.0\bin\XR_3DA.exe') (игра: $OlrGame)"

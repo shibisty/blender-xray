@@ -249,6 +249,41 @@ T = {
         "OGSR Engine (x64) mit Call-of-Pripyat-Daten, DX11", "OGSR Engine (x64) avec les données de Call of Pripyat, DX11",
         "OGSR Engine (x64) con los datos de Call of Pripyat, DX11", "OGSR Engine（x64）、Call of Pripyat のデータ、DX11",
         "OGSR Engine（x64），使用普里皮亚季的召唤数据，DX11"),
+    "X-Ray Monolith (Anomaly)": ("X-Ray Monolith (Anomaly)",) * 7,
+    "X-Ray Monolith (x64), the S.T.A.L.K.E.R. Anomaly 1.5.3 engine, DX11": (
+        "X-Ray Monolith (x64), движок S.T.A.L.K.E.R. Anomaly 1.5.3, DX11",
+        "X-Ray Monolith (x64), рушій S.T.A.L.K.E.R. Anomaly 1.5.3, DX11",
+        "X-Ray Monolith (x64), die Engine von S.T.A.L.K.E.R. Anomaly 1.5.3, DX11",
+        "X-Ray Monolith (x64), le moteur de S.T.A.L.K.E.R. Anomaly 1.5.3, DX11",
+        "X-Ray Monolith (x64), el motor de S.T.A.L.K.E.R. Anomaly 1.5.3, DX11",
+        "X-Ray Monolith（x64）、S.T.A.L.K.E.R. Anomaly 1.5.3 のエンジン、DX11",
+        "X-Ray Monolith（x64），S.T.A.L.K.E.R. Anomaly 1.5.3 的引擎，DX11"),
+    "X-Ray Monolith host": ("Хост X-Ray Monolith", "Хост X-Ray Monolith", "X-Ray-Monolith-Host", "Hôte X-Ray Monolith",
+                            "Host de X-Ray Monolith", "X-Ray Monolith ホスト", "X-Ray Monolith 宿主"),
+    "AnomalyDX11.exe in runtime/monolith/bin made by build.bat -Exhibit monolith (x64; resources come from the "
+    "installed Anomaly 1.5.3). Empty: next to the SoC host": (
+        "AnomalyDX11.exe в runtime/monolith/bin из build.bat -Exhibit monolith (x64; ресурсы — из установленной "
+        "Anomaly 1.5.3). Пусто — рядом с хостом ТЧ",
+        "AnomalyDX11.exe у runtime/monolith/bin з build.bat -Exhibit monolith (x64; ресурси — зі встановленої "
+        "Anomaly 1.5.3). Порожньо — поруч з хостом ТЧ",
+        "AnomalyDX11.exe in runtime/monolith/bin aus build.bat -Exhibit monolith (x64; Ressourcen aus dem "
+        "installierten Anomaly 1.5.3). Leer: neben dem SoC-Host",
+        "AnomalyDX11.exe dans runtime/monolith/bin produit par build.bat -Exhibit monolith (x64 ; ressources de "
+        "l'Anomaly 1.5.3 installé). Vide : à côté de l'hôte SoC",
+        "AnomalyDX11.exe en runtime/monolith/bin creado por build.bat -Exhibit monolith (x64; recursos del Anomaly "
+        "1.5.3 instalado). Vacío: junto al host de SoC",
+        "build.bat -Exhibit monolith が作る runtime/monolith/bin の AnomalyDX11.exe（x64、リソースはインストール済みの "
+        "Anomaly 1.5.3）。空なら SoC ホストの隣",
+        "build.bat -Exhibit monolith 生成的 runtime/monolith/bin 中的 AnomalyDX11.exe（x64，资源来自已安装的 "
+        "Anomaly 1.5.3）。留空：SoC 宿主旁边"),
+    "X-Ray Monolith: the S.T.A.L.K.E.R. Anomaly 1.5.3 engine, x64 (R4)": (
+        "X-Ray Monolith: движок S.T.A.L.K.E.R. Anomaly 1.5.3, x64 (R4)",
+        "X-Ray Monolith: рушій S.T.A.L.K.E.R. Anomaly 1.5.3, x64 (R4)",
+        "X-Ray Monolith: die Engine von S.T.A.L.K.E.R. Anomaly 1.5.3, x64 (R4)",
+        "X-Ray Monolith : le moteur de S.T.A.L.K.E.R. Anomaly 1.5.3, x64 (R4)",
+        "X-Ray Monolith: el motor de S.T.A.L.K.E.R. Anomaly 1.5.3, x64 (R4)",
+        "X-Ray Monolith：S.T.A.L.K.E.R. Anomaly 1.5.3 のエンジン、x64（R4）",
+        "X-Ray Monolith：S.T.A.L.K.E.R. Anomaly 1.5.3 的引擎，x64（R4）"),
     "OpenGL": ("OpenGL",) * 7,
     "OLR": ("OLR",) * 7,
     "OLR host": ("Хост OLR", "Хост OLR", "OLR-Host", "Hôte OLR", "Host de OLR", "OLR ホスト", "OLR 宿主"),

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключение моста к сборке Monolith без правки файлов дерева: build.ps1 собирает xrEngine.vcxproj с
+     -p:ForceImportAfterCppTargets=<этот файл> -p:XrbBridgeProject=<xrBridgeGame.vcxproj моста>.
+     Импорт идёт после Microsoft.Cpp.targets, когда элементы проекта уже заданы: ссылку на xrGame заменяем ссылкой
+     на мост — линкер берёт его библиотеку вместо xrGame.lib (там xrFactory_Create/Destroy и DllMainXrGame).
+     Правки совместимости (xrb.override.props) подключаются отсюда же: свойство ForceImportAfterCppTargets одно. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildThisFileDirectory)compat\xrb.override.props" />
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'xrEngine' and '$(XrbBridgeProject)' != ''">
+    <ProjectReference Remove="..\xrGame\xrGame.vcxproj" />
+    <ProjectReference Include="$(XrbBridgeProject)" />
+  </ItemGroup>
+</Project>

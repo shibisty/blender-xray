@@ -1,0 +1,13 @@
+diff --git a/src/xrPhysics/ElevatorState.h b/src/xrPhysics/ElevatorState.h
+index 69e3e6c..3be7c62 100644
+--- a/src/xrPhysics/ElevatorState.h
++++ b/src/xrPhysics/ElevatorState.h
+@@ -21,7 +21,7 @@ private:
+ 		u32 time;
+ 	};
+ 
+-	static SEnertionState m_etable[CElevatorState::clbNoState][CElevatorState::clbNoState];
++	static SEnertionState m_etable[clbNoState][clbNoState];
+ 
+ 	IClimableObject* m_ladder;
+ 	CPHCharacter* m_character;

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подключается ко всем проектам дерева Monolith через /p:ForceImportAfterCppTargets (hosts\monolith\build.ps1).
+     Файлы проектов не меняем — только настройки сборки набором VS2022+ вместо v140 (VS2015):
+     - compat\include: заголовки, которых нет в новом MSVC (typeinfo.h; hash_map и hash_set — с v145), afxres.h без MFC для .rc и xrb_compat.h
+       (подключается ко всем файлам);
+     - без листингов .asm и без /GL + /LTCG (C1083 "...asm: Invalid argument", LNK1257 на новом MSVC);
+     - C++14, как у v140 по умолчанию; _HAS_AUTO_PTR_ETC=1 — std::binary_function и т. п. и в файлах с C++17;
+     - _ENFORCE_MATCHING_ALLOCATORS=0: xr_map дерева задаёт распределитель pair<K, V> вместо pair<const K, V>
+       (STL 14.50+ останавливает на этом сборку). -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <XrbCompatInclude>$(MSBuildThisFileDirectory)include</XrbCompatInclude>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AssemblerOutput>NoListing</AssemblerOutput>
+      <AssemblerListingLocation></AssemblerListingLocation>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
+      <MinimalRebuild>false</MinimalRebuild>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PreprocessorDefinitions>_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS;_SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_HAS_AUTO_PTR_ETC=1;_ENFORCE_MATCHING_ALLOCATORS=0;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;_WINSOCK_DEPRECATED_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Link>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+      <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
+    </Link>
+    <Lib>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
+  </ItemDefinitionGroup>
+  <!-- настройки, заданные на отдельных файлах, — снимаем перед компиляцией -->
+  <Target Name="XrbCompileOverrides" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <ClCompile>
+        <AssemblerOutput>NoListing</AssemblerOutput>
+        <AssemblerListingLocation></AssemblerListingLocation>
+        <WholeProgramOptimization>false</WholeProgramOptimization>
+        <MinimalRebuild>false</MinimalRebuild>
+        <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(XrbCompatInclude)</AdditionalIncludeDirectories>
+        <ForcedIncludeFiles>$(XrbCompatInclude)\xrb_compat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      </ClCompile>
+      <!-- <experimental/filesystem> есть только как переходник на <filesystem> (compat\include): этому файлу — C++17 -->
+      <ClCompile Condition="'%(Filename)' == 'LocatorAPI' and '$(MSBuildProjectName)' == 'xrCore'">
+        <LanguageStandard>stdcpp17</LanguageStandard>
+        <PrecompiledHeader>NotUsing</PrecompiledHeader>   <!-- PCH xrCore собран с C++14 -->
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+</Project>

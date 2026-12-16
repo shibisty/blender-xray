@@ -62,6 +62,8 @@ RENDERERS = {
     # OGSR Engine (x64, на ТЧ и на ЗП): один рендер — R4 (DX11), без выбора
     "ogsr-soc": ("r4",),
     "ogsr-cop": ("r4",),
+    # X-Ray Monolith (движок Anomaly 1.5.3, x64): exe на каждый рендер, собран AnomalyDX11.exe — R4
+    "monolith": ("r4",),
     # Oblivion Lost Remake (движок OLR на X-Ray 1.0): R1, R2a, R2 (DX9), выбор — как у ТЧ
     "olr-3.0": ("r1", "r2a", "r2"),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
@@ -75,7 +77,8 @@ SOC_FAMILY = ("soc-1.0", "olr-3.0")
 PLAIN_OGF = SOC_FAMILY + ("xray-2.0",)
 
 # имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
-EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "lost-alpha-dc": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe"}
+EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "lost-alpha-dc": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe",
+             "monolith": "AnomalyDX11.exe"}
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -124,6 +127,7 @@ def host_command(cfg, port):
     OpenXRay: только runtime/openxray (данные ЗП ссылками, шейдеры и конфиги OpenXRay).
     IX-Ray: только runtime/ixray-1.6 (gamedata ЗП ссылками, поверх — gamedata дерева IX-Ray).
     OGSR: только runtime/ogsr-soc и runtime/ogsr-cop (gamedata игры ссылками, поверх — Game/Resources_* дерева).
+    X-Ray Monolith: только runtime/monolith (bin\\AnomalyDX11.exe; архивы Anomaly 1.5.3 ссылкой, своя gamedata).
     Lost Alpha (и DC): только runtime/lost-alpha[-dc] (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
     OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх).
     X-Ray 2.0: runtime/xray-2.0/xr2-dsgn (раскладка прототипа: build\\x64\\xrb-xray2.exe, mounts, resources);
@@ -182,6 +186,9 @@ def user_ltx(cfg):
     if cfg.profile in ("openxray", "ogsr-soc", "ogsr-cop"):
         # окно скрыто: без фокуса OpenXRay и OGSR не рисуют кадр (CRenderDevice::OnWindowActivate, b_is_Active)
         text += "rs_always_active on\n"
+    if cfg.profile == "monolith":
+        # вместо rs_fullscreen у Monolith rs_screenmode; по умолчанию borderless — окно во весь экран
+        text += "rs_screenmode windowed\n"
     for c, v, _d in cfg.gfx:          # настройки графики из панели рендера (как сохраняет меню игры)
         if c and c != "renderer":
             text += "%s %s\n" % (c, v)
