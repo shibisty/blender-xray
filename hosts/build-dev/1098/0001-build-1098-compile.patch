@@ -1,0 +1,3575 @@
+diff --git a/xr_3da/DebugKernel.cpp b/xr_3da/DebugKernel.cpp
+index 086b5f2..0a34617 100644
+--- a/xr_3da/DebugKernel.cpp
++++ b/xr_3da/DebugKernel.cpp
+@@ -1,267 +1,266 @@
+-// DebugKernel.cpp: implementation of the CDebugKernel class.
+-//
+-//////////////////////////////////////////////////////////////////////
+-
+-#include "stdafx.h"
+-#include <Process.h>
+-#include "resource.h"
+-#include <imagehlp.h>
+-#include "xrSyncronize.h"
+-#include "log.h"
+-
+-CDebugKernel Debug;
+-
+-static const char * dlgExpr = NULL;
+-static const char * dlgFile = NULL;
+-static char			dlgLine[16];
+-
+-static BOOL CALLBACK verifyProc( HWND hw, UINT msg, WPARAM wp, LPARAM lp )
+-{
+-	switch( msg ){
+-	case WM_INITDIALOG:
+-		{
+-			SetWindowText(GetDlgItem(hw,IDC_DESC),dlgExpr);
+-			SetWindowText(GetDlgItem(hw,IDC_FILE),dlgFile);
+-			SetWindowText(GetDlgItem(hw,IDC_LINE),dlgLine);
+-
+-			// Stack
+-			for (DWORD i=0; i<Debug.GetCount(); i++)
+-			{
+-				Log(Debug.GetName(i));
+-				SendMessage	(
+-					GetDlgItem(hw,IDC_STACK), LB_ADDSTRING,
+-					0, (LPARAM) Debug.GetName(i));
+-			}
+-		}
+-		break;
+-	case WM_DESTROY:
+-		break;
+-	case WM_CLOSE:
+-		EndDialog(hw, IDSTOP);
+-		break;
+-	case WM_COMMAND:
+-		if( LOWORD(wp)==IDSTOP ) {
+-			EndDialog(hw, IDSTOP);
+-		}
+-		if( LOWORD(wp)==IDCONTINUE) {
+-			EndDialog(hw, IDCONTINUE);
+-		}
+-		if( LOWORD(wp)==IDDEBUG) {
+-			EndDialog(hw, IDDEBUG);
+-		}
+-		break;
+-	default:
+-		return FALSE;
+-	}
+-	return TRUE;
+-}
+-
+-ENGINE_API void __fastcall _verify     (const char *expr, char *file, int line) 
+-{
+-	static	CCriticalSection	CS;
+-
+-	CS.Enter			();
+-	// Log Description
+-	char _tmp_buf[1024];
+-	sprintf(_tmp_buf,"Assertion failed in file %s, line %d.\nExpression was '%s'",
+-		file, line, expr);
+-	Log(_tmp_buf);
+-
+-	// Call the dialog
+-	dlgExpr = expr;	dlgFile = file;
+-	sprintf(dlgLine,"%d",line);
+-	Debug.Update();
+-	int res = DialogBox(
+-		GetModuleHandle(NULL),
+-		MAKEINTRESOURCE(IDD_VERIFY),
+-		NULL,
+-		verifyProc );
+-	switch (res) {
+-	case IDSTOP:
+-		abort();
+-		break;
+-	case IDDEBUG:
+-		__asm { int 3 };
+-		break;
+-	case IDCONTINUE:
+-		break;
+-	}
+-	CS.Leave			();
+-}
+-
+-int __cdecl _out_of_memory(unsigned size)
+-{
+-	// Log Description
+-	char _tmp_buf[1024];
+-	sprintf(_tmp_buf,"Fatal Error: Out of memory.\nSize queried: %d bytes",size);
+-	Log(_tmp_buf);
+-
+-	// Call the dialog
+-	dlgExpr = _tmp_buf;	dlgFile = "MemoryManager";	
+-	strcpy(dlgLine,"unknown");
+-	Debug.Update();
+-	int res = DialogBox(
+-		GetModuleHandle(NULL),
+-		MAKEINTRESOURCE(IDD_VERIFY),
+-		NULL,
+-		verifyProc );
+-	switch (res) {
+-	case IDSTOP:
+-		abort();
+-		break;
+-	case IDDEBUG:
+-		__asm { int 3 };
+-		break;
+-	case IDCONTINUE:
+-		return 0;
+-	}
+-	return 1;
+-}
+-
+-//////////////////////////////////////////////////////////////////////
+-// Construction/Destruction
+-//////////////////////////////////////////////////////////////////////
+-//------------------------------------------------------------------------------------------------------------------------
+-// Sets up the symbols for functions in the debug file.
+-//------------------------------------------------------------------------------------------------------------------------
+-typedef int (__cdecl * _PNH)( size_t );
+-
+-_CRTIMP int		__cdecl _set_new_mode( int );
+-_CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
+-
+-BOOL	CDebugKernel::Start()
+-{
+-	char    pathname	[_MAX_PATH+1];
+-	char    directory	[_MAX_PATH+1];
+-	char    drive		[10];
+-	BOOL    ret;
+-	HANDLE  process;
+-
+-	_set_new_mode		(1);				// gen exception if can't allocate memory
+-	_set_new_handler	(_out_of_memory);	// exception-handler for 'out of memory' condition
+-
+-	::SymSetOptions(SYMOPT_DEFERRED_LOADS | SYMOPT_UNDNAME | SYMOPT_LOAD_LINES | SYMOPT_OMAP_FIND_NEAREST);
+-	process=GetCurrentProcess();
+-	//Get the apps name
+-	::GetModuleFileName(NULL, pathname, _MAX_PATH);
+-	//Turn it into a search path
+-	_splitpath(pathname, drive, directory, NULL, NULL);
+-	sprintf(pathname, "%s%s", drive, directory);
+-	//Append the current directory to build a search path for SymInit
+-	::lstrcat(pathname, ";.;.\\DLLs\\;");
+-	ret=::SymInitialize(process, pathname, FALSE);
+-	if( ret )
+-	{
+-		//Regenerate the name of the app
+-		::GetModuleFileName(NULL, pathname, _MAX_PATH);
+-		if(::SymLoadModule(process, NULL, pathname, NULL, 0, 0))
+-		{
+-			//You could load dll/lib information if you wish here...
+-			//            if(::SymLoadModule(process, NULL, GLibDLLName, NULL, 0, 0))
+-			{
+-				return TRUE;
+-			}
+-		}
+-		::SymCleanup(process);
+-	}
+-	return FALSE;
+-}
+-//------------------------------------------------------------------------------------------------------------------------
+-BOOL	CDebugKernel::Stop()
+-{
+-	::SymCleanup(GetCurrentProcess());
+-	return TRUE;
+-}
+-//------------------------------------------------------------------------------------------------------------------------
+-void    CDebugKernel::Update()
+-{
+-	__try
+-	{
+-		RaiseException(0, 0, 0, NULL);
+-	}
+-	__except(UpdateStack(GetExceptionInformation()))
+-	{
+-	}
+-}
+-int	CDebugKernel::LogStack(EXCEPTION_POINTERS *pex)
+-{
+-	UpdateStack(pex,1);
+-	Log("*****\nStack dump:\n*****");
+-	for (vector<string>::iterator I=Stack.begin(); I!=Stack.end(); I++)
+-		Log(I->c_str());
+-	return EXCEPTION_EXECUTE_HANDLER;
+-}
+-//------------------------------------------------------------------------------------------------------------------------
+-int		CDebugKernel::UpdateStack	(EXCEPTION_POINTERS *pex, int iSkip)
+-{
+-	int			count;
+-	STACKFRAME  stack_frame;
+-	BOOL        b_ret=TRUE;
+-
+-	// Cleanup stack
+-	Stack.clear	();
+-
+-	//Setup stack frame
+-	ZeroMemory(&stack_frame, sizeof(stack_frame));
+-	stack_frame.AddrPC.Mode		= AddrModeFlat;
+-	stack_frame.AddrPC.Offset	= pex->ContextRecord->Eip;
+-	stack_frame.AddrStack.Mode	= AddrModeFlat;
+-	stack_frame.AddrStack.Offset= pex->ContextRecord->Esp;
+-    stack_frame.AddrFrame.Mode	= AddrModeFlat;
+-	stack_frame.AddrFrame.Offset= pex->ContextRecord->Ebp;
+-
+-	//Skip past some irrelevant functions
+-	for(count=0; count < iSkip && b_ret==TRUE; count++)
+-	{
+-		b_ret = StackWalk(
+-			IMAGE_FILE_MACHINE_I386,
+-			GetCurrentProcess(),
+-			GetCurrentThread(),
+-			&stack_frame,
+-			pex->ContextRecord,
+-			NULL,
+-			SymFunctionTableAccess,
+-			SymGetModuleBase,
+-			NULL);
+-	}
+-
+-	//While there are still functions on the stack..
+-	while (b_ret)
+-	{
+-		char FNbuf[1024];
+-
+-        if(!GetFunctionName(NULL, (void *) stack_frame.AddrPC.Offset, FNbuf))
+-		{
+-			sprintf(FNbuf, "%s", "<Unknown Function>");
+-		}
+-		Stack.push_back(FNbuf);
+-        b_ret = StackWalk(
+-			IMAGE_FILE_MACHINE_I386,
+-			GetCurrentProcess(),
+-			GetCurrentThread(),
+-			&stack_frame,
+-			pex->ContextRecord,
+-			NULL,
+-			SymFunctionTableAccess,
+-			SymGetModuleBase,
+-			NULL);
+-	}
+-	return EXCEPTION_CONTINUE_EXECUTION;
+-}
+-//------------------------------------------------------------------------------------------------------------------------
+-BOOL	CDebugKernel::GetFunctionName(HINSTANCE instance, void *pointer, char *text){
+-	char				symbol_buffer[sizeof(IMAGEHLP_SYMBOL)+1024];
+-	DWORD				displacement=0;
+-	HANDLE              process=GetCurrentProcess();
+-	PIMAGEHLP_SYMBOL    psymbol=(PIMAGEHLP_SYMBOL)symbol_buffer;
+-
+-	ZeroMemory(symbol_buffer, sizeof(symbol_buffer));
+-	psymbol->SizeOfStruct  = sizeof(symbol_buffer);
+-	psymbol->MaxNameLength = 1024;
+-	if(SymGetSymFromAddr(process, (DWORD) pointer, &displacement, psymbol))    {
+-        strcpy(text, psymbol->Name);
+-        strcat(text, "()");
+-        return TRUE;
+-	}
+-	return FALSE;
+-}
++// DebugKernel.cpp: implementation of the CDebugKernel class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#include <Process.h>
++#include "resource.h"
++#include <imagehlp.h>
++#include "xrSyncronize.h"
++#include "log.h"
++
++CDebugKernel Debug;
++
++static const char * dlgExpr = NULL;
++static const char * dlgFile = NULL;
++static char			dlgLine[16];
++
++static BOOL CALLBACK verifyProc( HWND hw, UINT msg, WPARAM wp, LPARAM lp )
++{
++	switch( msg ){
++	case WM_INITDIALOG:
++		{
++			SetWindowText(GetDlgItem(hw,IDC_DESC),dlgExpr);
++			SetWindowText(GetDlgItem(hw,IDC_FILE),dlgFile);
++			SetWindowText(GetDlgItem(hw,IDC_LINE),dlgLine);
++
++			// Stack
++			for (DWORD i=0; i<Debug.GetCount(); i++)
++			{
++				Log(Debug.GetName(i));
++				SendMessage	(
++					GetDlgItem(hw,IDC_STACK), LB_ADDSTRING,
++					0, (LPARAM) Debug.GetName(i));
++			}
++		}
++		break;
++	case WM_DESTROY:
++		break;
++	case WM_CLOSE:
++		EndDialog(hw, IDSTOP);
++		break;
++	case WM_COMMAND:
++		if( LOWORD(wp)==IDSTOP ) {
++			EndDialog(hw, IDSTOP);
++		}
++		if( LOWORD(wp)==IDCONTINUE) {
++			EndDialog(hw, IDCONTINUE);
++		}
++		if( LOWORD(wp)==IDDEBUG) {
++			EndDialog(hw, IDDEBUG);
++		}
++		break;
++	default:
++		return FALSE;
++	}
++	return TRUE;
++}
++
++ENGINE_API void __fastcall _verify     (const char *expr, char *file, int line) 
++{
++	static	CCriticalSection	CS;
++
++	CS.Enter			();
++	// Log Description
++	char _tmp_buf[1024];
++	sprintf(_tmp_buf,"Assertion failed in file %s, line %d.\nExpression was '%s'",
++		file, line, expr);
++	Log(_tmp_buf);
++
++	// Call the dialog
++	dlgExpr = expr;	dlgFile = file;
++	sprintf(dlgLine,"%d",line);
++	Debug.Update();
++	int res = DialogBox(
++		GetModuleHandle(NULL),
++		MAKEINTRESOURCE(IDD_VERIFY),
++		NULL,
++		verifyProc );
++	switch (res) {
++	case IDSTOP:
++		abort();
++		break;
++	case IDDEBUG:
++		__asm { int 3 };
++		break;
++	case IDCONTINUE:
++		break;
++	}
++	CS.Leave			();
++}
++
++int __cdecl _out_of_memory(unsigned size)
++{
++	// Log Description
++	char _tmp_buf[1024];
++	sprintf(_tmp_buf,"Fatal Error: Out of memory.\nSize queried: %d bytes",size);
++	Log(_tmp_buf);
++
++	// Call the dialog
++	dlgExpr = _tmp_buf;	dlgFile = "MemoryManager";	
++	strcpy(dlgLine,"unknown");
++	Debug.Update();
++	int res = DialogBox(
++		GetModuleHandle(NULL),
++		MAKEINTRESOURCE(IDD_VERIFY),
++		NULL,
++		verifyProc );
++	switch (res) {
++	case IDSTOP:
++		abort();
++		break;
++	case IDDEBUG:
++		__asm { int 3 };
++		break;
++	case IDCONTINUE:
++		return 0;
++	}
++	return 1;
++}
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++//------------------------------------------------------------------------------------------------------------------------
++// Sets up the symbols for functions in the debug file.
++//------------------------------------------------------------------------------------------------------------------------
++typedef int (__cdecl * _PNH)( size_t );
++
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the VC6 CRT)
++
++BOOL	CDebugKernel::Start()
++{
++	char    pathname	[_MAX_PATH+1];
++	char    directory	[_MAX_PATH+1];
++	char    drive		[10];
++	BOOL    ret;
++	HANDLE  process;
++
++	_set_new_mode		(1);				// gen exception if can't allocate memory
++	_set_new_handler	(_out_of_memory);	// exception-handler for 'out of memory' condition
++
++	::SymSetOptions(SYMOPT_DEFERRED_LOADS | SYMOPT_UNDNAME | SYMOPT_LOAD_LINES | SYMOPT_OMAP_FIND_NEAREST);
++	process=GetCurrentProcess();
++	//Get the apps name
++	::GetModuleFileName(NULL, pathname, _MAX_PATH);
++	//Turn it into a search path
++	_splitpath(pathname, drive, directory, NULL, NULL);
++	sprintf(pathname, "%s%s", drive, directory);
++	//Append the current directory to build a search path for SymInit
++	::lstrcat(pathname, ";.;.\\DLLs\\;");
++	ret=::SymInitialize(process, pathname, FALSE);
++	if( ret )
++	{
++		//Regenerate the name of the app
++		::GetModuleFileName(NULL, pathname, _MAX_PATH);
++		if(::SymLoadModule(process, NULL, pathname, NULL, 0, 0))
++		{
++			//You could load dll/lib information if you wish here...
++			//            if(::SymLoadModule(process, NULL, GLibDLLName, NULL, 0, 0))
++			{
++				return TRUE;
++			}
++		}
++		::SymCleanup(process);
++	}
++	return FALSE;
++}
++//------------------------------------------------------------------------------------------------------------------------
++BOOL	CDebugKernel::Stop()
++{
++	::SymCleanup(GetCurrentProcess());
++	return TRUE;
++}
++//------------------------------------------------------------------------------------------------------------------------
++void    CDebugKernel::Update()
++{
++	__try
++	{
++		RaiseException(0, 0, 0, NULL);
++	}
++	__except(UpdateStack(GetExceptionInformation()))
++	{
++	}
++}
++int	CDebugKernel::LogStack(EXCEPTION_POINTERS *pex)
++{
++	UpdateStack(pex,1);
++	Log("*****\nStack dump:\n*****");
++	for (vector<string>::iterator I=Stack.begin(); I!=Stack.end(); I++)
++		Log(I->c_str());
++	return EXCEPTION_EXECUTE_HANDLER;
++}
++//------------------------------------------------------------------------------------------------------------------------
++int		CDebugKernel::UpdateStack	(EXCEPTION_POINTERS *pex, int iSkip)
++{
++	int			count;
++	STACKFRAME  stack_frame;
++	BOOL        b_ret=TRUE;
++
++	// Cleanup stack
++	Stack.clear	();
++
++	//Setup stack frame
++	ZeroMemory(&stack_frame, sizeof(stack_frame));
++	stack_frame.AddrPC.Mode		= AddrModeFlat;
++	stack_frame.AddrPC.Offset	= pex->ContextRecord->Eip;
++	stack_frame.AddrStack.Mode	= AddrModeFlat;
++	stack_frame.AddrStack.Offset= pex->ContextRecord->Esp;
++    stack_frame.AddrFrame.Mode	= AddrModeFlat;
++	stack_frame.AddrFrame.Offset= pex->ContextRecord->Ebp;
++
++	//Skip past some irrelevant functions
++	for(count=0; count < iSkip && b_ret==TRUE; count++)
++	{
++		b_ret = StackWalk(
++			IMAGE_FILE_MACHINE_I386,
++			GetCurrentProcess(),
++			GetCurrentThread(),
++			&stack_frame,
++			pex->ContextRecord,
++			NULL,
++			SymFunctionTableAccess,
++			SymGetModuleBase,
++			NULL);
++	}
++
++	//While there are still functions on the stack..
++	while (b_ret)
++	{
++		char FNbuf[1024];
++
++        if(!GetFunctionName(NULL, (void *) stack_frame.AddrPC.Offset, FNbuf))
++		{
++			sprintf(FNbuf, "%s", "<Unknown Function>");
++		}
++		Stack.push_back(FNbuf);
++        b_ret = StackWalk(
++			IMAGE_FILE_MACHINE_I386,
++			GetCurrentProcess(),
++			GetCurrentThread(),
++			&stack_frame,
++			pex->ContextRecord,
++			NULL,
++			SymFunctionTableAccess,
++			SymGetModuleBase,
++			NULL);
++	}
++	return EXCEPTION_CONTINUE_EXECUTION;
++}
++//------------------------------------------------------------------------------------------------------------------------
++BOOL	CDebugKernel::GetFunctionName(HINSTANCE instance, void *pointer, char *text){
++	char				symbol_buffer[sizeof(IMAGEHLP_SYMBOL)+1024];
++	DWORD				displacement=0;
++	HANDLE              process=GetCurrentProcess();
++	PIMAGEHLP_SYMBOL    psymbol=(PIMAGEHLP_SYMBOL)symbol_buffer;
++
++	ZeroMemory(symbol_buffer, sizeof(symbol_buffer));
++	psymbol->SizeOfStruct  = sizeof(symbol_buffer);
++	psymbol->MaxNameLength = 1024;
++	if(SymGetSymFromAddr(process, (DWORD) pointer, &displacement, psymbol))    {
++        strcpy(text, psymbol->Name);
++        strcat(text, "()");
++        return TRUE;
++	}
++	return FALSE;
++}
+diff --git a/xr_3da/DetailManager.cpp b/xr_3da/DetailManager.cpp
+index f40d6f7..91127b3 100644
+--- a/xr_3da/DetailManager.cpp
++++ b/xr_3da/DetailManager.cpp
+@@ -1,20 +1,23 @@
+-// DetailManager.cpp: implementation of the CDetailManager class.
+-//
+-//////////////////////////////////////////////////////////////////////
+-
+-#include "stdafx.h"
+-#include "DetailManager.h"
+-
+-//////////////////////////////////////////////////////////////////////
+-// Construction/Destruction
+-//////////////////////////////////////////////////////////////////////
+-
+-CDetailManager::CDetailManager()
+-{
+-
+-}
+-
+-CDetailManager::~CDetailManager()
+-{
+-
+-}
++// DetailManager.cpp: implementation of the CDetailManager class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#include "DetailManager.h"
++
++// xrb: console variable rs_detail_density; its definition was in the lost detail-object code
++float	psDetailDensity	= 0.15f;
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++
++CDetailManager::CDetailManager()
++{
++
++}
++
++CDetailManager::~CDetailManager()
++{
++
++}
+diff --git a/xr_3da/DetailManager.h b/xr_3da/DetailManager.h
+index 8c31092..6d5e4da 100644
+--- a/xr_3da/DetailManager.h
++++ b/xr_3da/DetailManager.h
+@@ -1,20 +1,27 @@
+-// DetailManager.h: interface for the CDetailManager class.
+-//
+-//////////////////////////////////////////////////////////////////////
+-
+-#if !defined(AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_)
+-#define AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_
+-
+-#if _MSC_VER > 1000
+-#pragma once
+-#endif // _MSC_VER > 1000
+-
+-class CDetailManager  
+-{
+-public:
+-	CDetailManager();
+-	virtual ~CDetailManager();
+-
+-};
+-
+-#endif // !defined(AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_)
++// DetailManager.h: interface for the CDetailManager class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_)
++#define AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_
++
++#if _MSC_VER > 1000
++#pragma once
++#endif // _MSC_VER > 1000
++
++// xrb: at build 1098 the archive holds only this empty class (DetailManager_*.cpp, DetailModel.*
++// are empty files: the detail-object code of January 2002 was lost). The renderer calls Load,
++// Unload and Render; the museum host draws no grass, so they do nothing.
++class CDetailManager  
++{
++public:
++	CDetailManager();
++	virtual ~CDetailManager();
++
++	void	Load	()					{}
++	void	Unload	()					{}
++	void	Render	(Fvector& /*EYE*/)	{}
++
++};
++
++#endif // !defined(AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_)
+diff --git a/xr_3da/ShadowController.h b/xr_3da/ShadowController.h
+new file mode 100644
+index 0000000..aa6dd66
+--- /dev/null
++++ b/xr_3da/ShadowController.h
+@@ -0,0 +1,24 @@
++// ShadowController.h: interface for the CShadowController class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
++#define AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_
++#pragma once
++
++class FShadowForm;
++
++class CShadowController
++{
++	vector<FShadowForm*>	Shadows;
++	vector<Fmatrix*>		Transforms;
++	int						hSVTexture;
++public:
++	void				Add(FShadowForm* pForm, Fmatrix *mWorld);
++	void				Render(void);
++
++	CShadowController	();
++	~CShadowController	();
++};
++
++#endif // !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
+diff --git a/xr_3da/XRShader.cpp b/xr_3da/XRShader.cpp
+new file mode 100644
+index 0000000..78f0d5c
+--- /dev/null
++++ b/xr_3da/XRShader.cpp
+@@ -0,0 +1,338 @@
++// XRShader.cpp: implementation of the CXRShader class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "XRShader.h"
++
++#define DUMMY
++
++//////////////////////////////////////////////////////////////////////
++// Calculations //////////////////////////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++IC void tc_trans(Fmatrix& T, float u, float v)
++{
++   	T.identity	();
++    T.m[2][0] = u;
++    T.m[2][1] = v;
++}
++void SH_Stage::Calculate(float t)
++{
++	if (!bNeedXFORM) return;
++	// Process TC source
++	switch (tcs) {
++	case SH_StageDef::tcsGeometry:		XForm.identity();	break;
++	case SH_StageDef::tcsReflection:	XForm.identity();	break;
++	case SH_StageDef::tcsEnvironment:
++		{
++			float Ux= .5f*Device.mView._11, Uy= .5f*Device.mView._21, Uz= .5f*Device.mView._31, Uw = .5f;
++			float Vx=-.5f*Device.mView._12, Vy=-.5f*Device.mView._22, Vz=-.5f*Device.mView._32, Vw = .5f;
++			
++			XForm._11=Ux; XForm._12=Vx; XForm._13=0; XForm._14=0;
++			XForm._21=Uy; XForm._22=Vy; XForm._23=0; XForm._24=0;
++			XForm._31=Uz; XForm._32=Vz; XForm._33=0; XForm._34=0;
++			XForm._41=Uw; XForm._42=Vw; XForm._43=0; XForm._44=0;
++		}
++		break;
++	case SH_StageDef::tcsVector:
++		{
++			Fmatrix T;
++			T.invert	(Device.mView);
++			XForm.mul_43(mPlanar,T);
++		}
++		break;
++	default:			XForm.identity();	break;
++	}
++	
++	// Process TC mod
++	if (tcm) {
++		Fmatrix T;
++        tc_trans	(T, 0.5f, 0.5f );
++		XForm.mul_43(T);
++		if (tcm&SH_StageDef::tcmScale) {
++			T.scale		(tcm_scaleU,tcm_scaleV,1);
++			XForm.mul2_43(T);
++		}
++		if (tcm&SH_StageDef::tcmRotate) {
++			T.rotateZ	(tcm_rotate*t);
++			XForm.mul2_43(T);
++		}
++		if (tcm&SH_StageDef::tcmScroll) {
++        	float u = tcm_scrollU*t; 
++            float v = tcm_scrollV*t; 
++			if (tcm&SH_StageDef::tcmScale) {
++    	    	u-=floorf(u)/tcm_scaleU;
++	        	v-=floorf(v)/tcm_scaleV;
++    	    } else {
++    	    	u-=floorf(u);
++	        	v-=floorf(v);
++            }
++            tc_trans	(T, u, v );
++			XForm.mul2_43(T);
++		}
++		if (tcm&SH_StageDef::tcmStretch) {
++			float v = tcm_stretch.Calculate(t);
++			T.scale		(v,v,1);
++			XForm.mul2_43(T);
++		}
++        tc_trans		(T, -0.5f, -0.5f );
++		XForm.mul_43	(T);
++	}
++}
++
++void SH_Pass::Calculate(float t)
++{
++	if (bCalcFactor)
++	{
++		int		v	= iFloor(Factor.Calculate(t)*255.f);
++		clamp	(v,0,255);
++		DWORD	u	= v;
++		Factor_Calculated = D3DCOLOR_RGBA(u,u,u,u);
++	}
++	
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].Calculate(t);
++}
++
++//////////////////////////////////////////////////////////////////////
++// Texture creation and assotiation //////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++int ParseName(const char* N, int iOffset)
++{
++	if (0==strcmp(N,"$lmap"))	{ R_ASSERT(iOffset); return 0; }
++	if (0==strcmp(N,"$null"))	return -1;
++	if (0==strcmp(N,"$base0"))	return 0 + iOffset;
++	if (0==strcmp(N,"$base1"))	return 1 + iOffset;
++	if (0==strcmp(N,"$base2"))	return 2 + iOffset;
++	if (0==strcmp(N,"$base3"))	return 3 + iOffset;
++	if (0==strcmp(N,"$base4"))	return 4 + iOffset;
++	if (0==strcmp(N,"$base5"))	return 5 + iOffset;
++	if (0==strcmp(N,"$base6"))	return 6 + iOffset;
++	if (0==strcmp(N,"$base7"))	{ R_ASSERT(0==iOffset); return 7 + iOffset; }
++	return -1;
++}
++
++void CXRShader::CompileTextures(tex_names &T, tex_handles &H)
++{
++	H.resize(Passes_Count);
++	for (DWORD i=0; i<Passes_Count; i++)
++		Passes[i].CompileTextures(this, i, T, H);
++}
++
++void SH_Pass::CompileTextures(CXRShader* S, DWORD ID, tex_names& T, tex_handles& H)
++{
++	// Compile stages
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].CompileTextures(S,I,T,H[ID]);
++}
++void SH_Stage::CompileTextures(CXRShader* S, DWORD ID, tex_names& T, tex_vector& H )
++{
++	// Parse name
++	int	iOffset	= S->Flags.bLightmaps?1:0;
++	int			tid		= ParseName(Tname,iOffset);
++	char*		Name	= Tname;
++	if (tid>=0)	{
++		if (tid<int(T.size()))	Name	= T[tid];
++		else	{
++			Name = "$null";
++			Msg("! ERROR: Not enought textures for shader. Try level rebuild.");
++		}
++	}
++	H.push_back(Device.Shader._CreateTexture(Name));
++}
++
++//////////////////////////////////////////////////////////////////////
++// Compilation startup (general definitions and constants ) //////////
++//////////////////////////////////////////////////////////////////////
++void CXRShader::CompileInit(SH_ShaderDef& DEF)
++{
++	strcpy(cName,DEF.cName);
++
++	// general flags
++	dwFrame				= 0;
++	Flags.bStrictB2F	= DEF.R.bStrictB2F;
++	Flags.bLighting		= DEF.NeedLighting();
++	Flags.bLightmaps	= (DEF.CL==SH_ShaderDef::clLightmap);
++	Flags.iPriority		= 1;	// xrb: the shader format of this build has no priority field (normal priority)
++	Passes_Count		= DEF.Passes_Count;
++
++	// passes
++	for (DWORD i=0; i<Passes_Count; i++)
++		Passes[i].CompileInit(DEF.Passes[i]);
++}
++void SH_Pass::CompileInit(SH_PassDef& DEF)
++{
++	//*** General flags
++	bCalcFactor		= (DEF.CS==SH_PassDef::csFactor);
++	Factor			= DEF.Factor;
++	Stages_Count	= DEF.Stages_Count;
++
++	//*** Compile stages
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].CompileInit(DEF.Stages[I]);
++
++}
++void SH_Stage::CompileInit(SH_StageDef& DEF)
++{
++	// Detect if XForm is needed at all
++	bNeedXFORM = FALSE;
++	if (DEF.tcs != SH_StageDef::tcsGeometry)	bNeedXFORM = TRUE;
++	if (DEF.tcm != 0)							bNeedXFORM = TRUE;
++
++	// General
++	XForm.identity		();
++	mPlanar.identity	();
++
++	// XForm params
++	tcs			= DEF.tcs;
++	tcm			= DEF.tcm;
++	tcm_scaleU	= DEF.tcm_scaleU;
++	tcm_scaleV	= DEF.tcm_scaleV;
++	tcm_rotate	= DEF.tcm_rotate;
++	tcm_scrollU	= DEF.tcm_scrollU;
++	tcm_scrollV = DEF.tcm_scrollV;
++	tcm_stretch	= DEF.tcm_stretch;
++
++	// Parse geom channel
++	strcpy(Tname,DEF.Tname);
++}
++//////////////////////////////////////////////////////////////////////
++// Compilation ///////////////////////////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++void CXRShader::Compile(SH_ShaderDef& DEF)
++{
++	CompileInit(DEF);
++
++	// info
++	char* S = ctime( (long *)&DEF.cTime );
++	S[strlen(S)-1] = 0;
++	Msg("* Compiling shader \"%s\", created on \"%s\", %s",
++		cName,DEF.cComputer, S);
++
++	// passes
++	CSimulatorRS		RS;
++	for (DWORD i=0; i<Passes_Count; i++)
++		Passes[i].Compile(DEF,i,RS);
++}
++
++IC DWORD BC(DWORD V) { return V?1:0; }
++void SH_Pass::Compile(SH_ShaderDef& SHADER, DWORD ID, CSimulatorRS& RS)
++{
++	SH_PassDef& DEF = SHADER.Passes[ID];
++
++	//*** Create StateBlock
++	R_ASSERT(Device.bReady);
++	R_CHK	(HW.pDevice->BeginStateBlock());
++	RS.SetRS(D3DRS_ZFUNC, SHADER.R.bZTest?D3DCMP_LESSEQUAL:D3DCMP_ALWAYS);
++	if (ID==0)	RS.SetRS(D3DRS_ZWRITEENABLE, BC(SHADER.R.bZWrite));
++	else		RS.SetRS(D3DRS_ZWRITEENABLE, BC(0));
++
++	// Blend mode
++	RS.SetRS(D3DRS_ALPHABLENDENABLE,	BC(DEF.Flags.bABlend));
++#ifndef DUMMY    
++	if (DEF.Flags.bABlend) {
++#endif    
++		RS.SetRS(D3DRS_SRCBLEND,		DEF.Flags.bABlend?DEF.Bsrc:D3DBLEND_ONE);
++		RS.SetRS(D3DRS_DESTBLEND,		DEF.Flags.bABlend?DEF.Bdst:D3DBLEND_ZERO);
++		RS.SetRS(D3DRS_ALPHATESTENABLE, BC(DEF.Flags.bATest));
++		if (DEF.Flags.bATest)
++			RS.SetRS(D3DRS_ALPHAREF,	DWORD(DEF.Flags.bARef));
++#ifndef DUMMY            
++	}
++#endif    
++
++	// Lighting
++	BOOL bLight = (DEF.CS==SH_PassDef::csDiffuse)?DEF.Flags.bLighting:FALSE;
++	RS.SetRS(D3DRS_LIGHTING,			BC(bLight));
++#ifndef DUMMY            
++	if (bLight) {
++#endif    
++		RS.SetRS(D3DRS_SPECULARENABLE,	BC(bLight?DEF.Flags.bSpecular:FALSE));
++#ifndef DUMMY
++	}
++#endif    
++
++	// Fog
++	RS.SetRS(D3DRS_FOGENABLE,			BC(DEF.Flags.bFog));
++
++	// Compile stages
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].Compile(SHADER,DEF.Stages[I],I,RS);
++
++	RS.SetTSS(Stages_Count,D3DTSS_COLOROP,D3DTOP_DISABLE);
++#ifdef DUMMY
++	RS.SetTSS(Stages_Count,D3DTSS_ALPHAOP,D3DTOP_DISABLE);
++#endif
++
++	R_CHK	(HW.pDevice->EndStateBlock(&SB));
++}
++void SH_Stage::Compile(SH_ShaderDef& SHADER, SH_StageDef& DEF, DWORD ID, CSimulatorRS& RS)
++{
++	// Parse geom channel
++	int	iOffset	= (SHADER.CL==SH_ShaderDef::clLightmap)?1:0;
++	int iChannel = ParseName(DEF.Gname,iOffset);
++	
++#ifdef _EDITOR	
++	if (iOffset && (iChannel>0)) iChannel--;
++#endif
++
++	// Record wrap mode
++	switch (DEF.tca)
++	{
++	case SH_StageDef::tcaWarp:	
++		RS.SetTSS(ID,D3DTSS_ADDRESSU,D3DTADDRESS_WRAP);
++		RS.SetTSS(ID,D3DTSS_ADDRESSV,D3DTADDRESS_WRAP);
++		break;
++	case SH_StageDef::tcaMirror:
++		RS.SetTSS(ID,D3DTSS_ADDRESSU,D3DTADDRESS_MIRROR);
++		RS.SetTSS(ID,D3DTSS_ADDRESSV,D3DTADDRESS_MIRROR);
++		break;
++	case SH_StageDef::tcaClamp:
++		RS.SetTSS(ID,D3DTSS_ADDRESSU,D3DTADDRESS_CLAMP);
++		RS.SetTSS(ID,D3DTSS_ADDRESSV,D3DTADDRESS_CLAMP);
++		break;
++	default:
++		R_ASSERT(0=="Unknown addressing");
++	}
++
++	// Record channel
++	switch (DEF.tcs)
++	{
++	case SH_StageDef::tcsGeometry: 
++		R_ASSERT(iChannel>=0);
++		RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,bNeedXFORM?D3DTTFF_COUNT2:D3DTTFF_DISABLE);
++		RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_PASSTHRU|iChannel);
++		break;
++	case SH_StageDef::tcsReflection:
++		RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2);
++		RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR|ID);
++		break;
++	case SH_StageDef::tcsEnvironment:
++		RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2);
++		RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_CAMERASPACENORMAL|ID);
++		break;
++	case SH_StageDef::tcsVector:
++		{
++			RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2);
++			RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_CAMERASPACEPOSITION|ID);
++			
++			// create planar xform matrix
++			Fvector		up,right,y;
++			y.set		(0,1,0);
++			if (fabsf(DEF.tcs_vec_dir.y)>.99f) y.set(1,0,0);
++			right.crossproduct		(y,DEF.tcs_vec_dir);
++			up.crossproduct			(DEF.tcs_vec_dir,right);
++			mPlanar.build_camera_dir(DEF.tcs_vec_center,DEF.tcs_vec_dir,up);
++		}
++		break;
++	default:
++		R_ASSERT(0=="Unknown UV channel");
++	}
++
++	// Record Operations
++	RS.TSS.SetColor	(ID,DEF.ca1,DEF.cop,DEF.ca2);
++	RS.TSS.SetAlpha	(ID,DEF.aa1,DEF.aop,DEF.aa2);
++}
++
+diff --git a/xr_3da/XRShader.h b/xr_3da/XRShader.h
+new file mode 100644
+index 0000000..db1733d
+--- /dev/null
++++ b/xr_3da/XRShader.h
+@@ -0,0 +1,117 @@
++// XRShader.h: interface for the CXRShader class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_XRSHADER_H__DCA7E752_D211_4499_A9EA_1976C523C069__INCLUDED_)
++#define AFX_XRSHADER_H__DCA7E752_D211_4499_A9EA_1976C523C069__INCLUDED_
++#pragma once
++
++#include "xrShaderTypes.h"
++#include "tss.h"
++
++//////////////////////////////////////////////////////////////////////
++// Compiled shader (ready to use :) //////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++struct ENGINE_API SH_Stage
++{
++public:
++	sh_name				Tname;
++	BOOL				bNeedXFORM;
++	Fmatrix				XForm;
++	Fmatrix				mPlanar;
++	SH_StageDef::ETCSource tcs;
++	DWORD				tcm;			// mask for tc-modifiers
++	float				tcm_scaleU,tcm_scaleV;
++	float				tcm_rotate;
++	float				tcm_scrollU,tcm_scrollV;
++	SH_Function			tcm_stretch;
++
++	void				Calculate		(float t);
++	void				CompileInit		(SH_StageDef& DEF);
++	void				Compile			(SH_ShaderDef& SHADER, SH_StageDef& DEF, DWORD ID, CSimulatorRS& RS);
++	void				CompileTextures	(CXRShader* S, DWORD ID, tex_names& T, tex_vector& H );
++};
++
++struct ENGINE_API SH_Pass
++{
++public:
++	DWORD				SB;
++	BOOL				bCalcFactor;
++	SH_Function			Factor;
++	DWORD				Factor_Calculated;
++	DWORD				Stages_Count;
++	SH_Stage			Stages	[sh_STAGE_MAX];
++
++	void				CompileInit		(SH_PassDef& DEF);
++	void				Compile			(SH_ShaderDef& SHADER, DWORD ID, CSimulatorRS& RS);
++	void				CompileTextures	(CXRShader* S, DWORD ID, tex_names& T, tex_handles& H);
++	void				Release			()
++	{
++		CHK_DX(HW.pDevice->DeleteStateBlock(SB));
++		SB=0;
++	}
++
++	void				Calculate	(float t);
++	void				Apply		()
++	{
++		if (bCalcFactor) {
++			CHK_DX(HW.pDevice->SetRenderState(
++				D3DRS_TEXTUREFACTOR,Factor_Calculated
++				));
++		}
++		CHK_DX(HW.pDevice->ApplyStateBlock(SB));
++		for (DWORD I=0; I<Stages_Count; I++) 
++		{
++			SH_Stage &S = Stages[I];
++			if (S.bNeedXFORM) 
++				CHK_DX(HW.pDevice->SetTransform(
++				(D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0+I),S.XForm.d3d()));
++		}
++	}
++};
++
++class ENGINE_API CXRShader  
++{
++	struct RFlags
++	{
++		DWORD	iPriority	:	2;
++		DWORD	bStrictB2F	:	1;
++		DWORD	bLighting	:	1;
++		DWORD	bLightmaps	:	1;
++	};
++public:
++	sh_name				cName;
++	DWORD				dwFrame;
++	RFlags				Flags;
++	DWORD				Passes_Count;
++	SH_Pass				Passes	[sh_PASS_MAX];
++
++	void				CompileInit		(SH_ShaderDef& DEF);
++	void				Compile			(SH_ShaderDef& DEF);
++	void				CompileTextures	(tex_names &T, tex_handles &H);
++
++	CXRShader()
++	{
++		ZeroMemory(this,sizeof(*this));
++	}
++	IC void				Release		()
++	{
++		for (DWORD I=0; I<Passes_Count; I++)
++			Passes[I].Release();
++	}
++	IC void				Activate	()
++	{
++		if (Device.dwFrame != dwFrame) {
++			dwFrame = Device.dwFrame;
++			for (DWORD I=0; I<Passes_Count; I++)
++				Passes[I].Calculate(Device.fTimeGlobal);
++		}
++	}
++	IC void				ApplyPass	(DWORD ID)
++	{
++		VERIFY(ID<Passes_Count);
++		Passes[ID].Apply();
++	}
++};
++
++#endif // !defined(AFX_XRSHADER_H__DCA7E752_D211_4499_A9EA_1976C523C069__INCLUDED_)
+diff --git a/xr_3da/XRShaderDef.h b/xr_3da/XRShaderDef.h
+new file mode 100644
+index 0000000..ca5177d
+--- /dev/null
++++ b/xr_3da/XRShaderDef.h
+@@ -0,0 +1,195 @@
++#pragma once
++#pragma pack(push,4)
++
++#include "xrShaderTypes.h"
++
++struct ENGINE_API SH_Function
++{
++	enum EFunction
++	{
++		fSIN			= 0,
++		fTRIANGLE		= 1,
++		fSQUARE			= 2,
++		fSAWTOOTH		= 3,
++		fINVSAWTOOTH	= 4,
++		fFORCE32		= DWORD(-1)
++	};
++	IC float signf		(float t) { return t/fabsf(t); }
++	IC float Func		(float t)
++	{
++		switch (F)
++		{
++			case fSIN:			return sinf(t*PI_MUL_2); 
++			case fTRIANGLE:		return asinf(sinf((t-0.25f)*PI_MUL_2))/PI_DIV_2;
++			case fSQUARE:		return signf(cosf(t*PI));
++			case fSAWTOOTH:		return atanf(tanf((t+0.5f)*PI))/PI_DIV_2;
++			case fINVSAWTOOTH:	return -(atanf(tanf((t+0.5f)*PI))/PI_DIV_2);
++			default:			NODEFAULT; return 0;
++		}
++	}
++public:
++	EFunction	F;
++	float		arg[4];
++
++	IC float Calculate	(float t)
++	{
++		// y = arg0 + arg1*func( (time+arg2)*arg3 )
++		float x = (t+arg[2])*arg[3];
++		x -= floorf(x);
++		return arg[0] + arg[1]*Func(x);
++	}
++};
++
++struct ENGINE_API SH_StageDef
++{
++	enum ETCSource
++	{
++		tcsGeometry		= 0,
++		tcsReflection	= 1,
++		tcsEnvironment	= 2,
++		tcsVector		= 3,
++		tcsFORCE32		= DWORD(-1)
++	};
++	enum ETCAddress
++	{
++		tcaWarp			= 0,
++		tcaMirror		= 1,
++		tcaClamp		= 2,
++		tcaFORCE32		= DWORD(-1)
++	};
++	enum ETCMod
++	{
++		tcmScale		= (1<<0),
++		tcmRotate		= (1<<1),
++		tcmScroll		= (1<<2),
++		tcmStretch		= (1<<3),
++		tcmFORCE32		= DWORD(-1)
++	};
++public:
++	sh_name				Tname;			// Texture Name, without extension, lowercase
++	sh_name				Gname;			// GeomChannel name
++	ETCSource			tcs;
++	Fvector				tcs_vec_center;
++	Fvector				tcs_vec_dir;
++	DWORD				tcm;			// mask for tc-modifiers
++	float				tcm_scaleU,tcm_scaleV;
++	float				tcm_rotate;
++	float				tcm_scrollU,tcm_scrollV;
++	SH_Function			tcm_stretch;
++	ETCAddress			tca;
++	DWORD				ca1,cop,ca2;	// DX8 defines used
++	DWORD				aa1,aop,aa2;
++
++	//---------------------------------------------------------------------------
++	void				SetMapName		(const char* N)
++	{
++		VERIFY(strlen(N)<64);
++		VERIFY(0==strchr(N,'.'));
++		strcpy(Tname,N);
++		strlwr(Tname);
++	}
++	void				SetChannelName	(const char* N)
++	{
++		VERIFY(strlen(N)<64);
++		VERIFY(0==strchr(N,'.'));
++		strcpy(Gname,N);
++		strlwr(Gname);
++	}
++};
++
++struct SH_PassDef
++{
++public:
++	struct PFlags 
++	{
++		unsigned bARef		: 8;
++		unsigned bABlend	: 1;
++		unsigned bATest		: 1;
++		unsigned bFog		: 1;
++		unsigned bLighting	: 1;
++		unsigned bSpecular	: 1;
++	};
++	enum	EColorSource
++	{
++		csNone			= 0,
++		csDiffuse		= 1,
++		csFactor		= 2,
++		csFORCE32		= DWORD(-1)
++	};
++public:
++	PFlags				Flags;
++	SH_Function			Factor;
++	EColorSource		CS;
++	DWORD				Stages_Count;
++	SH_StageDef			Stages[sh_STAGE_MAX];
++	DWORD				Bsrc,Bdst;		// DX8 defines used
++
++	bool				NeedLighting()
++	{	return Flags.bLighting; }
++};
++
++struct SH_ShaderDef
++{
++public:
++	struct	RFlags			// render
++	{
++		WORD	bZTest		: 1;
++		WORD	bZWrite		: 1;
++		WORD	bStrictB2F	: 1;
++	};
++	struct	CFlags			// game & compiler
++	{
++		WORD	bCollision	: 1;
++		WORD	bCastShadow	: 1;
++	};
++	enum	CLighting
++	{
++		clNone				= 0,
++		clVertex			= 1,
++		clLightmap			= 2,
++		clFORCE32			= DWORD(-1)
++	};
++public:
++	sh_name					cName;
++	sh_name					cComputer;
++	DWORD					cTime;
++	RFlags					R;
++	CFlags					C;
++	CLighting				CL;
++	float					cl_LM_Density;
++	float					cl_VC_Ambient;
++	DWORD					Passes_Count;
++	SH_PassDef				Passes[sh_PASS_MAX];
++
++	//---------------------------------------------------------------------------
++	void				SetName(const char* N)
++	{
++		// Name
++		VERIFY(strlen(N)<64);
++		VERIFY(0==strchr(N,'.'));
++		strcpy(cName,N);
++		strlwr(cName);
++
++		// Computer
++		const DWORD comp = MAX_COMPUTERNAME_LENGTH + 1;
++		char	buf	[comp];
++		DWORD	sz = comp;
++		GetComputerName(buf,&sz);
++		if (sz > 63) sz=63;
++		buf[sz] = 0;
++		strcpy(cComputer,buf);
++
++		// Time
++		_tzset(); time( (long*)&cTime );
++	};
++
++	IC bool					NeedLighting	()
++	{
++		bool v = false;
++		for (DWORD i=0; i<Passes_Count; i++)
++			v |= Passes[i].NeedLighting	();
++		return v;
++	};
++};
++
++#pragma pack(pop)
+diff --git a/xr_3da/_sphere.h b/xr_3da/_sphere.h
+index ac2e5c5..7b41581 100644
+--- a/xr_3da/_sphere.h
++++ b/xr_3da/_sphere.h
+@@ -1,432 +1,432 @@
+-#ifndef _F_SPHERE_H_
+-#define _F_SPHERE_H_
+-
+-template <class T>
+-struct _sphere {
+-	_vector<T>	P;
+-	T			R;
+-public:
+-	IC void		set(const _vector<T> &_P, T _R)		{ P.set(_P); R = _R; }
+-	IC void		set(const _sphere<T> &S)			{ P.set(S.P); R=S.R; }
+-	IC void		identity()							{ P.set(0,0,0); R=1; }
+-
+-	// Ray-sphere intersection
+-	IC bool		intersect(const _vector<T>& S, const _vector<T>& D)	
+-	{
+-		_vector<T> Q;	Q.sub(P,S);
+-	
+-		T c = Q.magnitude	();
+-		T v = Q.dotproduct	(D);
+-		T d = R*R - (c*c - v*v);
+-		return (d > 0);
+-	}
+-	IC bool		intersect(const _sphere<T>& S) const
+-	{	
+-		T SumR = R+S.R;
+-		return P.distance_to_sqr(S.P) < SumR*SumR;
+-	}
+-	IC bool		contains(const _vector<T>& PT) const 
+-	{
+-		return P.distance_to_sqr(PT) <= (R*R+EPS_S);
+-	}
+-	
+-	// returns true if this wholly contains the argument sphere
+-	IC bool		contains(const _sphere<T>& S) const	
+-	{
+-		// can't contain a sphere that's bigger than me !
+-		const T RDiff		= R - S.R;
+-		if ( RDiff < 0 )	return false;
+-
+-		return ( P.distance_to_sqr(S.P) <= RDiff*RDiff );
+-	}
+-
+-	// return's volume of sphere
+-	IC T		volume	() const
+-	{
+-		return T( PI_MUL_4 / 3 ) * (R*R*R);
+-	}
+-	void		compute			(const _vector<T> *verts, int count);
+-	void		compute_fast	(const _vector<T> *verts, int count);
+-};
+-
+-namespace
+-{
+-	template <class T> class Miniball;
+-	template <class T> class Basis;
+-	
+-	// Basis
+-	// -----
+-	template <class T>
+-	class Basis 
+-	{
+-		typedef _vector<T>	vec3D;
+-    private:
+-		enum { d = 3 }		eDimensions;
+-		
+-        // data members
+-        int					m, s;			// size and number of support vectors
+-        
+-		vec3D				q0;
+-		
+-        T					z[d+1];
+-        T					f[d+1];
+-        vec3D				v[d+1];
+-        vec3D				a[d+1];
+-        vec3D				c[d+1];
+-        T					sqr_r[d+1];
+-		
+-        vec3D*				current_c;      // vectors to some c[j]
+-        T					current_sqr_r;
+-		
+-        T					sqr (T r) const {return r*r;}
+-    public:
+-        Basis();
+-		
+-        // access
+-        const vec3D*		center			() const;
+-        T					squared_radius	() const;
+-        int                 size			() const;
+-        int                 support_size	() const;
+-        T					excess			(const vec3D& p) const;
+-		
+-        // modification
+-        void                reset			(); // generates empty sphere with m=s=0
+-        bool                push			(const vec3D& p);
+-        void                pop				();
+-	};
+-	
+-	// Miniball
+-	// --------
+-	template <class T>
+-	class Miniball
+-	{
+-		typedef _vector<T>	vec3D;
+-    public:
+-        // types
+-		// use my alloactor so that it doesn't leak forever !
+-		typedef std::list<vec3D>			VectorList;
+-		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
+-		
+-    private:
+-        // data members
+-        VectorList	L;						// STL list keeping the gVectors
+-        Basis<T>    B;						// basis keeping the current ball
+-        It          support_end;			// past-the-end iterator of support set
+-		
+-        // private methods
+-        void		mtf_mb					(It k);
+-        void		pivot_mb				(It k);
+-        void		move_to_front			(It j);
+-        T			max_excess				(It t, It i, It& pivot) const;
+-        T			abs						(T r) const {return (r>0)? r: (-r);}
+-        T			sqr						(T r) const {return r*r;}
+-    public:
+-        // construction
+-        Miniball() {}
+-        void        check_in				(const vec3D& p);
+-        void        build					();
+-		
+-        // access
+-        vec3D      center					() const;
+-        T			squared_radius			() const;
+-        int         num_points				() const;
+-        Cit         points_begin			() const;
+-        Cit         points_end				() const;
+-        int         nr_support_gVectors		() const;
+-        Cit         support_points_begin	() const;
+-        Cit         support_points_end		() const;
+-	};
+-    
+-	// Miniball
+-	// --------
+-	
+-	template <class T>
+-	void Miniball<T>::check_in (const vec3D& p)
+-	{
+-		L.push_back(p);
+-	}
+-	
+-	template <class T>
+-	void Miniball<T>::build ()
+-	{
+-		B.reset();
+-		support_end = L.begin();
+-		
+-		// @@ pivotting or not ?
+-		if ( 1 )
+-			pivot_mb	(L.end());
+-		else
+-			mtf_mb		(L.end());
+-	}
+-	
+-	template <class T>
+-	void Miniball<T>::mtf_mb (It i)
+-	{
+-		support_end = L.begin();
+-		
+-		if ((B.size())== 4) 
+-			return;
+-		
+-		for (It k=L.begin(); k!=i;) 
+-		{
+-			It j=k++;
+-			if (B.excess(*j) > 0) 
+-			{
+-				if (B.push(*j)) 
+-				{
+-					mtf_mb (j);
+-					B.pop();
+-					move_to_front(j);
+-				}
+-			}
+-		}
+-	}
+-	
+-	template <class T>
+-	void Miniball<T>::move_to_front (It j)
+-	{
+-		if (support_end == j)
+-			support_end++;
+-		L.splice (L.begin(), L, j);
+-	}
+-	
+-	
+-	template <class T>
+-	void Miniball<T>::pivot_mb (It i)
+-	{
+-		It t = ++L.begin();
+-		mtf_mb (t);
+-		T max_e =0, old_sqr_r = 0;
+-		do 
+-		{
+-			It pivot = L.begin();
+-			max_e = max_excess (t, i, pivot);
+-			if (max_e > 0) 
+-			{
+-				t = support_end;
+-				if (t==pivot) ++t;
+-				old_sqr_r = B.squared_radius();
+-				B.push (*pivot);
+-				mtf_mb (support_end);
+-				B.pop();
+-				move_to_front (pivot);
+-			}
+-		} while ((max_e > 0) && (B.squared_radius() > old_sqr_r));
+-	}
+-	
+-	template <class T>
+-	T Miniball<T>::max_excess (It t, It i, It& pivot) const
+-	{
+-		const	vec3D* pCenter = B.center();
+-		T				sqr_r	= B.squared_radius();
+-		
+-		T e, max_e = 0;
+-		
+-		for (It k=t; k!=i; ++k)
+-		{
+-			const vec3D & point = (*k);
+-			e = -sqr_r;
+-			
+-			e += point.distance_to_sqr(*pCenter);
+-			
+-			if (e > max_e)
+-			{
+-				max_e = e;
+-				pivot = k;
+-			}
+-		}
+-		
+-		return max_e;
+-	}
+-	
+-	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
+-	{
+-		return *((vec3D *)B.center());
+-	}
+-	
+-	template <class T>
+-	T Miniball<T>::squared_radius () const
+-	{
+-		return B.squared_radius();
+-	}
+-	
+-	template <class T>
+-	int Miniball<T>::num_points () const
+-	{
+-		return L.size();
+-	}
+-	
+-	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
+-	{
+-		return L.begin();
+-	}
+-	
+-	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
+-	{
+-		return L.end();
+-	}
+-	
+-	template <class T>
+-	int Miniball<T>::nr_support_gVectors () const
+-	{
+-		return B.support_size();
+-	}
+-	
+-	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
+-	{
+-		return L.begin();
+-	}
+-	
+-	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
+-	{
+-		return support_end;
+-	}
+-	
+-	
+-	//----------------------------------------------------------------------
+-	// Basis
+-	//---------------------------------------------------------------------
+-	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
+-	{
+-		return current_c;
+-	}
+-	
+-	template <class T>
+-	T Basis<T>::squared_radius() const
+-	{
+-		return current_sqr_r;
+-	}
+-	
+-	template <class T>
+-	int Basis<T>::size() const
+-	{
+-		return m;
+-	}
+-	
+-	template <class T>
+-	int Basis<T>::support_size() const
+-	{
+-		return s;
+-	}
+-	
+-	template <class T>
+-	T Basis<T>::excess (const vec3D& p) const
+-	{
+-		T e = -current_sqr_r;
+-		e += p.distance_to_sqr(*current_c);
+-		return e;
+-	}
+-	
+-	template <class T>
+-	void Basis<T>::reset ()
+-	{
+-		m = s = 0;
+-		// we misuse c[0] for the center of the empty sphere
+-		c[0].set(0,0,0);
+-		current_c = c;
+-		current_sqr_r = -1;
+-	}
+-	
+-	
+-	template <class T>
+-	Basis<T>::Basis ()
+-	{
+-		reset();
+-	}
+-	
+-	
+-	template <class T>
+-	void Basis<T>::pop ()
+-	{
+-		--m;
+-	}
+-	
+-	
+-	template <class T>
+-	bool Basis<T>::push (const vec3D& p)
+-	{
+-		if (m==0)
+-		{
+-			q0 = p;
+-			c[0] = q0;
+-			sqr_r[0] = 0;
+-		}
+-		else
+-		{
+-			int i;
+-			const T eps = 1e-16f;
+-			
+-			// set v_m to Q_m
+-			v[m].sub(p,q0);
+-			
+-			// compute the a_{m,i}, i< m
+-			for (i=1; i<m; ++i)
+-			{
+-				a[m][i] =  v[i].dotproduct(v[m]);
+-				a[m][i] *= (2.f/z[i]);
+-			}
+-			
+-			// update v_m to Q_m-\bar{Q}_m
+-			for (i=1; i<m; ++i)
+-			{
+-				v[m].direct(v[m],v[i],-a[m][i]);
+-			}
+-			
+-			// compute z_m
+-			z[m]=0;
+-			z[m] += v[m].square_magnitude();
+-			z[m]*=2;
+-			
+-			// reject push if z_m too small
+-			if (z[m]<eps*current_sqr_r)
+-			{
+-				return false;
+-			}
+-			
+-			// update c, sqr_r
+-			T e = -sqr_r[m-1];
+-			e += p.distance_to_sqr(c[m-1]);
+-			
+-			f[m]=e/z[m];
+-			
+-			c[m].direct(c[m-1],v[m],f[m]);
+-			
+-			sqr_r[m] = sqr_r[m-1] + e*f[m]/2;
+-		}
+-		
+-		current_c = c+m;
+-		current_sqr_r = sqr_r[m];
+-		s = ++m;
+-		return true;
+-	}
+-	
+-	
+-}; // nameless namespace
+-
+-template <class T>
+-void _sphere<T>::compute(const _vector<T> *verts, int count)
+-{
+-		Miniball<T> mb;
+-		
+-		for(int i=0;i<count;i++)
+-			mb.check_in(verts[i]);
+-		
+-		mb.build	();
+-		
+-		P.set		(mb.center());
+-		R =			( sqrtf( mb.squared_radius() ));
+-}
+-
+-typedef _sphere<float>	Fsphere;
+-typedef _sphere<double> Dsphere;
+-
+-
++#ifndef _F_SPHERE_H_
++#define _F_SPHERE_H_
++
++template <class T>
++struct _sphere {
++	_vector<T>	P;
++	T			R;
++public:
++	IC void		set(const _vector<T> &_P, T _R)		{ P.set(_P); R = _R; }
++	IC void		set(const _sphere<T> &S)			{ P.set(S.P); R=S.R; }
++	IC void		identity()							{ P.set(0,0,0); R=1; }
++
++	// Ray-sphere intersection
++	IC bool		intersect(const _vector<T>& S, const _vector<T>& D)	
++	{
++		_vector<T> Q;	Q.sub(P,S);
++	
++		T c = Q.magnitude	();
++		T v = Q.dotproduct	(D);
++		T d = R*R - (c*c - v*v);
++		return (d > 0);
++	}
++	IC bool		intersect(const _sphere<T>& S) const
++	{	
++		T SumR = R+S.R;
++		return P.distance_to_sqr(S.P) < SumR*SumR;
++	}
++	IC bool		contains(const _vector<T>& PT) const 
++	{
++		return P.distance_to_sqr(PT) <= (R*R+EPS_S);
++	}
++	
++	// returns true if this wholly contains the argument sphere
++	IC bool		contains(const _sphere<T>& S) const	
++	{
++		// can't contain a sphere that's bigger than me !
++		const T RDiff		= R - S.R;
++		if ( RDiff < 0 )	return false;
++
++		return ( P.distance_to_sqr(S.P) <= RDiff*RDiff );
++	}
++
++	// return's volume of sphere
++	IC T		volume	() const
++	{
++		return T( PI_MUL_4 / 3 ) * (R*R*R);
++	}
++	void		compute			(const _vector<T> *verts, int count);
++	void		compute_fast	(const _vector<T> *verts, int count);
++};
++
++namespace
++{
++	template <class T> class Miniball;
++	template <class T> class Basis;
++	
++	// Basis
++	// -----
++	template <class T>
++	class Basis 
++	{
++		typedef _vector<T>	vec3D;
++    private:
++		enum { d = 3 }		eDimensions;
++		
++        // data members
++        int					m, s;			// size and number of support vectors
++        
++		vec3D				q0;
++		
++        T					z[d+1];
++        T					f[d+1];
++        vec3D				v[d+1];
++        vec3D				a[d+1];
++        vec3D				c[d+1];
++        T					sqr_r[d+1];
++		
++        vec3D*				current_c;      // vectors to some c[j]
++        T					current_sqr_r;
++		
++        T					sqr (T r) const {return r*r;}
++    public:
++        Basis();
++		
++        // access
++        const vec3D*		center			() const;
++        T					squared_radius	() const;
++        int                 size			() const;
++        int                 support_size	() const;
++        T					excess			(const vec3D& p) const;
++		
++        // modification
++        void                reset			(); // generates empty sphere with m=s=0
++        bool                push			(const vec3D& p);
++        void                pop				();
++	};
++	
++	// Miniball
++	// --------
++	template <class T>
++	class Miniball
++	{
++		typedef _vector<T>	vec3D;
++    public:
++        // types
++		// use my alloactor so that it doesn't leak forever !
++		typedef std::list<vec3D>			VectorList;
++		
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
++		
++    private:
++        // data members
++        VectorList	L;						// STL list keeping the gVectors
++        Basis<T>    B;						// basis keeping the current ball
++        It          support_end;			// past-the-end iterator of support set
++		
++        // private methods
++        void		mtf_mb					(It k);
++        void		pivot_mb				(It k);
++        void		move_to_front			(It j);
++        T			max_excess				(It t, It i, It& pivot) const;
++        T			abs						(T r) const {return (r>0)? r: (-r);}
++        T			sqr						(T r) const {return r*r;}
++    public:
++        // construction
++        Miniball() {}
++        void        check_in				(const vec3D& p);
++        void        build					();
++		
++        // access
++        vec3D      center					() const;
++        T			squared_radius			() const;
++        int         num_points				() const;
++        Cit         points_begin			() const;
++        Cit         points_end				() const;
++        int         nr_support_gVectors		() const;
++        Cit         support_points_begin	() const;
++        Cit         support_points_end		() const;
++	};
++    
++	// Miniball
++	// --------
++	
++	template <class T>
++	void Miniball<T>::check_in (const vec3D& p)
++	{
++		L.push_back(p);
++	}
++	
++	template <class T>
++	void Miniball<T>::build ()
++	{
++		B.reset();
++		support_end = L.begin();
++		
++		// @@ pivotting or not ?
++		if ( 1 )
++			pivot_mb	(L.end());
++		else
++			mtf_mb		(L.end());
++	}
++	
++	template <class T>
++	void Miniball<T>::mtf_mb (It i)
++	{
++		support_end = L.begin();
++		
++		if ((B.size())== 4) 
++			return;
++		
++		for (It k=L.begin(); k!=i;) 
++		{
++			It j=k++;
++			if (B.excess(*j) > 0) 
++			{
++				if (B.push(*j)) 
++				{
++					mtf_mb (j);
++					B.pop();
++					move_to_front(j);
++				}
++			}
++		}
++	}
++	
++	template <class T>
++	void Miniball<T>::move_to_front (It j)
++	{
++		if (support_end == j)
++			support_end++;
++		L.splice (L.begin(), L, j);
++	}
++	
++	
++	template <class T>
++	void Miniball<T>::pivot_mb (It i)
++	{
++		It t = ++L.begin();
++		mtf_mb (t);
++		T max_e =0, old_sqr_r = 0;
++		do 
++		{
++			It pivot = L.begin();
++			max_e = max_excess (t, i, pivot);
++			if (max_e > 0) 
++			{
++				t = support_end;
++				if (t==pivot) ++t;
++				old_sqr_r = B.squared_radius();
++				B.push (*pivot);
++				mtf_mb (support_end);
++				B.pop();
++				move_to_front (pivot);
++			}
++		} while ((max_e > 0) && (B.squared_radius() > old_sqr_r));
++	}
++	
++	template <class T>
++	T Miniball<T>::max_excess (It t, It i, It& pivot) const
++	{
++		const	vec3D* pCenter = B.center();
++		T				sqr_r	= B.squared_radius();
++		
++		T e, max_e = 0;
++		
++		for (It k=t; k!=i; ++k)
++		{
++			const vec3D & point = (*k);
++			e = -sqr_r;
++			
++			e += point.distance_to_sqr(*pCenter);
++			
++			if (e > max_e)
++			{
++				max_e = e;
++				pivot = k;
++			}
++		}
++		
++		return max_e;
++	}
++	
++	template <class T>
++	typename Miniball<T>::vec3D Miniball<T>::center () const
++	{
++		return *((vec3D *)B.center());
++	}
++	
++	template <class T>
++	T Miniball<T>::squared_radius () const
++	{
++		return B.squared_radius();
++	}
++	
++	template <class T>
++	int Miniball<T>::num_points () const
++	{
++		return L.size();
++	}
++	
++	template <class T>
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
++	{
++		return L.begin();
++	}
++	
++	template <class T>
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
++	{
++		return L.end();
++	}
++	
++	template <class T>
++	int Miniball<T>::nr_support_gVectors () const
++	{
++		return B.support_size();
++	}
++	
++	template <class T>
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	{
++		return L.begin();
++	}
++	
++	template <class T>
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
++	{
++		return support_end;
++	}
++	
++	
++	//----------------------------------------------------------------------
++	// Basis
++	//---------------------------------------------------------------------
++	template <class T>
++	const typename Basis<T>::vec3D* Basis<T>::center () const
++	{
++		return current_c;
++	}
++	
++	template <class T>
++	T Basis<T>::squared_radius() const
++	{
++		return current_sqr_r;
++	}
++	
++	template <class T>
++	int Basis<T>::size() const
++	{
++		return m;
++	}
++	
++	template <class T>
++	int Basis<T>::support_size() const
++	{
++		return s;
++	}
++	
++	template <class T>
++	T Basis<T>::excess (const vec3D& p) const
++	{
++		T e = -current_sqr_r;
++		e += p.distance_to_sqr(*current_c);
++		return e;
++	}
++	
++	template <class T>
++	void Basis<T>::reset ()
++	{
++		m = s = 0;
++		// we misuse c[0] for the center of the empty sphere
++		c[0].set(0,0,0);
++		current_c = c;
++		current_sqr_r = -1;
++	}
++	
++	
++	template <class T>
++	Basis<T>::Basis ()
++	{
++		reset();
++	}
++	
++	
++	template <class T>
++	void Basis<T>::pop ()
++	{
++		--m;
++	}
++	
++	
++	template <class T>
++	bool Basis<T>::push (const vec3D& p)
++	{
++		if (m==0)
++		{
++			q0 = p;
++			c[0] = q0;
++			sqr_r[0] = 0;
++		}
++		else
++		{
++			int i;
++			const T eps = 1e-16f;
++			
++			// set v_m to Q_m
++			v[m].sub(p,q0);
++			
++			// compute the a_{m,i}, i< m
++			for (i=1; i<m; ++i)
++			{
++				a[m][i] =  v[i].dotproduct(v[m]);
++				a[m][i] *= (2.f/z[i]);
++			}
++			
++			// update v_m to Q_m-\bar{Q}_m
++			for (i=1; i<m; ++i)
++			{
++				v[m].direct(v[m],v[i],-a[m][i]);
++			}
++			
++			// compute z_m
++			z[m]=0;
++			z[m] += v[m].square_magnitude();
++			z[m]*=2;
++			
++			// reject push if z_m too small
++			if (z[m]<eps*current_sqr_r)
++			{
++				return false;
++			}
++			
++			// update c, sqr_r
++			T e = -sqr_r[m-1];
++			e += p.distance_to_sqr(c[m-1]);
++			
++			f[m]=e/z[m];
++			
++			c[m].direct(c[m-1],v[m],f[m]);
++			
++			sqr_r[m] = sqr_r[m-1] + e*f[m]/2;
++		}
++		
++		current_c = c+m;
++		current_sqr_r = sqr_r[m];
++		s = ++m;
++		return true;
++	}
++	
++	
++}; // nameless namespace
++
++template <class T>
++void _sphere<T>::compute(const _vector<T> *verts, int count)
++{
++		Miniball<T> mb;
++		
++		for(int i=0;i<count;i++)
++			mb.check_in(verts[i]);
++		
++		mb.build	();
++		
++		P.set		(mb.center());
++		R =			( sqrtf( mb.squared_radius() ));
++}
++
++typedef _sphere<float>	Fsphere;
++typedef _sphere<double> Dsphere;
++
++
+ #endif
+\ No newline at end of file
+diff --git a/xr_3da/ai_space.h b/xr_3da/ai_space.h
+new file mode 100644
+index 0000000..3997b89
+--- /dev/null
++++ b/xr_3da/ai_space.h
+@@ -0,0 +1,16 @@
++// xrb: build 1098 needs CAI_Space, whose sources the VSS archive lacks for this date (the only
++// surviving ai_space.h is from 2004). The museum host renders Blender scenes and never loads AI
++// nodes, so this is a minimal stand-in with the interface the engine of February 2002 calls:
++// no node graph is loaded, every object is "outside" the graph and finds its sector by geometry.
++#pragma once
++#include "xrLevel.h"
++
++class ENGINE_API CAI_Space
++{
++public:
++	void				Load			(LPCSTR /*path*/)			{}
++	void				Render			()							{}
++	int					q_LoadSearch	(const Fvector& /*pos*/)	{ return 0; }
++	DWORD				q_Node			(DWORD id, const Fvector& /*pos*/) { return id; }
++	NodeCompressed*		Node			(DWORD /*id*/)				{ return 0; }
++};
+diff --git a/xr_3da/iq.h b/xr_3da/iq.h
+new file mode 100644
+index 0000000..962f306
+--- /dev/null
++++ b/xr_3da/iq.h
+@@ -0,0 +1,38 @@
++#ifndef _BRAIN_H
++#define _BRAIN_H
++namespace IQ {
++
++// Target class
++enum TCLASS
++{
++	TCLASS_Primary	=0,
++	TCLASS_Secondary=1,
++	TCLASS_Optional	=2
++};
++
++// Main interface (note <*> means 'controlled' )
++struct IQ_Brain 
++{
++	float		EyeFOV;			// <*> field-of-view
++	float		EyeRange;		// <*> smaller - better performance
++
++	Object*		Target;			// <*> selected target or NULL (default)
++	Vector		TargetPoint;	// <*> for directed movements
++	int			TargetGroup;	// group of target
++	float		TargetCost;		// distance to target (only if target valid)
++
++	int			NaviMode;		// <*> Navigation mode
++	float		NaviPrediction;	// <*> 0..1  - coeff. of prediction of target movement
++	float		NaviSpeed;		// <*> speed of movement
++	float		NaviJumpPower;
++	Vector		NaviDir;		// <*> direction of model. Only in NAVI_STAY mode
++
++	float		AuralPerception;// <*> 0..1  - coeff. of aural perception
++
++	// Subclasses
++	IQ_Timer	Timers	[6];
++	IQ_Visible	Visible	[4];	// 4 groups max (primary,secondary,optional)
++};
++
++};
++#endif
+\ No newline at end of file
+diff --git a/xr_3da/occluder.h b/xr_3da/occluder.h
+new file mode 100644
+index 0000000..6332d9e
+--- /dev/null
++++ b/xr_3da/occluder.h
+@@ -0,0 +1,51 @@
++// Occluder.h: interface for the COccluderSystem class.
++//
++// xrb: this header is missing from the VSS archive at build 1098 (the only surviving copy is an
++// older one with another interface). Reconstructed from Occluder.cpp of the same date and from its
++// callers (Portal.cpp, FStaticRender_SceneGraph.cpp); the implementation is the original one.
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_)
++#define AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_
++#pragma once
++
++#include "frustum.h"
++
++class ENGINE_API FBasicVisual;
++class ENGINE_API CStream;
++
++// frustum test masks: [0] = view frustum of the sector, [1..7] = selected occluders
++struct CVisiCache
++{
++	BYTE			cache[8];
++};
++
++struct SOccluder
++{
++	DWORD			id;
++	float			area;
++	CFrustum		F;
++	IC bool operator < (const SOccluder& O) const { return area > O.area; }	// largest first
++};
++
++class ENGINE_API COccluderSystem
++{
++private:
++	CFrustum*					baseF;
++	vector<vector<Fvector> >	occluders;
++	vector<CFrustum>			selected;
++public:
++	void		Load			(CStream* fs);
++	void		Select			(CFrustum& F);
++	IC void		InitCache		(CVisiCache& T)
++	{
++		T.cache[0]	= baseF->getMask();
++		for (DWORD i=0; i<7; i++)	T.cache[i+1] = (i<selected.size())?selected[i].getMask():0;
++	}
++	EFC_Visible	visibleVisual	(CVisiCache& T, FBasicVisual* pVisual);
++	EFC_Visible	visibleSphere	(CVisiCache& T, Fvector &C, float r);
++	EFC_Visible	visibleSphereNC	(Fvector &C, float r);
++	sPoly*		clipPortal		(sPoly& S, sPoly& D);
++};
++
++#endif // !defined(AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_)
+diff --git a/xr_3da/pure.h b/xr_3da/pure.h
+index a8f496a..42a6557 100644
+--- a/xr_3da/pure.h
++++ b/xr_3da/pure.h
+@@ -1,83 +1,83 @@
+-#ifndef _PURE_H_AAA_
+-#define _PURE_H_AAA_
+-
+-// messages
+-#define REG_PRIORITY_LOW		0x11111111ul
+-#define REG_PRIORITY_NORMAL		0x22222222ul
+-#define REG_PRIORITY_HIGH		0x33333333ul
+-#define REG_PRIORITY_CAPTURE	0x7ffffffful
+-#define MAX_REGISTERED_OBJECTS	256
+-
+-typedef void __fastcall RP_FUNC	(void *obj);
+-#define DECLARE_MESSAGE(name)	extern ENGINE_API RP_FUNC rp_##name; class ENGINE_API pure##name { public: virtual void  On##name(void)=0; }
+-
+-DECLARE_MESSAGE(Frame);
+-DECLARE_MESSAGE(Render);
+-DECLARE_MESSAGE(Render2D);
+-DECLARE_MESSAGE(DeviceDestroy);
+-DECLARE_MESSAGE(DeviceCreate);
+-DECLARE_MESSAGE(NetworkMessage);
+-DECLARE_MESSAGE(SoundMove);
+-DECLARE_MESSAGE(AppActivate);
+-DECLARE_MESSAGE(AppDeactivate);
+-DECLARE_MESSAGE(GameStateChange);
+-DECLARE_MESSAGE(CameraChange);
+-
+-//-----------------------------------------------------------------------------
+-struct _REG_INFO {
+-	void*	Object;
+-	int		Prio;
+-	DWORD	Flags;
+-};
+-
+-ENGINE_API extern int	__cdecl	_REG_Compare(const void *, const void *);
+-
+-template <class ENGINE_API T> class ENGINE_API CRegistrator		// the registrator itself
+-{
+-	friend ENGINE_API int	__cdecl	_REG_Compare(const void *, const void *);
+-public:
+-	_REG_INFO	R[MAX_REGISTERED_OBJECTS];
+-	int			Count;
+-
+-	// constructor
+-	CRegistrator()
+-	{ Count = 0; }
+-
+-	//
+-	void Add	(T *obj, int priority=REG_PRIORITY_NORMAL, DWORD flags=0)
+-	{
+-		VERIFY(obj);
+-#ifdef DEBUG
+-		for (int i=0; i<Count; i++) VERIFY(R[i].Object!=(void*)obj);
+-#endif
+-		R[Count].Object	=obj;
+-		R[Count].Prio	=priority;
+-		R[Count].Flags	=flags;
+-		Count++;
+-		VERIFY(Count<MAX_REGISTERED_OBJECTS);
+-		Resort	( );
+-	};
+-	void Remove	(T *obj)
+-	{
+-		for (int i=0; i<Count; i++) {
+-			if (R[i].Object==obj) R[i].Prio = -1;
+-		}
+-		Resort	();
+-	};
+-	void Process(RP_FUNC *f)
+-	{
+-		if (R[0].Prio==REG_PRIORITY_CAPTURE)	f(R[0].Object);
+-		else {
+-			for (int i=0; i<Count; i++)	{
+-				f(R[i].Object);
+-			}
+-		}
+-	};
+-	void Resort	(void)
+-	{
+-		qsort(R,Count,sizeof(_REG_INFO),_REG_Compare);
+-		while ((Count>0) && (R[Count-1].Prio<0)) Count--;
+-	};
+-};
+-
+-#endif
++#ifndef _PURE_H_AAA_
++#define _PURE_H_AAA_
++
++// messages
++#define REG_PRIORITY_LOW		0x11111111ul
++#define REG_PRIORITY_NORMAL		0x22222222ul
++#define REG_PRIORITY_HIGH		0x33333333ul
++#define REG_PRIORITY_CAPTURE	0x7ffffffful
++#define MAX_REGISTERED_OBJECTS	256
++
++typedef void __fastcall RP_FUNC	(void *obj);
++#define DECLARE_MESSAGE(name)	extern ENGINE_API RP_FUNC rp_##name; class ENGINE_API pure##name { public: virtual void  On##name(void)=0; }
++
++DECLARE_MESSAGE(Frame);
++DECLARE_MESSAGE(Render);
++DECLARE_MESSAGE(Render2D);
++DECLARE_MESSAGE(DeviceDestroy);
++DECLARE_MESSAGE(DeviceCreate);
++DECLARE_MESSAGE(NetworkMessage);
++DECLARE_MESSAGE(SoundMove);
++DECLARE_MESSAGE(AppActivate);
++DECLARE_MESSAGE(AppDeactivate);
++DECLARE_MESSAGE(GameStateChange);
++DECLARE_MESSAGE(CameraChange);
++
++//-----------------------------------------------------------------------------
++struct _REG_INFO {
++	void*	Object;
++	int		Prio;
++	DWORD	Flags;
++};
++
++ENGINE_API extern int	__cdecl	_REG_Compare(const void *, const void *);
++
++template <class T> class ENGINE_API CRegistrator		// the registrator itself
++{
++	friend ENGINE_API int	__cdecl	_REG_Compare(const void *, const void *);
++public:
++	_REG_INFO	R[MAX_REGISTERED_OBJECTS];
++	int			Count;
++
++	// constructor
++	CRegistrator()
++	{ Count = 0; }
++
++	//
++	void Add	(T *obj, int priority=REG_PRIORITY_NORMAL, DWORD flags=0)
++	{
++		VERIFY(obj);
++#ifdef DEBUG
++		for (int i=0; i<Count; i++) VERIFY(R[i].Object!=(void*)obj);
++#endif
++		R[Count].Object	=obj;
++		R[Count].Prio	=priority;
++		R[Count].Flags	=flags;
++		Count++;
++		VERIFY(Count<MAX_REGISTERED_OBJECTS);
++		Resort	( );
++	};
++	void Remove	(T *obj)
++	{
++		for (int i=0; i<Count; i++) {
++			if (R[i].Object==obj) R[i].Prio = -1;
++		}
++		Resort	();
++	};
++	void Process(RP_FUNC *f)
++	{
++		if (R[0].Prio==REG_PRIORITY_CAPTURE)	f(R[0].Object);
++		else {
++			for (int i=0; i<Count; i++)	{
++				f(R[i].Object);
++			}
++		}
++	};
++	void Resort	(void)
++	{
++		qsort(R,Count,sizeof(_REG_INFO),_REG_Compare);
++		while ((Count>0) && (R[Count-1].Prio<0)) Count--;
++	};
++};
++
++#endif
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 444e492..a05cb15 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -1,415 +1,416 @@
+-//;******************************************************************************
+-#include "stdafx.h"
+-//;******************************************************************************
+-#pragma warning (disable:4799)
+-//;******************************************************************************
+-// A "magic" type to allow initialization with any type
+-template <class T>
+-union __m64t
+-{
+-    T       t;
+-    __m64   m64;
+-
+-    operator __m64 ()       { return m64; }
+-    operator __m64 () const { return m64; }
+-};
+-
+-// An instantiation for initializing with a pair of integers
+-typedef __m64t<int[2]> __m64i;
+-// An instantiation for initializing with a pair of floats
+-typedef __m64t<float[2]> __m64f;
+-//;******************************************************************************
+-//; Vector (3DNow!) data 
+-//;******************************************************************************
+-static const __m64f  PMOne		=	{ 1.0f		,	-1.0f			};
+-static const __m64f  HalfVal	=	{ 0.5f		,	0.5f			};
+-static const __m64f  HalfMin	=	{ 0.5f		,	-0.5f			};
+-static const __m64f  ones		=	{ 1.0f		,	1.0f			};
+-static const __m64f  twos		=	{ 2.0f		,	2.0f			};
+-static const __m64i izeros      =   { 0,            0               };
+-static const __m64i pinfs       =   { 0x7f800000,   0x7f800000      }; // dword PINH, PINH
+-static const __m64i smh_masks   =   { 0x807fffff,   0x807fffff      }; // dword MASKSMH, MASKSMH
+-static const __m64i sign_mask   =   { 0x7fffffff,   0x7fffffff      };
+-static const __m64i sh_masks    =   { 0x80000000,   0x80000000      }; // dword MASKSH, MASKSH
+-static const __m64i two_126s    =   { 126,          126             };
+-// ; SINCOS specific values
+-static const __m64f mo2s		=	{ -0.5f			,-0.5f			};
+-static const __m64f mo12_6		=	{ -0.0833333333f,-0.166666667f	};	
+-static const __m64f mo30_20		=	{ -0.0333333333f,-0.05f			};
+-static const __m64f mo56_42		=	{ -0.0178571f	,-0.0238095f	};
+-static const __m64i pio4ht      =   { 0xbf490000,   0xb97daa22      };  // approximately -0.000241913 | -0.785156
+-static const __m64i pio4s       =   { 0x3f490fdb,   0x3f490fdb      };  // approximately 0.785398 | 0.785398
+-//;******************************************************************************
+-//; Scalar (single float) data
+-//;******************************************************************************
+-static const __int32 fouropi    =       0x3fa2f983;             // 1.27324f
+-static const __int32 xmax       =       0x46c90fdb;             // 25735.9
+-static const __int32 sgn        =       0x80000000;
+-static const __int32 mabs       =       0x7FFFFFFF;
+-static const __int32 mant       =       0x007FFFFF;
+-static const __int32 expo       =       0x7F800000;
+-static const __int32 one        =       0x3F800000;
+-static const __int32 half       =       0x3F000000;
+-static const __int32 two        =       0x40000000;
+-static const __int32 oob        =       0x00000000;
+-static const __int32 nan        =       0x7fffffff;
+-static const __int32 pnan       =       0x7fc00000;
+-static const __int32 n0         =       0x40A008EF;
+-static const __int32 n1         =       0x3DAA7B3D;
+-static const __int32 d0         =       0x412008EF;
+-static const __int32 qq0        =       0x419D92C8;
+-static const __int32 qq1        =       0x41E6BD60;
+-static const __int32 qq2        =       0x41355DC0;
+-static const __int32 pp0        =       0xC0D21907;
+-static const __int32 pp1        =       0xC0B59883;
+-static const __int32 pp2        =       0xBF52C7EA;
+-static const __int32 bnd        =       0x3F133333;
+-static const __int32 asp0       =       0x3F6A4AA5;
+-static const __int32 asp1       =       0xBF004C2C;
+-static const __int32 asq0       =       0x40AFB829;
+-static const __int32 asq1       =       0xC0AF5123;
+-static const __int32 pio2       =       0x3FC90FDB;
+-static const __int32 npio2      =       0xBFC90FDB;
+-static const __int32 ooln2      =       0x3FB8AA3B;
+-static const __int32 upper      =       0x42B17218;
+-static const __int32 lower      =       0xC2AEAC50;
+-static const __int32 ln2hi      =       0x3F317200;
+-static const __int32 ln2lo      =       0x35BFBE8E;
+-static const __int32 rt2        =       0x3FB504F3;
+-static const __int32 edec       =       0x00800000;
+-static const __int32 bias       =       0x0000007F;
+-static const __int32 c2         =       0x3E18EFE2;
+-static const __int32 c1         =       0x3E4CAF6F;
+-static const __int32 c0         =       0x3EAAAABD;
+-static const __int32 tl2e       =       0x4038AA3B;
+-static const __int32 maxn       =       0xFF7FFFFF;
+-static const __int32 q1         =       0x43BC00B5;
+-static const __int32 p1         =       0x41E77545;
+-static const __int32 q0         =       0x45E451C5;
+-static const __int32 p0         =       0x451E424B;
+-static const __int32 mine       =       0xC2FC0000;
+-static const __int32 maxe       =       0x43000000;
+-static const __int32 max        =       0x7F7FFFFF;
+-static const __int32 rle10      =       0x3ede5bdb;
+-// For alt_acos
+-static const __m64f  a_c7		=	{ 2.838933f,	0.f};
+-static const __m64f  a_c5		=	{-3.853735f,	0.f};
+-static const __m64f  a_c3		=	{ 1.693204f,	0.f};
+-static const __m64f  a_c1		=	{ 0.892399f,	0.f};
+-static const __m64f  a_pi_div_2	=	{ PI_DIV_2 ,	0.f};
+-static const __int64 _msgn_		=	0x8000000080000000;
+-//;******************************************************************************
+-//; Routine:  alt_acos
+-//; Input:    mm0.lo
+-//; Result:   mm0.lo
+-//; Uses:     mm0-mm3
+-//; Comment:
+-//;   Compute acos(x) using MMX and 3DNow! instructions.Scalar version.
+-//;   © by Oles™
+-//;   © by ManOwaR™
+-//;******************************************************************************
+-__declspec(naked)	void alt_acos(void)
+-{	__asm {
+-// ------------------------------------------------------------------
+-	movq		mm3,QWORD PTR [a_c7]		;	mm3 = 0.0 | c7
+-	movq		mm2,QWORD PTR [a_pi_div_2]	;	mm2 = 0.0 | PI_DIV_2
+-	movq		mm1,mm0						;	mm1 = ?.? | x
+-	pfmul		mm1,mm1						;	mm1 = ?.? | x2=x*x
+-	pfmul		mm3,mm1						;	mm3 = ?.? | c7*x2
+-	pfadd		mm3,QWORD PTR [a_c5]		;	mm3 = ?.? | c7*x2+c5
+-	pfmul		mm3,mm1						;	mm3 = ?.? | (c7*x2+c5)*x2
+-	pfadd		mm3,QWORD PTR [a_c3]		;	mm3 = ?.? | (c7*x2+c5)*x2+c3
+-	pfmul		mm3,mm1						;	mm3 = ?.? | ((c7*x2+c5)*x2+c3)*x2
+-	pfadd		mm3,QWORD PTR [a_c1]		;	mm3 = ?.? | ((c7*x2+c5)*x2+c3)*x2+c1
+-	pfmul		mm0,mm3						;	mm0 = ?.? | (((c7*x2+c5)*x2+c3)*x2+c1)*x
+-	pfsub		mm2,mm0						;	mm2 = ?.? | PI_DIV_2 - (((c7*x2+c5)*x2+c3)*x2+c1)*x
+-	movq		mm0,mm2						;	mm0 = ?.? | PI_DIV_2 - (((c7*x2+c5)*x2+c3)*x2+c1)*x
+-	ret
+-// ------------------------------------------------------------------
+-}}
+-//;******************************************************************************
+-//; SINCOSMAC - sin/cos simultaneous computation
+-//; Input:    mm0 - angle in radians
+-//; Output:   mm0 - (sin|cos)
+-//; Uses:     mm0-mm7, eax, ebx, ecx, edx, esi
+-//; Comment:  This macro simultaneously computes sin and cos of the input
+-//;           parameter, and returns the result packed in mm0 as (sin|cos).
+-//;           Ultimately, this routine needs higher precision and a more
+-//;           efficient implementation (less inter-register bank traffic).
+-//;******************************************************************************
+-__declspec (naked) void SINCOSMAC ()
+-{
+-    __asm {
+-        push        ebx
+-        movd        eax,mm0
+-        movq        mm1,mm0
+-        movd        mm3,[mabs]
+-        mov         ebx,eax
+-        mov         edx,eax
+-        pand        mm0,mm3                 //;; m0 = fabs(x)
+-        and         ebx,0x80000000          //;; get sign bit
+-        shr         edx,01fh                //;; edx = (r0 < 0) ? 1: 0
+-        xor         eax,ebx                 //;; eax = fabs (eax)
+-        cmp         eax,[xmax]
+-        movd        mm2,[fouropi]
+-        jl          short x2
+-        movd        mm0,[one]
+-        jmp         ending
+-        ALIGN       16
+-x2:
+-        movq        mm1,mm0
+-        pfmul       mm0,mm2                 //;; mm0 = fabs(x) * 4 / PI
+-        movq        mm3,[pio4ht]
+-        pf2id       mm0,mm0
+-        movq        mm7,[mo56_42]
+-        movd        ecx,mm0
+-        pi2fd       mm0,mm0
+-        mov         esi,ecx
+-        movq        mm6,[mo30_20]
+-        punpckldq   mm0,mm0
+-        movq        mm5,[ones]
+-        pfmul       mm0,mm3
+-        pfadd       mm1,mm0
+-        shr         esi,2
+-        punpckhdq   mm0,mm0
+-        xor         edx,esi
+-        pfadd       mm1,mm0
+-        test        ecx,1
+-        punpckldq   mm1,mm1
+-        jz          short x5
+-        pfsubr      mm1,[pio4s]
+-x5:     movq        mm2,mm5
+-        shl         edx,01fh
+-        punpckldq   mm2,mm1
+-        pfmul       mm1,mm1
+-        mov         esi,ecx
+-        movq        mm4,[mo12_6]
+-        shr         esi,1
+-        pfmul       mm7,mm1
+-        xor         ecx,esi
+-        pfmul       mm6,mm1
+-        shl         esi,01fh
+-        pfadd       mm7,mm5
+-        xor         ebx,esi
+-        pfmul       mm4,mm1
+-        pfmul       mm7,mm6
+-        movq        mm6,[mo2s]
+-        pfadd       mm7,mm5
+-        pfmul       mm6,mm1
+-        pfmul       mm4,mm7
+-        movd        mm0,edx
+-        pfadd       mm4,mm5
+-        punpckldq   mm6,mm5
+-        psrlq       mm5,32
+-        pfmul       mm4,mm6
+-        punpckldq   mm0,mm0
+-        movd        mm1,ebx
+-        pfadd       mm4,mm5
+-        test        ecx,1
+-        pfmul       mm4,mm2
+-        jz          short x7
+-        punpckldq   mm5,mm4
+-        punpckhdq   mm4,mm5
+-x7:     pxor        mm4,mm1
+-        pxor        mm0,mm4
+-
+-ending:
+-        pop ebx
+-        nop
+-        ret
+-    }
+-}
+-//;******************************************************************************
+-//; Routine:  a_acos
+-//; Input:    mm0.lo
+-//; Result:   mm0.lo
+-//; Uses:     mm0-mm7
+-//; Comment:
+-//;   Compute acos(x) using MMX and 3DNow! instructions.Scalar version.
+-//
+-//;   If the input has an exponent of 0xFF, the result of this routine
+-//;   is undefined. If the absolute value of the input is greater than
+-//;   1, a special result is returned (currently this is 0). Results
+-//;   for arguments in [-1, 1] are in [-pi/2, pi/2].
+-//;
+-//;   Let z=abs(x). Then acos(x) can be computed as follows:
+-//;
+-//;    -1 <= x <= -0.575: acos(x) = pi - 2 * asin(sqrt((1-z)/2))
+-//;    -0.575 <= x < 0  : acos(x) = pi/2 + asin(z)
+-//;    0 <= x < 0.575   : acos(x) = pi/2 - asin(z)
+-//;    0.575 <= x <= 1  : acos(x) = 2 * asin(sqrt((1-z)/2))
+-//;
+-//;   asin(z) for 0 <= z <= 0.575 is approximated by a rational minimax
+-//;   approximation.
+-//;
+-//;   Testing shows that this function has an error of less than 3.07
+-//;   single precision ulps.
+-//;
+-//;******************************************************************************
+-__declspec (naked) void a_acos ()
+-{
+-    __asm
+-    {
+-        movd        mm6, [sgn]  //; mask for sign bit
+-        movd        mm7, [mabs] //; mask for absolute value
+-        movd        mm4, [half] //; 0.5
+-        pand        mm6, mm0    //; extract sign bit
+-        movd        mm5, [one]  //; 1.0
+-        pand        mm0, mm7    //; z = abs(x)
+-        movq        mm3, mm0    //; z
+-        pcmpgtd     mm3, mm5    //; z > 1.0 ? 0xFFFFFFFF : 0
+-        movq        mm5, mm0    //; save z
+-        pfmul       mm0, mm4    //; z*0.5
+-        movd        mm2, [bnd]  //; 0.575
+-        pfsubr      mm0, mm4    //; 0.5 - z * 0.5
+-        pfrsqrt     mm7, mm0    //; 1/sqrt((1-z)/2) approx low
+-        movq        mm1, mm7    //; complete
+-        pfmul       mm7, mm7    //;  reciprocal
+-        pcmpgtd     mm2, mm5    //; z < 0.575 ? 0xfffffff : 0
+-        pfrsqit1    mm7, mm0    //;   square root
+-        movd        mm4, [asq1] //; asq1
+-        pfrcpit2    mm7, mm1    //;    computation
+-        pfmul       mm7, mm0    //; sqrt((1-z)/2)
+-        movq        mm0, mm2    //; duplicate mask
+-        pand        mm5, mm2    //; z < 0.575 ? z : 0
+-        pandn       mm0, mm7    //; z < 0.575 ? 0 : sqrt((1-z)/2)
+-        movd        mm7, [asp1] //; asp1
+-        por         mm0, mm5    //; z < 0.575 ? z : sqrt((1-z)/2)
+-        movq        mm1, mm0    //; save z
+-        pfmul       mm0, mm0    //; z^2
+-        movd        mm5, [asp0] //; asp0
+-        pfmul       mm7, mm0    //; asp1 * z^2
+-        pfadd       mm4, mm0    //; z^2 + asq1 
+-        pfadd       mm7, mm5    //; asp1 * z^2 + asp0
+-        movd        mm5, [asq0] //; asq0
+-        pfmul       mm7, mm0    //; (asp1 * z^2 + asp0) * z^2
+-        pfmul       mm0, mm4    //; (z^2 + asq1) * z^2
+-        pfadd       mm0, mm5    //; qx = (z^2 + asq1) * z^2 + asq0
+-        pfmul       mm7, mm1    //; z^3*px = (asp1 * z^2 + asp0) * z^3
+-        pfrcp       mm4, mm0    //; 1/qx approx
+-        pfrcpit1    mm0, mm4    //; 1/qx step 
+-        movd        mm5, [npio2]//; -pi/2
+-        pfrcpit2    mm0, mm4    //; 1/qx final
+-        pfmul       mm0, mm7    //; z^3*px/qx
+-        movq        mm4, mm2    //; z < 0.575 ? 0xfffffff : 0
+-        pandn       mm2, mm5    //; z < 0.575 ? 0 : -pi/2
+-        movd        mm5, [pio2] //; pi/2
+-        movq        mm7, mm4    //; z < 0.575 ? 0xfffffff : 0
+-        pxor        mm2, mm6    //; z < 0.575 ? 0 : (sign ? pi/2 : -pi/2)
+-        pfadd       mm1, mm0    //; r = z + z^3*px/qx
+-        movd        mm0, [oob]  //; special result for out of bound arguments
+-        pfadd       mm2, mm5    //; z < 0.575 ? pi/2 : (sign ? pi : 0)
+-        pslld       mm7, 31     //; z < 0.575 ? 0x80000000 : 0
+-        pandn       mm4, mm1    //; z < 0.575 ? 0 : r
+-        pxor        mm7, mm6    //; ((z < 0.575) != sign) ? 0x80000000 : 0
+-        pfadd       mm1, mm4    //; z < 0.575 ? r : 2*r
+-        pand        mm0, mm3    //; if abs(x) > 1 select special result
+-        por         mm1, mm7    //; ((z < 0.575) != sign) ? -r,-2*r : r,2*r
+-        pfadd       mm2, mm1    //; acos(x)
+-        pandn       mm3, mm2    //; if abs(x) <= 1, select regular result
+-        por         mm0, mm3    //; mux together results
+-        ret
+-    }
+-}
+-//;******************************************************************************
+-//; Routine:  a_asin
+-//; Input:    mm0.lo
+-//; Result:   mm0.lo
+-//; Uses:     mm0-mm7
+-//; Comment:
+-//;   Compute asin(x) using MMX and 3DNow! instructions.Scalar version.
+-//;
+-//;   If the input has an exponent of 0xFF, the result of this routine
+-//;   is undefined. Inputs with an exponent of 0 are treated as true
+-//;   zeroes and return a function value of 0. If the absolute value
+-//;   of the input is greater than 1, a special result is returned
+-//;   (currently this is 0). Results for arguments in [-1, 1] are in
+-//;   [-pi/2, pi/2].
+-//;
+-//;   asin(x)=sign(x)*asin(abs(x)). Let z=abs(x). If z>0.575, asin(z)=
+-//;   pi/2 - 2*asin(sqrt(0.5-0.5*z)). asin(z) for 0 <= z <= 0.575 is
+-//;   is approximated by a rational minimax approximation.
+-//;
+-//;   Testing shows that this function has an error of less than 3.25
+-//;   single precision ulps.
+-//;
+-//;******************************************************************************
+-__declspec (naked) void a_asin ()
+-{
+-    __asm
+-    {
+-        movd        mm6, [sgn]  //; mask for sign bit
+-        movd        mm7, [mabs] //; mask for absolute value
+-        movd        mm4, [half] //; 0.5
+-        pand        mm6, mm0    //; extract sign bit
+-        movd        mm5, [one]  //; 1.0
+-        pand        mm0, mm7    //; z = abs(x)
+-        movq        mm3, mm0    //; z
+-        pcmpgtd     mm3, mm5    //; z > 1.0 ? 0xFFFFFFFF : 0
+-        movq        mm5, mm0    //; save z
+-        pfmul       mm0, mm4    //; z*0.5
+-        movd        mm2, [bnd]  //; 0.575
+-        pfsubr      mm0, mm4    //; 0.5 - z * 0.5
+-        pfrsqrt     mm7, mm0    //; 1/sqrt((1-z)/2) approx
+-        movq        mm1, mm7    //; complete
+-        pfmul       mm7, mm7    //;  reciprocal
+-        pcmpgtd     mm2, mm5    //; z < 0.575 ? 0xfffffff : 0
+-        pfrsqit1    mm7, mm0    //;   square root
+-        movd        mm4, [asq1] //; asq1
+-        pfrcpit2    mm7, mm1    //;    computation
+-        pfmul       mm7, mm0    //; sqrt((1-z)/2)
+-        movq        mm0, mm2    //; duplicate mask
+-        pand        mm5, mm2    //; z < 0.575 ? z : 0
+-        pandn       mm0, mm7    //; z < 0.575 ? 0 : sqrt((1-z)/2)
+-        movd        mm7, [asp1] //; asp1
+-        por         mm0, mm5    //; z < 0.575 ? z : sqrt((1-z)/2)
+-        movq        mm1, mm0    //; save z
+-        pfmul       mm0, mm0    //; z^2
+-        movd        mm5, [asp0] //; asp0
+-        pfmul       mm7, mm0    //; asp1 * z^2
+-        pfadd       mm4, mm0    //; z^2 + asq1 
+-        pfadd       mm7, mm5    //; asp1 * z^2 + asp0
+-        movd        mm5, [asq0] //; asq0
+-        pfmul       mm7, mm0    //; (asp1 * z^2 + asp0) * z^2
+-        pfmul       mm0, mm4    //; (z^2 + asq1) * z^2
+-        pfadd       mm0, mm5    //; qx = (z^2 + asq1) * z^2 + asq0
+-        pfmul       mm7, mm1    //; z^3*px = (asp1 * z^2 + asp0) * z^3
+-        pfrcp       mm4, mm0    //; 1/qx approx
+-        pfrcpit1    mm0, mm4    //; 1/qx step 
+-        pfrcpit2    mm0, mm4    //; 1/qx final
+-        movd        mm4, [pio2] //; pi/2
+-        pfmul       mm7, mm0    //; z^3*px/qx
+-        movd        mm0, [oob]  //; special out-of-bounds result
+-        pfadd       mm1, mm7    //; r = z + z^3*px/qx
+-        movq        mm5, mm1    //; save r
+-        pfadd       mm1, mm1    //; 2*r
+-        pfsubr      mm1, mm4    //; pi/2 - 2*r
+-        pand        mm5, mm2    //; z < 0.575 ? r : 0
+-        pandn       mm2, mm1    //; z < 0.575 ? 0 : pi/2 - 2 * r
+-        pand        mm0, mm3    //; select special result if abs(x) > 1
+-        por         mm2, mm5    //; z < 0.575 ? r : pi/2 - 2 * r
+-        por         mm2, mm6    //; asin(x)=sign(x)*(z < 0.575 ? r : pi/2 - 2 * r)
+-        pandn       mm3, mm2    //; select regular result if abs(x) <= 1
+-        por         mm0, mm3    //; mux results together
+-        ret
+-    }
+-}
+-//;******************************************************************************
+-//; Routine:  a_sin
+-//; Input:    mm0.lo
+-//; Result:   mm0 (sin|sin)
+-//; Uses:     mm0-mm7, eax, ebx, ecx, edx, esi
+-//;******************************************************************************
+-__declspec (naked) void a_sin ()
+-{
+-    __asm
+-    {
+-
+-        call SINCOSMAC          //; mm0 = cos(x) | sin(x)
+-        punpckhdq   mm0,mm0     //; select sin value
+-        ret
+-    }
+-}
+-//;******************************************************************************
+-#pragma warning (default:4799)
+-//;******************************************************************************
++//;******************************************************************************
++#include "stdafx.h"
++//;******************************************************************************
++#pragma warning (disable:4799)
++//;******************************************************************************
++// A "magic" type to allow initialization with any type
++template <class T>
++union __m64t
++{
++    T       t;
++    __m64   m64;
++
++    operator __m64 ()       { return m64; }
++    operator __m64 () const { return m64; }
++};
++
++// An instantiation for initializing with a pair of integers
++typedef __m64t<int[2]> __m64i;
++// An instantiation for initializing with a pair of floats
++typedef __m64t<float[2]> __m64f;
++//;******************************************************************************
++//; Vector (3DNow!) data 
++//;******************************************************************************
++static const __m64f  PMOne		=	{ 1.0f		,	-1.0f			};
++static const __m64f  HalfVal	=	{ 0.5f		,	0.5f			};
++static const __m64f  HalfMin	=	{ 0.5f		,	-0.5f			};
++static const __m64f  ones		=	{ 1.0f		,	1.0f			};
++static const __m64f  twos		=	{ 2.0f		,	2.0f			};
++static const __m64i izeros      =   { 0,            0               };
++static const __m64i pinfs       =   { 0x7f800000,   0x7f800000      }; // dword PINH, PINH
++static const __m64i smh_masks   =   { 0x807fffff,   0x807fffff      }; // dword MASKSMH, MASKSMH
++static const __m64i sign_mask   =   { 0x7fffffff,   0x7fffffff      };
++static const __m64i sh_masks    =   { 0x80000000,   0x80000000      }; // dword MASKSH, MASKSH
++static const __m64i two_126s    =   { 126,          126             };
++// ; SINCOS specific values
++static const __m64f mo2s		=	{ -0.5f			,-0.5f			};
++static const __m64f mo12_6		=	{ -0.0833333333f,-0.166666667f	};	
++static const __m64f mo30_20		=	{ -0.0333333333f,-0.05f			};
++static const __m64f mo56_42		=	{ -0.0178571f	,-0.0238095f	};
++static const __m64i pio4ht      =   { 0xbf490000,   0xb97daa22      };  // approximately -0.000241913 | -0.785156
++static const __m64i pio4s       =   { 0x3f490fdb,   0x3f490fdb      };  // approximately 0.785398 | 0.785398
++//;******************************************************************************
++//; Scalar (single float) data
++//;******************************************************************************
++static const __int32 fouropi    =       0x3fa2f983;             // 1.27324f
++static const __int32 xmax       =       0x46c90fdb;             // 25735.9
++static const __int32 sgn        =       0x80000000;
++static const __int32 mabs       =       0x7FFFFFFF;
++static const __int32 mant       =       0x007FFFFF;
++static const __int32 expo       =       0x7F800000;
++static const __int32 one        =       0x3F800000;
++static const __int32 half       =       0x3F000000;
++static const __int32 two        =       0x40000000;
++static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
++static const __int32 nan        =       0x7fffffff;
++static const __int32 pnan       =       0x7fc00000;
++static const __int32 n0         =       0x40A008EF;
++static const __int32 n1         =       0x3DAA7B3D;
++static const __int32 d0         =       0x412008EF;
++static const __int32 qq0        =       0x419D92C8;
++static const __int32 qq1        =       0x41E6BD60;
++static const __int32 qq2        =       0x41355DC0;
++static const __int32 pp0        =       0xC0D21907;
++static const __int32 pp1        =       0xC0B59883;
++static const __int32 pp2        =       0xBF52C7EA;
++static const __int32 bnd        =       0x3F133333;
++static const __int32 asp0       =       0x3F6A4AA5;
++static const __int32 asp1       =       0xBF004C2C;
++static const __int32 asq0       =       0x40AFB829;
++static const __int32 asq1       =       0xC0AF5123;
++static const __int32 pio2       =       0x3FC90FDB;
++static const __int32 npio2      =       0xBFC90FDB;
++static const __int32 ooln2      =       0x3FB8AA3B;
++static const __int32 upper      =       0x42B17218;
++static const __int32 lower      =       0xC2AEAC50;
++static const __int32 ln2hi      =       0x3F317200;
++static const __int32 ln2lo      =       0x35BFBE8E;
++static const __int32 rt2        =       0x3FB504F3;
++static const __int32 edec       =       0x00800000;
++static const __int32 bias       =       0x0000007F;
++static const __int32 c2         =       0x3E18EFE2;
++static const __int32 c1         =       0x3E4CAF6F;
++static const __int32 c0         =       0x3EAAAABD;
++static const __int32 tl2e       =       0x4038AA3B;
++static const __int32 maxn       =       0xFF7FFFFF;
++static const __int32 q1         =       0x43BC00B5;
++static const __int32 p1         =       0x41E77545;
++static const __int32 q0         =       0x45E451C5;
++static const __int32 p0         =       0x451E424B;
++static const __int32 mine       =       0xC2FC0000;
++static const __int32 maxe       =       0x43000000;
++static const __int32 max        =       0x7F7FFFFF;
++static const __int32 rle10      =       0x3ede5bdb;
++// For alt_acos
++static const __m64f  a_c7		=	{ 2.838933f,	0.f};
++static const __m64f  a_c5		=	{-3.853735f,	0.f};
++static const __m64f  a_c3		=	{ 1.693204f,	0.f};
++static const __m64f  a_c1		=	{ 0.892399f,	0.f};
++static const __m64f  a_pi_div_2	=	{ PI_DIV_2 ,	0.f};
++static const __int64 _msgn_		=	0x8000000080000000;
++//;******************************************************************************
++//; Routine:  alt_acos
++//; Input:    mm0.lo
++//; Result:   mm0.lo
++//; Uses:     mm0-mm3
++//; Comment:
++//;   Compute acos(x) using MMX and 3DNow! instructions.Scalar version.
++//;   © by Oles™
++//;   © by ManOwaR™
++//;******************************************************************************
++__declspec(naked)	void alt_acos(void)
++{	__asm {
++// ------------------------------------------------------------------
++	movq		mm3,QWORD PTR [a_c7]		;	mm3 = 0.0 | c7
++	movq		mm2,QWORD PTR [a_pi_div_2]	;	mm2 = 0.0 | PI_DIV_2
++	movq		mm1,mm0						;	mm1 = ?.? | x
++	pfmul		mm1,mm1						;	mm1 = ?.? | x2=x*x
++	pfmul		mm3,mm1						;	mm3 = ?.? | c7*x2
++	pfadd		mm3,QWORD PTR [a_c5]		;	mm3 = ?.? | c7*x2+c5
++	pfmul		mm3,mm1						;	mm3 = ?.? | (c7*x2+c5)*x2
++	pfadd		mm3,QWORD PTR [a_c3]		;	mm3 = ?.? | (c7*x2+c5)*x2+c3
++	pfmul		mm3,mm1						;	mm3 = ?.? | ((c7*x2+c5)*x2+c3)*x2
++	pfadd		mm3,QWORD PTR [a_c1]		;	mm3 = ?.? | ((c7*x2+c5)*x2+c3)*x2+c1
++	pfmul		mm0,mm3						;	mm0 = ?.? | (((c7*x2+c5)*x2+c3)*x2+c1)*x
++	pfsub		mm2,mm0						;	mm2 = ?.? | PI_DIV_2 - (((c7*x2+c5)*x2+c3)*x2+c1)*x
++	movq		mm0,mm2						;	mm0 = ?.? | PI_DIV_2 - (((c7*x2+c5)*x2+c3)*x2+c1)*x
++	ret
++// ------------------------------------------------------------------
++}}
++//;******************************************************************************
++//; SINCOSMAC - sin/cos simultaneous computation
++//; Input:    mm0 - angle in radians
++//; Output:   mm0 - (sin|cos)
++//; Uses:     mm0-mm7, eax, ebx, ecx, edx, esi
++//; Comment:  This macro simultaneously computes sin and cos of the input
++//;           parameter, and returns the result packed in mm0 as (sin|cos).
++//;           Ultimately, this routine needs higher precision and a more
++//;           efficient implementation (less inter-register bank traffic).
++//;******************************************************************************
++__declspec (naked) void SINCOSMAC ()
++{
++    __asm {
++        push        ebx
++        movd        eax,mm0
++        movq        mm1,mm0
++        movd        mm3,[mabs]
++        mov         ebx,eax
++        mov         edx,eax
++        pand        mm0,mm3                 //;; m0 = fabs(x)
++        and         ebx,0x80000000          //;; get sign bit
++        shr         edx,01fh                //;; edx = (r0 < 0) ? 1: 0
++        xor         eax,ebx                 //;; eax = fabs (eax)
++        cmp         eax,[xmax]
++        movd        mm2,[fouropi]
++        jl          short x2
++        movd        mm0,[one]
++        jmp         ending
++        ALIGN       16
++x2:
++        movq        mm1,mm0
++        pfmul       mm0,mm2                 //;; mm0 = fabs(x) * 4 / PI
++        movq        mm3,[pio4ht]
++        pf2id       mm0,mm0
++        movq        mm7,[mo56_42]
++        movd        ecx,mm0
++        pi2fd       mm0,mm0
++        mov         esi,ecx
++        movq        mm6,[mo30_20]
++        punpckldq   mm0,mm0
++        movq        mm5,[ones]
++        pfmul       mm0,mm3
++        pfadd       mm1,mm0
++        shr         esi,2
++        punpckhdq   mm0,mm0
++        xor         edx,esi
++        pfadd       mm1,mm0
++        test        ecx,1
++        punpckldq   mm1,mm1
++        jz          short x5
++        pfsubr      mm1,[pio4s]
++x5:     movq        mm2,mm5
++        shl         edx,01fh
++        punpckldq   mm2,mm1
++        pfmul       mm1,mm1
++        mov         esi,ecx
++        movq        mm4,[mo12_6]
++        shr         esi,1
++        pfmul       mm7,mm1
++        xor         ecx,esi
++        pfmul       mm6,mm1
++        shl         esi,01fh
++        pfadd       mm7,mm5
++        xor         ebx,esi
++        pfmul       mm4,mm1
++        pfmul       mm7,mm6
++        movq        mm6,[mo2s]
++        pfadd       mm7,mm5
++        pfmul       mm6,mm1
++        pfmul       mm4,mm7
++        movd        mm0,edx
++        pfadd       mm4,mm5
++        punpckldq   mm6,mm5
++        psrlq       mm5,32
++        pfmul       mm4,mm6
++        punpckldq   mm0,mm0
++        movd        mm1,ebx
++        pfadd       mm4,mm5
++        test        ecx,1
++        pfmul       mm4,mm2
++        jz          short x7
++        punpckldq   mm5,mm4
++        punpckhdq   mm4,mm5
++x7:     pxor        mm4,mm1
++        pxor        mm0,mm4
++
++ending:
++        pop ebx
++        nop
++        ret
++    }
++}
++//;******************************************************************************
++//; Routine:  a_acos
++//; Input:    mm0.lo
++//; Result:   mm0.lo
++//; Uses:     mm0-mm7
++//; Comment:
++//;   Compute acos(x) using MMX and 3DNow! instructions.Scalar version.
++//
++//;   If the input has an exponent of 0xFF, the result of this routine
++//;   is undefined. If the absolute value of the input is greater than
++//;   1, a special result is returned (currently this is 0). Results
++//;   for arguments in [-1, 1] are in [-pi/2, pi/2].
++//;
++//;   Let z=abs(x). Then acos(x) can be computed as follows:
++//;
++//;    -1 <= x <= -0.575: acos(x) = pi - 2 * asin(sqrt((1-z)/2))
++//;    -0.575 <= x < 0  : acos(x) = pi/2 + asin(z)
++//;    0 <= x < 0.575   : acos(x) = pi/2 - asin(z)
++//;    0.575 <= x <= 1  : acos(x) = 2 * asin(sqrt((1-z)/2))
++//;
++//;   asin(z) for 0 <= z <= 0.575 is approximated by a rational minimax
++//;   approximation.
++//;
++//;   Testing shows that this function has an error of less than 3.07
++//;   single precision ulps.
++//;
++//;******************************************************************************
++__declspec (naked) void a_acos ()
++{
++    __asm
++    {
++        movd        mm6, [sgn]  //; mask for sign bit
++        movd        mm7, [mabs] //; mask for absolute value
++        movd        mm4, [half] //; 0.5
++        pand        mm6, mm0    //; extract sign bit
++        movd        mm5, [one]  //; 1.0
++        pand        mm0, mm7    //; z = abs(x)
++        movq        mm3, mm0    //; z
++        pcmpgtd     mm3, mm5    //; z > 1.0 ? 0xFFFFFFFF : 0
++        movq        mm5, mm0    //; save z
++        pfmul       mm0, mm4    //; z*0.5
++        movd        mm2, [bnd]  //; 0.575
++        pfsubr      mm0, mm4    //; 0.5 - z * 0.5
++        pfrsqrt     mm7, mm0    //; 1/sqrt((1-z)/2) approx low
++        movq        mm1, mm7    //; complete
++        pfmul       mm7, mm7    //;  reciprocal
++        pcmpgtd     mm2, mm5    //; z < 0.575 ? 0xfffffff : 0
++        pfrsqit1    mm7, mm0    //;   square root
++        movd        mm4, [asq1] //; asq1
++        pfrcpit2    mm7, mm1    //;    computation
++        pfmul       mm7, mm0    //; sqrt((1-z)/2)
++        movq        mm0, mm2    //; duplicate mask
++        pand        mm5, mm2    //; z < 0.575 ? z : 0
++        pandn       mm0, mm7    //; z < 0.575 ? 0 : sqrt((1-z)/2)
++        movd        mm7, [asp1] //; asp1
++        por         mm0, mm5    //; z < 0.575 ? z : sqrt((1-z)/2)
++        movq        mm1, mm0    //; save z
++        pfmul       mm0, mm0    //; z^2
++        movd        mm5, [asp0] //; asp0
++        pfmul       mm7, mm0    //; asp1 * z^2
++        pfadd       mm4, mm0    //; z^2 + asq1 
++        pfadd       mm7, mm5    //; asp1 * z^2 + asp0
++        movd        mm5, [asq0] //; asq0
++        pfmul       mm7, mm0    //; (asp1 * z^2 + asp0) * z^2
++        pfmul       mm0, mm4    //; (z^2 + asq1) * z^2
++        pfadd       mm0, mm5    //; qx = (z^2 + asq1) * z^2 + asq0
++        pfmul       mm7, mm1    //; z^3*px = (asp1 * z^2 + asp0) * z^3
++        pfrcp       mm4, mm0    //; 1/qx approx
++        pfrcpit1    mm0, mm4    //; 1/qx step 
++        movd        mm5, [npio2]//; -pi/2
++        pfrcpit2    mm0, mm4    //; 1/qx final
++        pfmul       mm0, mm7    //; z^3*px/qx
++        movq        mm4, mm2    //; z < 0.575 ? 0xfffffff : 0
++        pandn       mm2, mm5    //; z < 0.575 ? 0 : -pi/2
++        movd        mm5, [pio2] //; pi/2
++        movq        mm7, mm4    //; z < 0.575 ? 0xfffffff : 0
++        pxor        mm2, mm6    //; z < 0.575 ? 0 : (sign ? pi/2 : -pi/2)
++        pfadd       mm1, mm0    //; r = z + z^3*px/qx
++        movd        mm0, [oob]  //; special result for out of bound arguments
++        pfadd       mm2, mm5    //; z < 0.575 ? pi/2 : (sign ? pi : 0)
++        pslld       mm7, 31     //; z < 0.575 ? 0x80000000 : 0
++        pandn       mm4, mm1    //; z < 0.575 ? 0 : r
++        pxor        mm7, mm6    //; ((z < 0.575) != sign) ? 0x80000000 : 0
++        pfadd       mm1, mm4    //; z < 0.575 ? r : 2*r
++        pand        mm0, mm3    //; if abs(x) > 1 select special result
++        por         mm1, mm7    //; ((z < 0.575) != sign) ? -r,-2*r : r,2*r
++        pfadd       mm2, mm1    //; acos(x)
++        pandn       mm3, mm2    //; if abs(x) <= 1, select regular result
++        por         mm0, mm3    //; mux together results
++        ret
++    }
++}
++//;******************************************************************************
++//; Routine:  a_asin
++//; Input:    mm0.lo
++//; Result:   mm0.lo
++//; Uses:     mm0-mm7
++//; Comment:
++//;   Compute asin(x) using MMX and 3DNow! instructions.Scalar version.
++//;
++//;   If the input has an exponent of 0xFF, the result of this routine
++//;   is undefined. Inputs with an exponent of 0 are treated as true
++//;   zeroes and return a function value of 0. If the absolute value
++//;   of the input is greater than 1, a special result is returned
++//;   (currently this is 0). Results for arguments in [-1, 1] are in
++//;   [-pi/2, pi/2].
++//;
++//;   asin(x)=sign(x)*asin(abs(x)). Let z=abs(x). If z>0.575, asin(z)=
++//;   pi/2 - 2*asin(sqrt(0.5-0.5*z)). asin(z) for 0 <= z <= 0.575 is
++//;   is approximated by a rational minimax approximation.
++//;
++//;   Testing shows that this function has an error of less than 3.25
++//;   single precision ulps.
++//;
++//;******************************************************************************
++__declspec (naked) void a_asin ()
++{
++    __asm
++    {
++        movd        mm6, [sgn]  //; mask for sign bit
++        movd        mm7, [mabs] //; mask for absolute value
++        movd        mm4, [half] //; 0.5
++        pand        mm6, mm0    //; extract sign bit
++        movd        mm5, [one]  //; 1.0
++        pand        mm0, mm7    //; z = abs(x)
++        movq        mm3, mm0    //; z
++        pcmpgtd     mm3, mm5    //; z > 1.0 ? 0xFFFFFFFF : 0
++        movq        mm5, mm0    //; save z
++        pfmul       mm0, mm4    //; z*0.5
++        movd        mm2, [bnd]  //; 0.575
++        pfsubr      mm0, mm4    //; 0.5 - z * 0.5
++        pfrsqrt     mm7, mm0    //; 1/sqrt((1-z)/2) approx
++        movq        mm1, mm7    //; complete
++        pfmul       mm7, mm7    //;  reciprocal
++        pcmpgtd     mm2, mm5    //; z < 0.575 ? 0xfffffff : 0
++        pfrsqit1    mm7, mm0    //;   square root
++        movd        mm4, [asq1] //; asq1
++        pfrcpit2    mm7, mm1    //;    computation
++        pfmul       mm7, mm0    //; sqrt((1-z)/2)
++        movq        mm0, mm2    //; duplicate mask
++        pand        mm5, mm2    //; z < 0.575 ? z : 0
++        pandn       mm0, mm7    //; z < 0.575 ? 0 : sqrt((1-z)/2)
++        movd        mm7, [asp1] //; asp1
++        por         mm0, mm5    //; z < 0.575 ? z : sqrt((1-z)/2)
++        movq        mm1, mm0    //; save z
++        pfmul       mm0, mm0    //; z^2
++        movd        mm5, [asp0] //; asp0
++        pfmul       mm7, mm0    //; asp1 * z^2
++        pfadd       mm4, mm0    //; z^2 + asq1 
++        pfadd       mm7, mm5    //; asp1 * z^2 + asp0
++        movd        mm5, [asq0] //; asq0
++        pfmul       mm7, mm0    //; (asp1 * z^2 + asp0) * z^2
++        pfmul       mm0, mm4    //; (z^2 + asq1) * z^2
++        pfadd       mm0, mm5    //; qx = (z^2 + asq1) * z^2 + asq0
++        pfmul       mm7, mm1    //; z^3*px = (asp1 * z^2 + asp0) * z^3
++        pfrcp       mm4, mm0    //; 1/qx approx
++        pfrcpit1    mm0, mm4    //; 1/qx step 
++        pfrcpit2    mm0, mm4    //; 1/qx final
++        movd        mm4, [pio2] //; pi/2
++        pfmul       mm7, mm0    //; z^3*px/qx
++        movd        mm0, [oob]  //; special out-of-bounds result
++        pfadd       mm1, mm7    //; r = z + z^3*px/qx
++        movq        mm5, mm1    //; save r
++        pfadd       mm1, mm1    //; 2*r
++        pfsubr      mm1, mm4    //; pi/2 - 2*r
++        pand        mm5, mm2    //; z < 0.575 ? r : 0
++        pandn       mm2, mm1    //; z < 0.575 ? 0 : pi/2 - 2 * r
++        pand        mm0, mm3    //; select special result if abs(x) > 1
++        por         mm2, mm5    //; z < 0.575 ? r : pi/2 - 2 * r
++        por         mm2, mm6    //; asin(x)=sign(x)*(z < 0.575 ? r : pi/2 - 2 * r)
++        pandn       mm3, mm2    //; select regular result if abs(x) <= 1
++        por         mm0, mm3    //; mux results together
++        ret
++    }
++}
++//;******************************************************************************
++//; Routine:  a_sin
++//; Input:    mm0.lo
++//; Result:   mm0 (sin|sin)
++//; Uses:     mm0-mm7, eax, ebx, ecx, edx, esi
++//;******************************************************************************
++__declspec (naked) void a_sin ()
++{
++    __asm
++    {
++
++        call SINCOSMAC          //; mm0 = cos(x) | sin(x)
++        punpckhdq   mm0,mm0     //; select sin value
++        ret
++    }
++}
++//;******************************************************************************
++#pragma warning (default:4799)
++//;******************************************************************************
+diff --git a/xr_3da/xrShaderLib.cpp b/xr_3da/xrShaderLib.cpp
+new file mode 100644
+index 0000000..68ebb39
+--- /dev/null
++++ b/xr_3da/xrShaderLib.cpp
+@@ -0,0 +1,63 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++// #include "xrShaderDef.h"
++
++static CLASS_ID signature = MK_CLSID('R','E','D','A','H','S','r','x');
++
++IC bool sort_pred(const SH_ShaderDef& A, const SH_ShaderDef& B)
++{	return strcmp(A.cName,B.cName)<0; }
++
++void shLibrary_Sort(std::vector<SH_ShaderDef> &LIB)
++{
++	std::sort(LIB.begin(),LIB.end(),sort_pred);
++}
++
++DWORD	shLibrary_GetCount	(const char *Name)
++{
++	CLASS_ID	sign; DWORD count;
++	int hload = _open(Name,O_BINARY|O_RDONLY);
++	_read	(hload,&sign,8	);
++	_read	(hload,&count,4	);
++	R_ASSERT(sign==signature);
++	_close	(hload);
++	return count;
++}
++void shLibrary_Load(const char *Name, std::vector<SH_ShaderDef> &LIB)
++{
++	LIB.clear	();
++	CLASS_ID	sign; DWORD count;
++	int hload = _open(Name,O_BINARY|O_RDONLY);
++	_read	(hload,&sign,8	);
++	_read	(hload,&count,4	);
++	R_ASSERT(sign==signature);
++	void* ptr = 0;
++	_readLZ (hload,ptr,filelength(hload)-8);
++	_close	(hload);
++
++	if (ptr) {
++		LIB.resize	(count);
++		CopyMemory	(LIB.begin(),ptr,count*sizeof(SH_ShaderDef));
++		free		(ptr);
++	}
++}
++
++void shLibrary_Save(const char *Name, std::vector<SH_ShaderDef> &LIB)
++{
++	DWORD count = LIB.size();
++	if (count) shLibrary_Sort(LIB);
++
++	int hsave = _open(Name,O_BINARY|O_CREAT|O_WRONLY|O_TRUNC,S_IREAD|S_IWRITE);
++	_write	(hsave,&signature,8);
++	_write	(hsave,&count,4);
++	_writeLZ(hsave,LIB.begin(),count*sizeof(SH_ShaderDef));
++	_close	(hsave);
++}
++
++int	shLibrary_Find(const char* Name, std::vector<SH_ShaderDef> &LIB)
++{
++	SH_ShaderDef	D; strcpy(D.cName,Name);
++	SH_ShaderDef*	P = std::lower_bound(LIB.begin(),LIB.end(),D,sort_pred);
++	if ((P!=LIB.end()) && (0==strcmp(P->cName,Name)) ) return P-LIB.begin();
++	return -1;
++}
+diff --git a/xr_3da/xrShaderLib.h b/xr_3da/xrShaderLib.h
+new file mode 100644
+index 0000000..c251c39
+--- /dev/null
++++ b/xr_3da/xrShaderLib.h
+@@ -0,0 +1,9 @@
++#pragma once
++
++#include "xrShaderDef.h"
++
++void	shLibrary_Sort		(std::vector<SH_ShaderDef> &LIB);
++DWORD	shLibrary_GetCount	(const char *Name);
++void	shLibrary_Load		(const char *Name, std::vector<SH_ShaderDef> &LIB);
++void	shLibrary_Save		(const char *Name, std::vector<SH_ShaderDef> &LIB);
++int		shLibrary_Find		(const char* Name, std::vector<SH_ShaderDef> &LIB);
+diff --git a/xr_3da/xrShaderTypes.h b/xr_3da/xrShaderTypes.h
+new file mode 100644
+index 0000000..0164c50
+--- /dev/null
++++ b/xr_3da/xrShaderTypes.h
+@@ -0,0 +1,16 @@
++#pragma once
++
++#include "fixedvector.h"
++
++const DWORD			sh_STAGE_MAX	= 4;
++const DWORD			sh_PASS_MAX		= 8;
++
++typedef char		sh_name			[64];
++
++class ENGINE_API	CTexture;
++class ENGINE_API	CXRShader;
++
++typedef svector<sh_name,sh_STAGE_MAX*sh_PASS_MAX>	tex_names;
++typedef svector<CTexture*,sh_STAGE_MAX>				tex_vector;
++typedef svector<tex_vector,sh_PASS_MAX>				tex_handles;
++
+diff --git a/xr_3da/xr_func.cpp b/xr_3da/xr_func.cpp
+new file mode 100644
+index 0000000..8daf275
+--- /dev/null
++++ b/xr_3da/xr_func.cpp
+@@ -0,0 +1,69 @@
++#include "stdafx.h"
++#include "xr_func.h"
++
++//----------------------------------------------------------------------
++// Function	:
++// Purpose	:
++//----------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest)
++{
++	strcpy						(dest, name);
++    char						*sTmpName = dest;
++
++    // Find the extension
++    while((sTmpName[0] != '.') && sTmpName[0] )	sTmpName ++;
++    strcpy						(sTmpName, ext);
++	return						dest;
++}
++
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name )
++{
++	strcpy						( name, full );
++	char *ext					= name;
++    // Find the extension
++    while((*ext != '.') && *ext )	ext++;
++	*ext						= 0;
++	return						name;
++}
++/*
++LPSTR							_GetFileExt				( LPCSTR name, LPSTR ext )
++{
++	char *temp;
++	ext[0]						= 0;
++    if (temp = _tcsrchr(name, _T('.'))) strcpy			( ext, temp );
++	return						temp;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta()
++// Purpose	:	Returns angle between vectors (gradus)
++// Note		:	vectors must be normalized
++//----------------------------------------------------------------------
++float   						_GetTheta( Fvector* vector1, Fvector* vector2 )
++{
++	float   					angle					= 0;
++	float   					vector_dest				= VECTOR_RANGE(vector1, vector2);
++
++//	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++
++	return angle;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta2()
++// Purpose	:	Returns angle between vectors (gradus)
++//----------------------------------------------------------------------
++float   						_GetThetaCos( Fvector* v1, Fvector* v2 )
++{
++	float   					angle					= 0;
++	float   					cosa					= 0;
++
++	cosa	=	v1->dotproduct(*v2)/			//(v1->x*v2->x + v1->y*v2->y + v1->z*v2->z) /
++				(v1->magnitude() * v2->magnitude());		//D3DVAL(sqrt((SQR(v1->x) + SQR(v1->y) + SQR(v1->z))*(SQR(v2->x) + SQR(v2->y) + SQR(v2->z))));
++
++	angle						= -cosa;
++
++	return angle;
++}
++*/
+diff --git a/xr_3da/xr_func.h b/xr_3da/xr_func.h
+new file mode 100644
+index 0000000..c9ab98d
+--- /dev/null
++++ b/xr_3da/xr_func.h
+@@ -0,0 +1,38 @@
++#ifndef __XR_FUNC_H__
++#define __XR_FUNC_H__
++
++// xrb: xr_3da/xr_func.h is missing from the VSS archive at build 1098. Reconstructed from the shared
++// copy of the same date (Editor/Edit/xr_func.h: strconcat, strext), the signatures of the surviving
++// xr_func.cpp (const names) and normalize_angle, used by NET_utils.h and defined nowhere in the tree
++// (body as in the later engine's angle_normalize: angle into [0, 2*PI)).
++
++//-----------------------------------------------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest );
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name );
++
++// dest = S1+S2
++IC char*						strconcat				( char* dest, const char* S1, const char* S2)
++{	return strcat(strcpy(dest,S1),S2); }
++
++// dest = S1+S2+S3
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3)
++{	return strcat(strcat(strcpy(dest,S1),S2),S3); }
++
++// dest = S1+S2+S3+S4
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3, const char* S4)
++{	return strcat(strcat(strcat(strcpy(dest,S1),S2),S3),S4); }
++
++// return pointer to ".ext"
++IC char*						strext					( const char* S )
++{	return strchr(const_cast<char*> (S),'.'); }
++
++IC float						normalize_angle			( float a )
++{
++	float	div		= a/6.2831853f;
++	int		rnd		= (div>0)?int(floorf(div)):int(ceilf(div));
++	float	frac	= div-rnd;
++	if (frac<0)		frac += 1.f;
++	return	frac*6.2831853f;
++}
++
++#endif //__XR_FUNC_H__
+diff --git a/xr_3da/xr_mac.h b/xr_3da/xr_mac.h
+new file mode 100644
+index 0000000..3f3474a
+--- /dev/null
++++ b/xr_3da/xr_mac.h
+@@ -0,0 +1,8 @@
++#ifndef __XR_MAC_H__
++#define __XR_MAC_H__
++
++//ìàêðîñû
++
++// MACROS
++
++#endif //__XR_MAC_H__
