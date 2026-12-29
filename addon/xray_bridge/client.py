@@ -235,10 +235,11 @@ class XrbClient:
     def hello(self):
         return self.request("hello", client="xray_bridge", proto=0)
 
-    def frame(self, w, h, settle=1, gamma=True, linear=True, timeout=30.0):
+    def frame(self, w, h, settle=1, gamma=True, linear=True, timeout=30.0, paths=0):
         """Запросить кадр; вернуть (w, h, memoryview float32, ответ)."""
+        extra = {"paths": int(paths)} if paths else {}          # трассировка пути: снимок после стольких путей на пиксель
         r = self.request("frame", w=int(w), h=int(h), settle=int(settle), gamma=1 if gamma else 0,
-                         linear=1 if linear else 0, timeout=timeout)
+                         linear=1 if linear else 0, timeout=timeout, **extra)
         fw, fh, mv = self.frames.view(r["shm"], int(r["buf"]))
         return fw, fh, mv, r
 

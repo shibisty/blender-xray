@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Музей X-Ray: файлы xrEngine, которые нельзя склеивать с соседями в unity-сборке. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Remove="world\SceneFilm.cpp" />
+    <ClCompile Include="world\SceneFilm.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+  </ItemGroup>
+</Project>

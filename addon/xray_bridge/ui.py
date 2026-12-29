@@ -5,7 +5,7 @@ import os
 import bpy
 
 from . import engine, i18n, prefs, props
-from .session import RENDERERS, Session
+from .session import PATH_TRACED, RENDERERS, Session
 
 
 def _gamedata(context):
@@ -184,7 +184,10 @@ class XRB_PT_render(bpy.types.Panel):
         col.prop(s, "viewport_scale")
         col.prop(s, "gamma")
         col.prop(s, "settle_viewport")
-        col.prop(s, "settle_final")
+        if s.profile in PATH_TRACED:
+            col.prop(s, "path_samples")
+        else:
+            col.prop(s, "settle_final")
         vs = context.scene.view_settings
         if vs.view_transform != "Standard" or vs.look != "None" or vs.exposure != 0.0 or vs.gamma != 1.0:
             box = col.box()
@@ -307,6 +310,9 @@ class XRB_PT_hemi(bpy.types.Panel):
         s = context.scene.xrb
         lay = self.layout
         lay.use_property_split = True
+        if s.profile in PATH_TRACED:
+            lay.label(text=i18n.tr("Not needed: this renderer traces the sky light itself"), icon="INFO")
+            return
         if s.stage != "SCENE":
             lay.label(text=i18n.tr("Only for the Blender scene stage"), icon="INFO")
             return

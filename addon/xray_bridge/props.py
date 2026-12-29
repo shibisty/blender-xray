@@ -97,6 +97,7 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("ogsr-soc", "OGSR (SoC)", "OGSR Engine (x64) on Shadow of Chernobyl data, DX11"),
                ("ogsr-cop", "OGSR (CoP)", "OGSR Engine (x64) on Call of Pripyat data, DX11"),
                ("monolith", "X-Ray Monolith (Anomaly)", "X-Ray Monolith (x64), the S.T.A.L.K.E.R. Anomaly 1.5.3 engine, DX11"),
+               ("funnystalker", "funnystalker (path tracing)", "xray-1.7 with RendererNG (x64) on Call of Pripyat data, path tracing, DX12"),
                ("olr-3.0", "OLR", "Oblivion Lost Remake engine (X-Ray 1.0 mod), DX9"),
                ("xray-2.0", "X-Ray 2.0", "S.T.A.L.K.E.R. 2 prototype engine (2011), DX11")],
         default="soc-1.0", update=_on_change)
@@ -109,7 +110,8 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("r3", "R3", "R2.5 on Direct3D 10; Clear Sky and later"),
                ("r4", "R4", "R2.5 on Direct3D 11 (tessellation, compute shaders); Call of Pripyat and later"),
                ("rgl", "OpenGL", "OpenXRay's OpenGL renderer (R2.5-R4 features)"),
-               ("dx11", "DX11", "X-Ray 2.0 renderer: Direct3D 11, deferred (2011)")],
+               ("dx11", "DX11", "X-Ray 2.0 renderer: Direct3D 11, deferred (2011)"),
+               ("rng", "NG", "RendererNG: path tracing, DX12")],
         default="r2", update=_on_change)
     stage: EnumProperty(
         name="Scene",
@@ -126,6 +128,8 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
     settle_viewport: IntProperty(name="Frames (viewport)", default=1, min=1, max=60)
     settle_final: IntProperty(name="Frames (F12)", description="How many frames to render before the capture: R2 eye adaptation",
                               default=30, min=1, max=600)
+    path_samples: IntProperty(name="Paths per pixel (F12)", description="Path tracing: how many light paths to gather per "
+                              "pixel before the capture; more paths, less noise", default=512, min=1, max=65536)
 
     # единицы света: какая сила лампы Blender даёт цвет 1.0 в движке (линейно, без потолка)
     sun_unit: FloatProperty(name="Sun strength = 1.0",

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Музей X-Ray: штатная точка переопределения движка (src\xray_project_configuration.props), в его git не идёт.
+     Unity-сборка (XR_UNITY=1) сокращает сборку в разы, но не все файлы движка её переживают — их собираем отдельно:
+       luabind      — LUABIND_BUILDING объявлен в каждом .cpp, в общем файле часть определений попадает под dllimport (C2491);
+       SceneFilm    — одноимённые функции в безымянных пространствах имён с SceneClock.cpp (C2084), см. xrb_unity.targets. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Configuration" Condition="'$(MSBuildProjectName)'=='luabind'">
+    <EnableUnitySupport>false</EnableUnitySupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)'=='xrEngine'">
+    <ForceImportBeforeCppTargets>$(MSBuildThisFileDirectory)xrb_unity.targets</ForceImportBeforeCppTargets>
+  </PropertyGroup>
+</Project>

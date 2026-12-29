@@ -58,7 +58,7 @@ struct xrb_frame_header          // 64 байта, little-endian
 | `status` | — | `level`, `level_ready`, `frame` (номер кадра), `w`, `h`, `objects`, `loads` (сколько раз загружался уровень), `bbox` (габариты CForm уровня: min xyz, max xyz) |
 | `camera` | `pos[3]`, `dir[3]`, `up[3]`, `fov` (верт., град.), `near`, `far` | без ответа, если нет `id` |
 | `env` | `weather` (секция погоды), `time` (часы 0..24), `time_factor` (по умолчанию 0 — время стоит) | `ok` |
-| `frame` | `w`, `h`, `settle` (кадров дождаться, по умолчанию 1), `gamma` (0/1, по умолчанию 1), `linear` (0/1, по умолчанию 0) | `shm`, `buf`, `w`, `h`, `seq`, `ms` |
+| `frame` | `w`, `h`, `settle` (кадров дождаться, по умолчанию 1), `gamma` (0/1, по умолчанию 1), `linear` (0/1, по умолчанию 0), `paths` (только `funnystalker`: накопить столько путей на пиксель и снять; без него — кадр, накопленный к этому моменту) | `shm`, `buf`, `w`, `h`, `seq`, `ms` |
 | `object.put` | `oid` (u32), `xform[16]`, `rescan` (1 — аддон записал новые текстуры), `bytes` + OGF | `ok` |
 | `object.xform` | `oid`, `xform[16]` | без ответа, если нет `id` |
 | `object.remove` | `oid` | `ok` |
@@ -69,6 +69,7 @@ struct xrb_frame_header          // 64 байта, little-endian
 | `console` | `line` — строка консоли движка | `ok`, `known` (команда есть), `status` (значение после выполнения) |
 | `cvar` | `name` — консольная команда | `known`; если есть: `kind` (`float`/`int`/`bool`/`token`/`other`), `status` (значение), `info` (`Info()`: пределы «[min,max]»), `tokens` (варианты списка) |
 | `file` | `root` (по умолчанию `$game_config$`), `path`, `offset` | `size`, `offset`, `hex` — до 6000 байт файла из ФС игры (в т. ч. из архивов); нет файла — ошибка |
+| `world` | `dir` (папка с `rawdata`), `name` (имя мира) — открыть сцену, записанную аддоном «миром библиотеки»; или `off`: 1 — закрыть. Только `funnystalker`: трассировка пути видит лишь этот мир, поэтому `object.put` и `light.put` там — ошибка | `ok`; чтение идёт в фоне, готовность — `status.world_ready` (и `status.world_open`) |
 | `reset` | — | `ok`; пересоздание устройства (`Device.Reset`) — для настроек графики с `depend="vid"` |
 | `bake.hemi` | `quality` (1 — 26 направлений, 2 — 91, как `xrHemisphereBuild`), `samples` (нормалей с разбросом на вершину), `sun` (1 — видимость солнца сцены/погоды), `from` (печь только буферы VB с этого номера: уточнение краёв теней) | `vertices`, `seconds`; hemi и солнце записаны в вершины `r1v_vert` файла `level.geom` загруженного уровня (лучи по CForm, как xrLC); чтобы увидеть, уровень перезагружается (`stage`) |
 | `quit` | — | `ok`, затем выход |

@@ -66,6 +66,8 @@ RENDERERS = {
     "monolith": ("r4",),
     # Oblivion Lost Remake (движок OLR на X-Ray 1.0): R1, R2a, R2 (DX9), выбор — как у ТЧ
     "olr-3.0": ("r1", "r2a", "r2"),
+    # funnystalker (xray-1.7, ветка mm, x64): RendererNG (Direct3D 12) в режиме трассировки пути
+    "funnystalker": ("rng",),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
     "xray-2.0": ("dx11",),
 }
@@ -76,9 +78,13 @@ SOC_FAMILY = ("soc-1.0", "olr-3.0")
 # профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
 PLAIN_OGF = SOC_FAMILY + ("xray-2.0",)
 
+# профили, где сцену рисует трассировка пути: меши и лампы идут «миром библиотеки» (world_sync), F12 ждёт пути
+PATH_TRACED = ("funnystalker",)
+PATH_BUSY = 12.0                # вьюпорт: столько секунд после изменения просить кадры — картинка накапливается
+
 # имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
 EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "lost-alpha-dc": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe",
-             "monolith": "AnomalyDX11.exe"}
+             "monolith": "AnomalyDX11.exe", "funnystalker": "xrBridge.exe"}
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -86,6 +92,9 @@ OXR_ARGS = ["-nosplash", "-no_cdb_cache", "-force_flushlog"]
 
 # OGSR читает настройки из user_ogsr.ltx; ключ -ltx возвращает общее для всех хостов имя user.ltx
 OGSR_ARGS = ["-ltx", "user.ltx"]
+
+# funnystalker: журнал — сразу на диск, пути — без сжатия DLSS (снимок в размере кадра)
+FUNNY_ARGS = ["-force_flushlog"]
 
 SOC_USER_LTX = """\
 rs_fullscreen off
@@ -130,6 +139,7 @@ def host_command(cfg, port):
     X-Ray Monolith: только runtime/monolith (bin\\AnomalyDX11.exe; архивы Anomaly 1.5.3 ссылкой, своя gamedata).
     Lost Alpha (и DC): только runtime/lost-alpha[-dc] (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
     OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх).
+    funnystalker: только runtime/funnystalker (bin\\xrBridge.exe — движок без игры; данные ЗП ссылками, шейдеры дерева).
     X-Ray 2.0: runtime/xray-2.0/xr2-dsgn (раскладка прототипа: build\\x64\\xrb-xray2.exe, mounts, resources);
     текстуры сцены — в cfg.gamedata (xr2-dsgn\\xrb_gamedata), хост берёт их ключом -xrb_gamedata."""
     if cfg.profile not in RENDERERS:
@@ -174,6 +184,8 @@ def host_command(cfg, port):
         args += OXR_ARGS
     if cfg.profile in ("ogsr-soc", "ogsr-cop"):
         args += OGSR_ARGS
+    if cfg.profile == "funnystalker":
+        args += FUNNY_ARGS
     if cfg.show_window:
         args.append("-xrb_show")
     if cfg.extra_args.strip():
@@ -183,7 +195,7 @@ def host_command(cfg, port):
 
 def user_ltx(cfg):
     text = SOC_USER_LTX.format(renderer=cfg.renderer)
-    if cfg.profile in ("openxray", "ogsr-soc", "ogsr-cop"):
+    if cfg.profile in ("openxray", "ogsr-soc", "ogsr-cop", "funnystalker"):
         # окно скрыто: без фокуса OpenXRay и OGSR не рисуют кадр (CRenderDevice::OnWindowActivate, b_is_Active)
         text += "rs_always_active on\n"
     if cfg.profile == "monolith":
@@ -233,6 +245,7 @@ class Session:
         self.on_frame = None          # вызывается из рабочего потока, когда кадр готов
         self._still = False
         self._level_pending = None
+        self._busy = PATH_BUSY if cfg.profile in PATH_TRACED else 1.5
 
     # --- управление
 
@@ -280,14 +293,14 @@ class Session:
             if want != self._want:
                 self._want = want
                 self._want_rev += 1
-                self._busy_until = time.time() + 1.5
+                self._busy_until = time.time() + self._busy
         self._wake.set()
 
     def invalidate(self):
         """Сцена изменилась (не камера): запросить новые кадры."""
         with self._lock:
             self._want_rev += 1
-            self._busy_until = time.time() + 1.5
+            self._busy_until = time.time() + self._busy
         self._wake.set()
 
     def poll_frame(self):
@@ -376,7 +389,7 @@ class Session:
                 raise client.XrbError("the host exited (code %s), see the log in appdata", self.process.returncode)
             time.sleep(0.5)
         with self._lock:
-            self._busy_until = time.time() + 1.5
+            self._busy_until = time.time() + self._busy
         self.loaded_level = level
         self._set(self.READY, "")
 
@@ -439,7 +452,7 @@ class Session:
                 sess._frame_lock.release()
                 sess._still = False
                 with sess._lock:
-                    sess._busy_until = time.time() + 1.5
+                    sess._busy_until = time.time() + sess._busy
                 sess._wake.set()
         return _Excl()
 
@@ -463,26 +476,26 @@ class Session:
 
     # --- кадр для F12 (синхронно, в потоке рендера Blender)
 
-    def render_still(self, w, h, cam, settle=30, gamma=True, env=None):
+    def render_still(self, w, h, cam, settle=30, gamma=True, env=None, paths=0):
         """Кадр для F12 через то же соединение (хост обслуживает одного клиента). Возвращает (w, h, bytes)."""
         if not self.cli or self.state != self.READY:
             raise client.XrbError("host not ready: %s", self.message or self.state)
         self._still = True
         try:
             with self._frame_lock:
-                return self._render_still(w, h, cam, settle, gamma, env)
+                return self._render_still(w, h, cam, settle, gamma, env, paths)
         finally:
             self._still = False
             with self._lock:
-                self._busy_until = time.time() + 1.5     # вьюпорт: вернуть свою камеру и размер
+                self._busy_until = time.time() + self._busy     # вьюпорт: вернуть свою камеру и размер
             self._wake.set()
 
-    def _render_still(self, w, h, cam, settle, gamma, env):
+    def _render_still(self, w, h, cam, settle, gamma, env, paths):
         if True:
             if env:
                 self.cli.request("env", **env)
             self.cli.send("camera", **cam)
-            fw, fh, mv, _ = self.cli.frame(w, h, settle=settle, gamma=gamma, timeout=300.0)
+            fw, fh, mv, _ = self.cli.frame(w, h, settle=settle, gamma=gamma, timeout=3600.0 if paths else 300.0, paths=paths)
             data = bytes(mv)
             del mv
             return fw, fh, data

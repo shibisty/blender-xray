@@ -284,6 +284,70 @@ T = {
         "X-Ray Monolith: el motor de S.T.A.L.K.E.R. Anomaly 1.5.3, x64 (R4)",
         "X-Ray Monolith：S.T.A.L.K.E.R. Anomaly 1.5.3 のエンジン、x64（R4）",
         "X-Ray Monolith：S.T.A.L.K.E.R. Anomaly 1.5.3 的引擎，x64（R4）"),
+    "funnystalker (path tracing)": (
+        "funnystalker (трассировка пути)", "funnystalker (трасування шляху)", "funnystalker (Path Tracing)",
+        "funnystalker (tracé de chemins)", "funnystalker (trazado de caminos)", "funnystalker（パストレーシング）",
+        "funnystalker（路径追踪）"),
+    "xray-1.7 with RendererNG (x64) on Call of Pripyat data, path tracing, DX12": (
+        "xray-1.7 с RendererNG (x64) на данных «Зова Припяти», трассировка пути, DX12",
+        "xray-1.7 з RendererNG (x64) на даних «Поклику Прип'яті», трасування шляху, DX12",
+        "xray-1.7 mit RendererNG (x64) auf den Daten von Call of Pripyat, Path Tracing, DX12",
+        "xray-1.7 avec RendererNG (x64) sur les données de Call of Pripyat, tracé de chemins, DX12",
+        "xray-1.7 con RendererNG (x64) con los datos de Call of Pripyat, trazado de caminos, DX12",
+        "RendererNG 搭載の xray-1.7（x64）、Call of Pripyat のデータ、パストレーシング、DX12",
+        "带 RendererNG 的 xray-1.7（x64），使用普里皮亚季的召唤数据，路径追踪，DX12"),
+    "RendererNG: path tracing, DX12": (
+        "RendererNG: трассировка пути, DX12", "RendererNG: трасування шляху, DX12", "RendererNG: Path Tracing, DX12",
+        "RendererNG : tracé de chemins, DX12", "RendererNG: trazado de caminos, DX12",
+        "RendererNG：パストレーシング、DX12", "RendererNG：路径追踪，DX12"),
+    "NG": ("NG",) * 7,
+    "funnystalker host": ("Хост funnystalker", "Хост funnystalker", "funnystalker-Host", "Hôte funnystalker",
+                          "Host de funnystalker", "funnystalker ホスト", "funnystalker 宿主"),
+    "xrBridge.exe in runtime/funnystalker/bin made by build.bat -Exhibit funnystalker (x64; Call of Pripyat "
+    "resources, a video card with DXR). Empty: next to the SoC host": (
+        "xrBridge.exe в runtime/funnystalker/bin из build.bat -Exhibit funnystalker (x64; ресурсы ЗП, видеокарта с "
+        "DXR). Пусто — рядом с хостом ТЧ",
+        "xrBridge.exe у runtime/funnystalker/bin з build.bat -Exhibit funnystalker (x64; ресурси ЗП, відеокарта з "
+        "DXR). Порожньо — поруч з хостом ТЧ",
+        "xrBridge.exe in runtime/funnystalker/bin aus build.bat -Exhibit funnystalker (x64; Ressourcen von Call of "
+        "Pripyat, Grafikkarte mit DXR). Leer: neben dem SoC-Host",
+        "xrBridge.exe dans runtime/funnystalker/bin produit par build.bat -Exhibit funnystalker (x64 ; ressources de "
+        "Call of Pripyat, carte graphique avec DXR). Vide : à côté de l'hôte SoC",
+        "xrBridge.exe en runtime/funnystalker/bin creado por build.bat -Exhibit funnystalker (x64; recursos de Call of "
+        "Pripyat, tarjeta gráfica con DXR). Vacío: junto al host de SoC",
+        "build.bat -Exhibit funnystalker が作る runtime/funnystalker/bin の xrBridge.exe（x64、Call of Pripyat の"
+        "リソース、DXR 対応 GPU）。空なら SoC ホストの隣",
+        "build.bat -Exhibit funnystalker 生成的 runtime/funnystalker/bin 中的 xrBridge.exe（x64，普里皮亚季的召唤资源，"
+        "支持 DXR 的显卡）。留空：SoC 宿主旁边"),
+    "funnystalker: xray-1.7 with RendererNG, path tracing, x64 (DX12)": (
+        "funnystalker: xray-1.7 с RendererNG, трассировка пути, x64 (DX12)",
+        "funnystalker: xray-1.7 з RendererNG, трасування шляху, x64 (DX12)",
+        "funnystalker: xray-1.7 mit RendererNG, Path Tracing, x64 (DX12)",
+        "funnystalker : xray-1.7 avec RendererNG, tracé de chemins, x64 (DX12)",
+        "funnystalker: xray-1.7 con RendererNG, trazado de caminos, x64 (DX12)",
+        "funnystalker：RendererNG 搭載の xray-1.7、パストレーシング、x64（DX12）",
+        "funnystalker：带 RendererNG 的 xray-1.7，路径追踪，x64（DX12）"),
+    "Paths per pixel (F12)": (
+        "Путей на пиксель (F12)", "Шляхів на піксель (F12)", "Pfade pro Pixel (F12)", "Chemins par pixel (F12)",
+        "Caminos por píxel (F12)", "ピクセルあたりのパス数（F12）", "每像素路径数（F12）"),
+    "Path tracing: how many light paths to gather per pixel before the capture; more paths, less noise": (
+        "Трассировка пути: сколько путей света собрать на пиксель до снимка; больше путей — меньше шума",
+        "Трасування шляху: скільки шляхів світла зібрати на піксель до знімка; більше шляхів — менше шуму",
+        "Path Tracing: wie viele Lichtpfade pro Pixel vor der Aufnahme gesammelt werden; mehr Pfade, weniger Rauschen",
+        "Tracé de chemins : nombre de chemins de lumière par pixel avant la capture ; plus de chemins, moins de bruit",
+        "Trazado de caminos: cuántos caminos de luz reunir por píxel antes de la captura; más caminos, menos ruido",
+        "パストレーシング：キャプチャ前にピクセルごとに集める光路の数。多いほどノイズが減ります",
+        "路径追踪：截图前每像素收集多少条光路；越多噪点越少"),
+    "Not needed: this renderer traces the sky light itself": (
+        "Не нужно: этот рендер сам трассирует свет неба", "Не потрібно: цей рендер сам трасує світло неба",
+        "Nicht nötig: dieser Renderer verfolgt das Himmelslicht selbst",
+        "Inutile : ce rendu trace lui-même la lumière du ciel", "No hace falta: este renderizador traza la luz del cielo",
+        "不要：このレンダラーは空の光を自分でトレースします", "不需要：该渲染器自行追踪天空光"),
+    "X-Ray: path tracing %dx%d, %d paths per pixel…": (
+        "X-Ray: трассировка пути %dx%d, путей на пиксель: %d…", "X-Ray: трасування шляху %dx%d, шляхів на піксель: %d…",
+        "X-Ray: Path Tracing %dx%d, %d Pfade pro Pixel…", "X-Ray : tracé de chemins %dx%d, %d chemins par pixel…",
+        "X-Ray: trazado de caminos %dx%d, %d caminos por píxel…", "X-Ray：パストレーシング %dx%d、1 ピクセル %d パス…",
+        "X-Ray：路径追踪 %dx%d，每像素 %d 条路径…"),
     "OpenGL": ("OpenGL",) * 7,
     "OLR": ("OLR",) * 7,
     "OLR host": ("Хост OLR", "Хост OLR", "OLR-Host", "Hôte OLR", "Host de OLR", "OLR ホスト", "OLR 宿主"),

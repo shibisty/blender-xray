@@ -53,3 +53,8 @@
 	url = https://github.com/themrdemonized/xray-monolith
 	branch = master
 	shallow = true
+[submodule "museum/funnystalker"]
+	path = museum/funnystalker
+	url = https://github.com/shibisty/funnystalker.git
+	branch = mm
+	shallow = true

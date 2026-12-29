@@ -11,7 +11,7 @@ from gpu_extras.presets import draw_texture_2d
 
 import os
 
-from . import client, coords, gfx, i18n, prefs, props, scene_sync, xray_formats
+from . import client, coords, gfx, i18n, prefs, props, scene_sync, world_sync, xray_formats
 from . import session as session_mod
 from .session import HostConfig, Session
 
@@ -109,7 +109,8 @@ def session_for(cfg, start=True):
             log("подставка %s записана (земля %.2f)" % (os.path.join(gd, "levels", STAGE_LEVEL), cfg.ground))
         log("аддон %s: запуск хоста %s, рендер %s, уровень %r, gamedata %s" % (
             ADDON_VERSION, cfg.exe, cfg.renderer, cfg.level, gd))
-        _sync = scene_sync.SceneSync(gd, rigid=cfg.profile not in session_mod.PLAIN_OGF)
+        sync_cls = world_sync.WorldSync if cfg.profile in session_mod.PATH_TRACED else scene_sync.SceneSync
+        _sync = sync_cls(gd, rigid=cfg.profile not in session_mod.PLAIN_OGF)
         _sync_dirty = True
         _session = Session(cfg)
         _session.on_frame = _frame_ready
@@ -264,7 +265,7 @@ def sync_scene(depsgraph, force=False):
     xs = getattr(getattr(depsgraph, "scene", None) or bpy.context.scene, "xrb", None)
     if xs is not None:
         _sync.sun_unit, _sync.lamp_unit = xs.sun_unit, xs.lamp_unit
-    static = bool(xs is not None and xs.stage == "SCENE" and getattr(xs, "hemi_bake", False))
+    static = bool(xs is not None and static_wanted(xs.id_data))
     if not static and _static_digest is not None:
         unbake_static(sess)                                     # выключили hemi: пустая подставка, меши — моделями
         force = True
@@ -293,7 +294,7 @@ _static_digest = None    # что сейчас запечено на хосте 
 
 def static_wanted(scene):
     s = scene.xrb
-    return s.stage == "SCENE" and s.hemi_bake
+    return s.stage == "SCENE" and s.hemi_bake and s.profile not in session_mod.PATH_TRACED
 
 
 def bake_static(depsgraph, sess, progress=None, cancel=None):
@@ -513,9 +514,13 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
             log("F12: ошибка отправки сцены: %r\n%s" % (e, traceback.format_exc()))
             self.report({"ERROR"}, i18n.tr("X-Ray: sending the scene: %s", i18n.err(e)))
             return
-        self.update_stats("", i18n.tr("X-Ray: rendering %dx%d, %d frames…", w, h, s.settle_final))
+        paths = s.path_samples if s.profile in session_mod.PATH_TRACED else 0
+        if paths:
+            self.update_stats("", i18n.tr("X-Ray: path tracing %dx%d, %d paths per pixel…", w, h, paths))
+        else:
+            self.update_stats("", i18n.tr("X-Ray: rendering %dx%d, %d frames…", w, h, s.settle_final))
         try:
-            fw, fh, data = sess.render_still(w, h, cam, settle=s.settle_final, gamma=s.gamma, env=s.env())
+            fw, fh, data = sess.render_still(w, h, cam, settle=s.settle_final, gamma=s.gamma, env=s.env(), paths=paths)
         except Exception as e:    # noqa: BLE001
             self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.err(e)))
             return

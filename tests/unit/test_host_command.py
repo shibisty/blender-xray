@@ -139,6 +139,20 @@ class HostCommandTest(unittest.TestCase):
             with self.assertRaises(client.XrbError):
                 session.host_command(cfg("monolith", exe, r), 47039)
 
+    def test_funnystalker(self):
+        """funnystalker: bin\\xrBridge.exe, один рендер — RendererNG; рисует и без фокуса; без ключей чужих движков."""
+        root, exe = runtime(self.tmp.name, "funnystalker")
+        self.assertEqual(os.path.basename(exe), "xrBridge.exe")
+        c = cfg("funnystalker", exe, "rng")
+        args, cwd, appdata = session.host_command(c, 47043)
+        self.assertEqual(cwd, root)
+        self.assertEqual(appdata, os.path.join(root, "appdata"))
+        self.assertNotIn("-ltx", args)
+        self.assertIn("rs_always_active on\n", session.user_ltx(c))
+        self.assertIn("funnystalker", session.PATH_TRACED)
+        with self.assertRaises(client.XrbError):
+            session.host_command(cfg("funnystalker", exe, "r4"), 47044)
+
     def test_xray2(self):
         """X-Ray 2.0: раскладка прототипа (xr2-dsgn\\build\\x64, mounts), текстуры сцены — ключом -xrb_gamedata."""
         dsgn = os.path.join(self.tmp.name, "runtime", "xray-2.0", "xr2-dsgn")

@@ -188,7 +188,7 @@ def serve(conn, shm, state):
                 reply.update(size=len(fdata), offset=off, hex=chunk.hex())
         elif cmd == "reset":
             state["resets"] = state.get("resets", 0) + 1
-        elif cmd in ("env", "object.xform"):
+        elif cmd in ("env", "object.xform", "world"):
             pass
         else:
             reply = {"id": rid, "ok": False, "error": "unknown cmd '%s'" % cmd}
