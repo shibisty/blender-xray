@@ -86,7 +86,7 @@ void CXrbLevel::load(LPCSTR name)
 	m_stage		= (0 == stricmp(name, XRB_STAGE));
 	strncpy		(m_name, name, sizeof(m_name) - 1); m_name[sizeof(m_name) - 1] = 0;
 
-	// подставка берёт небо и окружение первого уровня билда (в 1098 он один: lev5_aztec)
+	// подставка берёт небо и окружение первого уровня билда (в 1098 это lev5_aztec)
 	pApp->Level_Set(m_stage ? 0 : pApp->Level_ID(name));
 
 	pApp->LoadBegin();

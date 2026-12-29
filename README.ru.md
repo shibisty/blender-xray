@@ -63,7 +63,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 
 | Билд | Дата сборки xrCore | Тег в `shibisty/xray-vss-archive` | Рендер | Коммиты описаны | Состояние |
 |---|---|---|---|---|---|
-| 1097 | 2002-02-02 | [`build-1097`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1097) | R1 в exe (DX8) | ✅ 739 | планируется |
+| 1097 | 2002-02-02 | [`build-1097`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1097) | R1 в exe (DX8) | ✅ 739 | `hosts/build-dev` ([заметки](doc/build-1097.md)) |
 | 1098 | 2002-02-03 | [`build-1098`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1098) | R1 в exe (DX8) | ✅ 37 | `hosts/build-dev` ([заметки](doc/build-1098.md)) |
 | 1114 | 2002-05-19 | [`build-1114`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1114) | R1 в exe (DX8) | ✅ 2530 | планируется |
 | 1096 ¹ | 2002-06-01 | [`build-1096`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1096) | R1 в exe (DX8) | ✅ 311 | планируется |
@@ -152,7 +152,7 @@ check-in перед первым, которого в нём нет. 1569 и 158
 
 | Чекпоинт | Дата | Тег | Внутри сегмента | Что умеет рендер |
 |---|---|---|---|---|
-| 1102 | 2002-03-07 | [`no-1102`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1102) | build-1114 | Новая шейдерная система: блендеры, shaders.xr, сортировка по состояниям |
+| 1102 | 2002-03-07 | [`no-1102`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1102) | build-1114 | Новая шейдерная система: блендеры, shaders.xr, сортировка по состояниям. **Работает**: `hosts/build-dev` ([заметки](doc/no-1102.md)) |
 | 1105 | 2002-04-10 | [`no-1105`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1105) | build-1114 | Постобработка через render target: размытие и ч/б экран |
 | 1125 | 2002-04-30 | [`no-1125`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1125) | build-1114 | Многотекстурные блендеры: лайтмапа, детейл, env-map |
 | 1109 | 2002-06-14 | [`no-1109`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1109) | build-1154 | HOM: программная окклюзия статической геометрии |
@@ -219,7 +219,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1098`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты

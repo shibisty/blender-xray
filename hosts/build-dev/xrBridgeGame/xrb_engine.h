@@ -1,4 +1,4 @@
-// Заголовки движка билда 1098 для xrGame.dll моста.
+// Заголовки движка для xrGame.dll моста; XRB_BUILD — номер билда (по дате: 1097, 1098, 1102…).
 #pragma once
 
 // winsock2 — до windows.h из stdafx.h движка (иначе подключится старый winsock)
@@ -32,7 +32,9 @@
 #include "fmesh.h"
 #include "xrLevel.h"
 #include "std_classes.h"
+#if XRB_BUILD < 1102
 #include "xrShader.h"
+#endif
 
 #include "xrb_proto.h"
 #include "xrb_json.h"

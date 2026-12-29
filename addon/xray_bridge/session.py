@@ -68,8 +68,11 @@ RENDERERS = {
     "olr-3.0": ("r1", "r2a", "r2"),
     # funnystalker (xray-1.7, ветка mm, x64): RendererNG (Direct3D 12) в режиме трассировки пути
     "funnystalker": ("rng",),
-    # билд 1098 (3.02.2002): рендер DirectX 8 внутри XR_3DA.exe, без выбора
+    # билды разработки 2002 года (build-<N> — официальный, no-<N> — чекпоинт рендера между ними): рендер DirectX 8
+    # внутри XR_3DA.exe, без выбора
+    "build-1097": ("r1",),
     "build-1098": ("r1",),
+    "no-1102": ("r1",),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
     "xray-2.0": ("dx11",),
 }
@@ -77,11 +80,11 @@ RENDERERS = {
 # профили на движке ТЧ: R2 выбирается ключом -r2/-r2a, модели — форматом ТЧ (без жёсткого скелета ЧН/ЗП)
 SOC_FAMILY = ("soc-1.0", "olr-3.0")
 
-# профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
-PLAIN_OGF = SOC_FAMILY + ("xray-2.0", "build-1098")
-
 # билды разработки 2002-2003 (hosts/build-dev): раскладка runtime\\<профиль>\\{bin, game}, рабочий каталог — game
-DEV_BUILDS = ("build-1098",)
+DEV_BUILDS = ("build-1097", "build-1098", "no-1102")
+
+# профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
+PLAIN_OGF = SOC_FAMILY + DEV_BUILDS + ("xray-2.0",)
 
 # профили без файлов уровня-подставки: у X-Ray 2.0 уровней нет, у билдов подставку собирает в памяти сам хост
 NO_STAGE_FILES = DEV_BUILDS + ("xray-2.0",)
@@ -92,7 +95,8 @@ PATH_BUSY = 12.0                # вьюпорт: столько секунд п
 
 # имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
 EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "lost-alpha-dc": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe",
-             "monolith": "AnomalyDX11.exe", "funnystalker": "xrBridge.exe", "build-1098": "XR_3DA.exe"}
+             "monolith": "AnomalyDX11.exe", "funnystalker": "xrBridge.exe"}
+EXE_NAMES.update((_b, "XR_3DA.exe") for _b in DEV_BUILDS)
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -158,7 +162,7 @@ def host_command(cfg, port):
     Lost Alpha (и DC): только runtime/lost-alpha[-dc] (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
     OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх).
     funnystalker: только runtime/funnystalker (bin\\xrBridge.exe — движок без игры; данные ЗП ссылками, шейдеры дерева).
-    Билды разработки (build-1098): runtime/<профиль>/bin (движок и мост) и game (ресурсы билда, рабочий каталог).
+    Билды разработки (DEV_BUILDS): runtime/<профиль>/bin (движок и мост) и game (ресурсы билда, рабочий каталог).
     X-Ray 2.0: runtime/xray-2.0/xr2-dsgn (раскладка прототипа: build\\x64\\xrb-xray2.exe, mounts, resources);
     текстуры сцены — в cfg.gamedata (xr2-dsgn\\xrb_gamedata), хост берёт их ключом -xrb_gamedata."""
     if cfg.profile not in RENDERERS:

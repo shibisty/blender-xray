@@ -1,0 +1,2379 @@
+diff --git a/xr_3da/Blender.cpp b/xr_3da/Blender.cpp
+new file mode 100644
+index 0000000..921dbfc
+--- /dev/null
++++ b/xr_3da/Blender.cpp
+@@ -0,0 +1,81 @@
++// Blender.cpp: implementation of the CBlender class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#include "Blender.h"
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++
++CBlender::CBlender()
++{
++	oPriority.min	= 0;
++	oPriority.max	= 3;
++	oPriority.value	= 1;
++	oT_Name[0]		= 0;
++	oT_xform[0]		= 0;
++}
++
++CBlender::~CBlender()
++{
++
++}
++
++void CBlender::BP_write_c(CFS_Base& FS, DWORD ID, LPCSTR name, LPCVOID data, DWORD size )
++{
++	FS.Wdword	(ID);
++	FS.WstringZ	(name);
++	if (data && size)	FS.write	(data,size);
++}
++
++DWORD CBlender::BP_read_c(CStream& FS)
++{
++	char		temp[256];
++
++	DWORD T		= FS.Rdword();
++	FS.RstringZ	(temp);
++	return		T;
++}
++
++void	CBlender::Save(	CFS_Base& FS )
++{
++	FS.write	(&description,sizeof(description));
++	BP_W_MARKER ("General");
++	BP_WRITE	("Priority",		BPID_INTEGER,	oPriority);
++	BP_WRITE	("Strict sorting",	BPID_BOOL,		oStrictSorting);
++	BP_W_MARKER	("Base Texture");
++	BP_WRITE	("Name",			BPID_TEXTURE,	oT_Name);
++	BP_WRITE	("Transform",		BPID_MATRIX,	oT_xform);
++}
++
++void	CBlender::Load(	CStream& FS )
++{
++	FS.Read		(&description,sizeof(description));
++	BP_R_MARKER	();
++	BP_READ		(BPID_INTEGER,	oPriority);
++	BP_READ		(BPID_BOOL,		oStrictSorting);
++	BP_R_MARKER	();
++	BP_READ		(BPID_TEXTURE,	oT_Name);
++	BP_READ		(BPID_MATRIX,	oT_xform);
++}
++//////////////////////////////////////////////////////////////////////
++#include "blender_clsid.h"
++#include "blenderdefault.h"
++#include "blender_default_aref.h"
++#include "blender_vertex.h"
++#include "blender_vertex_aref.h"
++#include "blender_feb.h"
++CBlender*	CBlender::Create	(CLASS_ID cls)
++{	
++	switch (cls)
++	{
++	case B_DEFAULT:			return new CBlender_default;		break;
++	case B_DEFAULT_AREF:	return new CBlender_default_aref;	break;
++	case B_VERT:			return new CBlender_Vertex;			break;
++	case B_VERT_AREF:		return new CBlender_Vertex_aref;	break;
++	case B_FEBRUARY:		return new CBlender_feb;			break;
++	default:				return 0;
++	}
++}
+diff --git a/xr_3da/Blender.h b/xr_3da/Blender.h
+new file mode 100644
+index 0000000..4642564
+--- /dev/null
++++ b/xr_3da/Blender.h
+@@ -0,0 +1,85 @@
++// Blender.h: interface for the CBlender class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_BLENDER_H__A023332E_C09B_4D93_AA53_57C052CCC075__INCLUDED_)
++#define AFX_BLENDER_H__A023332E_C09B_4D93_AA53_57C052CCC075__INCLUDED_
++#pragma once
++
++#include "Blender_Recorder.h"
++#include "Blender_Params.h"
++#include "Blender_CLSID.h"
++
++#define		BP_W_MARKER(a)	BP_write_c(FS,BPID_MARKER,a,0,0)
++#define		BP_WRITE(a,b,c)	BP_write_c(FS,b,a,&c,sizeof(c))
++#define		BP_R_MARKER()	R_ASSERT(BPID_MARKER==BP_read_c(FS))
++#define		BP_READ(a,c)	R_ASSERT(a==BP_read_c(FS)); FS.Read(&c,sizeof(c))
++
++class ENGINE_API CBlender_DESC
++{
++public:
++	CLASS_ID	CLS;
++	char		cName		[128];
++	char		cComputer	[32];
++	DWORD		cTime;
++
++	CBlender_DESC()	
++	{
++		CLS			= CLASS_ID(0);
++		cName[0]	= 0;
++		cComputer[0]= 0;
++		cTime		= 0;
++	}
++
++	void					Setup	(LPCSTR N)
++	{
++		// Name
++		VERIFY(strlen(N)<128);
++		VERIFY(0==strchr(N,'.'));
++		strcpy(cName,N);
++		strlwr(cName);
++
++		// Computer
++		const DWORD comp = MAX_COMPUTERNAME_LENGTH + 1;
++		char	buf	[comp];
++		DWORD	sz = comp;
++		GetComputerName(buf,&sz);
++		if (sz > 31) sz=31;
++		buf[sz] = 0;
++		strcpy(cComputer,buf);
++
++		// Time
++		_tzset(); time( (long*)&cTime );
++	};
++};
++
++class ENGINE_API CBlender
++{
++protected:
++	CBlender_DESC	description;
++	BP_Integer		oPriority;
++	BP_BOOL			oStrictSorting;
++	string64		oT_Name;
++	string64		oT_xform;
++protected:
++	DWORD		BC			(BOOL v)		{ return v?0xff:0; }
++	
++	void		BP_write_c	(CFS_Base& FS,  DWORD ID, LPCSTR name, LPCVOID data, DWORD size );
++	DWORD		BP_read_c   (CStream&  FS);
++	BOOL		c_XForm		();
++public:
++	static		CBlender*	Create			(CLASS_ID cls);
++	
++	CBlender_DESC&			getDescription();
++	virtual		LPCSTR		getComment()	= 0;
++	
++	virtual		void		Save			(CFS_Base&  FS);
++	virtual		void		Load			(CStream&	FS);
++	
++	virtual		void		Compile			(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices)		= 0;
++
++	CBlender();
++	virtual ~CBlender();
++};
++
++#endif // !defined(AFX_BLENDER_H__A023332E_C09B_4D93_AA53_57C052CCC075__INCLUDED_)
+diff --git a/xr_3da/BlenderDefault.cpp b/xr_3da/BlenderDefault.cpp
+new file mode 100644
+index 0000000..2a38edf
+--- /dev/null
++++ b/xr_3da/BlenderDefault.cpp
+@@ -0,0 +1,66 @@
++// BlenderDefault.cpp: implementation of the CBlender_default class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "BlenderDefault.h"
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++
++CBlender_default::CBlender_default	()
++{
++	description.CLS		= B_DEFAULT;
++}
++
++CBlender_default::~CBlender_default	()
++{
++
++}
++
++void	CBlender_default::Save(	CFS_Base& FS )
++{
++	CBlender::Save	(FS);
++}
++void	CBlender_default::Load(	CStream& FS )
++{
++	CBlender::Load	(FS);
++}
++void	CBlender_default::Compile(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices)
++{
++	RS.PassBegin		();
++	{
++		RS.PassSET_ZB		(TRUE,TRUE);
++		RS.PassSET_Blend	(FALSE,D3DBLEND_ONE,D3DBLEND_ZERO,FALSE,0);
++		RS.R().SetRS		(D3DRS_LIGHTING,					BC(FALSE));
++		RS.R().SetRS		(D3DRS_FOGENABLE,					BC(TRUE));
++
++		// Stage0 - Lightmap
++		RS.StageBegin		();
++		{
++			RS.StageSET_Address	(D3DTADDRESS_WRAP);
++			RS.StageSET_Color	(D3DTA_TEXTURE,	  D3DTOP_SELECTARG1,	D3DTA_DIFFUSE);
++			RS.StageSET_Alpha	(D3DTA_TEXTURE,	  D3DTOP_SELECTARG1,	D3DTA_DIFFUSE);
++			RS.Stage_Texture	("$base1",L_textures);
++			RS.Stage_Matrix		("$null",L_matrices,1);
++			RS.Stage_Constant	("$null",L_constants);
++		}
++		RS.StageEnd			();
++
++		// Stage1 - Base texture
++		RS.StageBegin		();
++		{
++			RS.StageSET_Address	(D3DTADDRESS_WRAP);
++			RS.StageSET_Color	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_CURRENT);
++			RS.StageSET_Alpha	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_CURRENT);
++			RS.Stage_Texture	(oT_Name,	L_textures);
++			RS.Stage_Matrix		(oT_xform,	L_matrices,	0);
++			RS.Stage_Constant	("$null",	L_constants);
++		}
++		RS.StageEnd			();
++	}
++	RS.PassEnd			();
++}
+diff --git a/xr_3da/BlenderDefault.h b/xr_3da/BlenderDefault.h
+new file mode 100644
+index 0000000..7ba0a6d
+--- /dev/null
++++ b/xr_3da/BlenderDefault.h
+@@ -0,0 +1,26 @@
++// BlenderDefault.h: interface for the CBlenderDefault class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_BLENDERDEFAULT_H__C12F64EE_43E7_4483_9AC3_29272E0401E7__INCLUDED_)
++#define AFX_BLENDERDEFAULT_H__C12F64EE_43E7_4483_9AC3_29272E0401E7__INCLUDED_
++#pragma once
++
++#include "Blender.h"
++
++class ENGINE_API CBlender_default : public CBlender  
++{
++public:
++	virtual		LPCSTR		getComment()	{ return "base blender";	}
++
++	virtual		void		Save			(CFS_Base&  FS);
++	virtual		void		Load			(CStream&	FS);
++
++	virtual		void		Compile			(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices);
++
++
++	CBlender_default();
++	virtual ~CBlender_default();
++};
++
++#endif // !defined(AFX_BLENDERDEFAULT_H__C12F64EE_43E7_4483_9AC3_29272E0401E7__INCLUDED_)
+diff --git a/xr_3da/Blender_CLSID.h b/xr_3da/Blender_CLSID.h
+new file mode 100644
+index 0000000..92c4d25
+--- /dev/null
++++ b/xr_3da/Blender_CLSID.h
+@@ -0,0 +1,21 @@
++#ifndef BLENDER_CLSID_H
++#define BLENDER_CLSID_H
++#pragma once
++
++#include	"clsid.h"
++
++// Main blenders for level
++#define		B_DEFAULT		MK_CLSID('L','M',' ',' ',' ',' ',' ',' ')
++#define		B_DEFAULT_AREF	MK_CLSID('L','M','_','A','R','E','F',' ')
++#define		B_VERT			MK_CLSID('V',' ',' ',' ',' ',' ',' ',' ')
++#define		B_VERT_AREF		MK_CLSID('V','_','A','R','E','F',' ',' ')
++
++// Screen space blenders
++#define		B_SCREEN_SET	MK_CLSID('S','_','S','E','T',' ',' ',' ')
++#define		B_SCREEN_GRAY	MK_CLSID('S','_','G','R','A','Y',' ',' ')
++#define		B_SCREEN_BLEND	MK_CLSID('S','_','B','L','E','N','D',' ')
++
++// Editor
++#define		B_EDITOR_WIRE	MK_CLSID('E','_','W','I','R','E',' ',' ')
++#define		B_EDITOR_SEL	MK_CLSID('E','_','S','E','L',' ',' ',' ')
++#endif
+\ No newline at end of file
+diff --git a/xr_3da/Blender_Params.h b/xr_3da/Blender_Params.h
+new file mode 100644
+index 0000000..fe371e5
+--- /dev/null
++++ b/xr_3da/Blender_Params.h
+@@ -0,0 +1,63 @@
++#ifndef BLENDER_PARAMS_H
++#define BLENDER_PARAMS_H
++
++#pragma once
++
++// Parameter/Property specifications
++
++// *** FORMAT ***
++// DWORD	type
++// stringZ	name
++// []		data
++
++enum	BPID
++{
++	BPID_MARKER	= 0,
++	BPID_MATRIX,	// really only name(stringZ) is written into stream
++	BPID_CONSTANT,	// really only name(stringZ) is written into stream
++	BPID_TEXTURE,	// really only name(stringZ) is written into stream
++	BPID_INTEGER,
++	BPID_FLOAT,
++	BPID_BOOL,
++	BPID_TOKEN,
++	BPID_FORCEDWORD=DWORD(-1)
++};
++
++struct	BP_Integer
++{
++	int					value;
++	int					min;
++	int					max;
++
++	BP_Integer() : value(0), min(0), max(255)	{}
++};
++
++struct	BP_Float
++{
++	float				value;
++	float				min;
++	float				max;
++
++	BP_Float() : value(0), min(0), max(1)	{}
++};
++
++struct	BP_BOOL
++{
++	BOOL				value;
++	BP_BOOL() : value(0)	{}
++};
++
++//---- token
++struct	BP_TOKEN
++{
++	struct Item {
++		DWORD		ID;
++		string64	str;
++	};
++
++	DWORD				IDselected;
++	DWORD				Count;
++	
++	//--- elements:		(ID,string64)
++};
++#endif
+\ No newline at end of file
+diff --git a/xr_3da/Blender_Recorder.cpp b/xr_3da/Blender_Recorder.cpp
+new file mode 100644
+index 0000000..634e9fd
+--- /dev/null
++++ b/xr_3da/Blender_Recorder.cpp
+@@ -0,0 +1,144 @@
++// Blender_Recorder.cpp: implementation of the CBlender_Recorder class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "Blender_Recorder.h"
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++
++CBlender_Recorder::CBlender_Recorder	(Shader* _SH)
++{
++	RS.Invalidate	();
++	SH =			_SH;
++}
++CBlender_Recorder::~CBlender_Recorder	()
++{
++
++}
++//
++void	CBlender_Recorder::SetParams	(int iPriority, bool bStrictB2F, bool bLighting, bool bPixelShader)
++{
++	SH->Flags.iPriority		= iPriority;
++	SH->Flags.bStrictB2F	= bStrictB2F;
++	SH->Flags.bLighting		= bLighting;
++	SH->Flags.bPixelShader	= bPixelShader;
++}
++void	CBlender_Recorder::PassBegin	()
++{
++	RS.Invalidate			();
++	passTextures.clear		();
++	passMatrices.clear		();
++	passConstants.clear		();
++	dwStage					= 0;
++}
++
++void	CBlender_Recorder::PassEnd		()
++{
++	// Last Stage - disable
++	RS.SetTSS	(Stage(),D3DTSS_COLOROP,D3DTOP_DISABLE);	// xrb: was Stage()+1; the author fixed it on 9 April 2002 (628a4f99)
++	RS.SetTSS	(Stage(),D3DTSS_ALPHAOP,D3DTOP_DISABLE);
++
++	// Create pass
++	CPass	P;
++	P.dwStateBlock	= Device.Shader._CreateCode			(RS.GetContainer());
++	P.T				= Device.Shader._CreateTextureList	(passTextures);
++	P.M				= Device.Shader._CreateMatrixList	(passMatrices);
++	P.C				= Device.Shader._CreateConstantList	(passConstants);
++	SH->Passes.push_back(P);
++}
++
++void	CBlender_Recorder::PassSET_ZB	(BOOL bZTest, BOOL bZWrite)
++{
++	if (Pass())	bZWrite = FALSE;
++	RS.SetRS	(D3DRS_ZFUNC,			bZTest?D3DCMP_LESSEQUAL:D3DCMP_ALWAYS);
++	RS.SetRS	(D3DRS_ZWRITEENABLE,	BC(bZWrite));
++}
++
++void	CBlender_Recorder::PassSET_Blend(BOOL bABlend, DWORD abSRC, DWORD abDST, BOOL bATest, DWORD aRef)
++{
++	RS.SetRS(D3DRS_ALPHABLENDENABLE,	BC(bABlend));
++	RS.SetRS(D3DRS_SRCBLEND,			bABlend?abSRC:D3DBLEND_ONE	);
++	RS.SetRS(D3DRS_DESTBLEND,			bABlend?abDST:D3DBLEND_ZERO	);
++	RS.SetRS(D3DRS_ALPHATESTENABLE,		BC(bATest));
++	if (bATest)
++		RS.SetRS(D3DRS_ALPHAREF,		DWORD(aRef));
++}
++
++//
++void	CBlender_Recorder::StageBegin	()
++{
++}
++void	CBlender_Recorder::StageEnd		()
++{
++	dwStage	++;
++}
++void	CBlender_Recorder::StageSET_Address(DWORD adr)
++{
++	RS.SetTSS	(Stage(),D3DTSS_ADDRESSU,	adr);
++	RS.SetTSS	(Stage(),D3DTSS_ADDRESSV,	adr);
++}
++void	CBlender_Recorder::StageSET_XForm	(DWORD tf, DWORD tc)
++{
++	RS.SetTSS	(Stage(),D3DTSS_TEXTURETRANSFORMFLAGS,	tf);
++	RS.SetTSS	(Stage(),D3DTSS_TEXCOORDINDEX,			tc);
++}
++void	CBlender_Recorder::StageSET_Color	(DWORD a1, DWORD op, DWORD a2)
++{
++	RS.SetColor	(Stage(),a1,op,a2);
++}
++void	CBlender_Recorder::StageSET_Alpha	(DWORD a1, DWORD op, DWORD a2)
++{
++	RS.SetAlpha	(Stage(),a1,op,a2);
++}
++
++int ParseName(LPCSTR N)
++{
++	if (0==strcmp(N,"$null"))	return -1;
++	if (0==strcmp(N,"$base0"))	return	0;
++	if (0==strcmp(N,"$base1"))	return	1;
++	if (0==strcmp(N,"$base2"))	return	2;
++	if (0==strcmp(N,"$base3"))	return	3;
++	if (0==strcmp(N,"$base4"))	return	4;
++	if (0==strcmp(N,"$base5"))	return	5;
++	if (0==strcmp(N,"$base6"))	return	6;
++	if (0==strcmp(N,"$base7"))	return	7;
++	return -1;
++}
++
++void	CBlender_Recorder::Stage_Texture	(LPCSTR name, sh_list& lst)
++{
++	int id = ParseName(name);
++	passTextures.push_back	(Device.Shader._CreateTexture((id>=0)?lst[id]:name));
++}
++void	CBlender_Recorder::Stage_Matrix		(LPCSTR name, sh_list& lst, int iChannel)
++{
++	int id = ParseName(name);
++	CMatrix*	M	= Device.Shader._CreateMatrix	((id>=0)?lst[id]:name);
++	passMatrices.push_back(M);
++
++	// Setup transform pipeline
++	DWORD	ID = Stage();
++	if (M) {
++		switch (M->dwMode)
++		{
++		case CMatrix::modeProgrammable:	StageSET_XForm	(D3DTTFF_COUNT2,D3DTSS_TCI_CAMERASPACEPOSITION|ID);					break;
++		case CMatrix::modeTCM:			StageSET_XForm	(D3DTTFF_COUNT2,D3DTSS_TCI_PASSTHRU|iChannel);						break;
++		case CMatrix::modeC_refl:		StageSET_XForm	(D3DTTFF_COUNT3,D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR|ID);			break;
++		case CMatrix::modeS_refl:		StageSET_XForm	(D3DTTFF_COUNT2,D3DTSS_TCI_CAMERASPACENORMAL|ID);					break;
++		default:	Device.Fatal		("Invalid TC source");
++		}
++	} else {
++		// No XForm at all
++		StageSET_XForm	(D3DTTFF_DISABLE,D3DTSS_TCI_PASSTHRU|iChannel);	
++	}
++}
++void	CBlender_Recorder::Stage_Constant	(LPCSTR name, sh_list& lst)
++{
++	int id = ParseName(name);
++	passConstants.push_back	(Device.Shader._CreateConstant((id>=0)?lst[id]:name));
++}
+diff --git a/xr_3da/Blender_Recorder.h b/xr_3da/Blender_Recorder.h
+new file mode 100644
+index 0000000..c71a9e4
+--- /dev/null
++++ b/xr_3da/Blender_Recorder.h
+@@ -0,0 +1,47 @@
++// Blender_Recorder.h: interface for the CBlender_Recorder class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_BLENDER_RECORDER_H__1F549674_8674_4EB2_95E6_E6BC19218A6C__INCLUDED_)
++#define AFX_BLENDER_RECORDER_H__1F549674_8674_4EB2_95E6_E6BC19218A6C__INCLUDED_
++#pragma once
++
++#include "tss.h"
++
++class ENGINE_API CBlender_Recorder  
++{
++	CSimulator			RS;
++	Shader*				SH;
++
++	STextureList		passTextures;
++	SMatrixList			passMatrices;
++	SConstantList		passConstants;
++	DWORD				dwStage;
++
++	DWORD				BC				(BOOL v)	{ return v?0xff:0; }
++public:
++	CSimulator&			R()				{ return RS; }
++
++	void				SetParams		(int iPriority, bool bStrictB2F, bool bLighting, bool bPixelShader);	// xrb: from build 1114
++	void				PassBegin		();
++	DWORD				Pass			()  { return SH->Passes.size(); }
++	void				PassSET_ZB		(BOOL bZTest, BOOL bZWrite);
++	void				PassSET_Blend	(BOOL bABlend, DWORD abSRC, DWORD abDST, BOOL aTest, DWORD aRef);
++	void				PassEnd			();
++
++	void				StageBegin		();
++	DWORD				Stage			()	{ return dwStage; }
++	void				StageSET_Address(DWORD adr);
++	void				StageSET_XForm	(DWORD tf, DWORD tc);
++	void				StageSET_Color	(DWORD a1, DWORD op, DWORD a2);
++	void				StageSET_Alpha	(DWORD a1, DWORD op, DWORD a2);
++	void				Stage_Texture	(LPCSTR name, sh_list& lst);
++	void				Stage_Matrix	(LPCSTR name, sh_list& lst, int iChannel);
++	void				Stage_Constant	(LPCSTR name, sh_list& lst);
++	void				StageEnd		();
++
++	CBlender_Recorder	(Shader* _SH);
++	~CBlender_Recorder	();
++};
++
++#endif // !defined(AFX_BLENDER_RECORDER_H__1F549674_8674_4EB2_95E6_E6BC19218A6C__INCLUDED_)
+diff --git a/xr_3da/Blender_Vertex.cpp b/xr_3da/Blender_Vertex.cpp
+new file mode 100644
+index 0000000..8339a81
+--- /dev/null
++++ b/xr_3da/Blender_Vertex.cpp
+@@ -0,0 +1,56 @@
++// Blender_Vertex.cpp: implementation of the CBlender_Vertex class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "Blender_Vertex.h"
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++
++CBlender_Vertex::CBlender_Vertex()
++{
++	description.CLS		= B_VERT;
++}
++
++CBlender_Vertex::~CBlender_Vertex()
++{
++
++}
++
++void	CBlender_Vertex::Save	( CFS_Base& FS	)
++{
++	CBlender::Save	(FS);
++}
++
++void	CBlender_Vertex::Load	( CStream& FS	)
++{
++	CBlender::Load	(FS);
++}
++
++void CBlender_Vertex::Compile	(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices)
++{
++	RS.PassBegin		();
++	{
++		RS.PassSET_ZB		(TRUE,TRUE);
++		RS.PassSET_Blend	(FALSE,D3DBLEND_ONE,D3DBLEND_ZERO,	FALSE,0);
++		RS.R().SetRS		(D3DRS_LIGHTING,					BC(FALSE));
++		RS.R().SetRS		(D3DRS_FOGENABLE,					BC(TRUE));
++
++		// Stage0 - Base texture
++		RS.StageBegin		();
++		{
++			RS.StageSET_Address	(D3DTADDRESS_WRAP);
++			RS.StageSET_Color	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_DIFFUSE);
++			RS.StageSET_Alpha	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_DIFFUSE);
++			RS.Stage_Texture	(oT_Name,	L_textures);
++			RS.Stage_Matrix		(oT_xform,	L_matrices,	0);
++			RS.Stage_Constant	("$null",	L_constants);
++		}
++		RS.StageEnd			();
++	}
++	RS.PassEnd			();
++}
+diff --git a/xr_3da/Blender_Vertex.h b/xr_3da/Blender_Vertex.h
+new file mode 100644
+index 0000000..00e0e66
+--- /dev/null
++++ b/xr_3da/Blender_Vertex.h
+@@ -0,0 +1,25 @@
++// Blender_Vertex.h: interface for the CBlender_Vertex class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_BLENDER_VERTEX_H__D3B42F77_7018_4672_B6A5_6EE6BD947662__INCLUDED_)
++#define AFX_BLENDER_VERTEX_H__D3B42F77_7018_4672_B6A5_6EE6BD947662__INCLUDED_
++#pragma once
++
++#include "Blender.h"
++
++class ENGINE_API CBlender_Vertex : public CBlender  
++{
++public:
++	virtual		LPCSTR		getComment()	{ return "base vertex blender";	}
++
++	virtual		void		Save			(CFS_Base&  FS);
++	virtual		void		Load			(CStream&	FS);
++
++	virtual		void		Compile			(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices);
++
++	CBlender_Vertex();
++	virtual ~CBlender_Vertex();
++};
++
++#endif // !defined(AFX_BLENDER_VERTEX_H__D3B42F77_7018_4672_B6A5_6EE6BD947662__INCLUDED_)
+diff --git a/xr_3da/Blender_Vertex_aref.cpp b/xr_3da/Blender_Vertex_aref.cpp
+new file mode 100644
+index 0000000..6e8e4f5
+--- /dev/null
++++ b/xr_3da/Blender_Vertex_aref.cpp
+@@ -0,0 +1,58 @@
++// Blender_Vertex_aref.cpp: implementation of the CBlender_Vertex_aref class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "Blender_Vertex_aref.h"
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++
++CBlender_Vertex_aref::CBlender_Vertex_aref()
++{
++	description.CLS		= B_VERT_AREF;
++}
++
++CBlender_Vertex_aref::~CBlender_Vertex_aref()
++{
++
++}
++
++void	CBlender_Vertex_aref::Save(	CFS_Base& FS )
++{
++	CBlender::Save	(FS);
++	BP_WRITE		("Alpha ref",	BPID_INTEGER,	oAREF);
++}
++
++void	CBlender_Vertex_aref::Load(	CStream& FS )
++{
++	CBlender::Load	(FS);
++	BP_READ			(BPID_INTEGER,		oAREF);
++}
++
++void	CBlender_Vertex_aref::Compile(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices)
++{
++	RS.PassBegin		();
++	{
++		RS.PassSET_ZB		(TRUE,TRUE);
++		RS.PassSET_Blend	(TRUE, D3DBLEND_SRCALPHA,D3DBLEND_INVSRCALPHA,TRUE,oAREF.value);
++		RS.R().SetRS		(D3DRS_LIGHTING,					BC(FALSE));
++		RS.R().SetRS		(D3DRS_FOGENABLE,					BC(TRUE));
++
++		// Stage1 - Base texture
++		RS.StageBegin		();
++		{
++			RS.StageSET_Address	(D3DTADDRESS_WRAP);
++			RS.StageSET_Color	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_DIFFUSE);
++			RS.StageSET_Alpha	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_DIFFUSE);
++			RS.Stage_Texture	(oT_Name,	L_textures);
++			RS.Stage_Matrix		(oT_xform,	L_matrices,	0);
++			RS.Stage_Constant	("$null",	L_constants);
++		}
++		RS.StageEnd			();
++	}
++	RS.PassEnd			();
++}
+diff --git a/xr_3da/Blender_Vertex_aref.h b/xr_3da/Blender_Vertex_aref.h
+new file mode 100644
+index 0000000..cb1f1b1
+--- /dev/null
++++ b/xr_3da/Blender_Vertex_aref.h
+@@ -0,0 +1,27 @@
++// Blender_Vertex_aref.h: interface for the CBlender_Vertex_aref class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_BLENDER_VERTEX_AREF_H__07141B30_A968_407E_86F8_D12702FE0B9B__INCLUDED_)
++#define AFX_BLENDER_VERTEX_AREF_H__07141B30_A968_407E_86F8_D12702FE0B9B__INCLUDED_
++#pragma once
++
++#include "Blender.h"
++
++class ENGINE_API CBlender_Vertex_aref : public CBlender  
++{
++public:
++	BP_Integer	oAREF;
++public:
++	virtual		LPCSTR		getComment()	{ return "base vertex blender with transparency";	}
++
++	virtual		void		Save			(CFS_Base&  FS);
++	virtual		void		Load			(CStream&	FS);
++
++	virtual		void		Compile			(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices);
++
++	CBlender_Vertex_aref();
++	virtual ~CBlender_Vertex_aref();
++};
++
++#endif // !defined(AFX_BLENDER_VERTEX_AREF_H__07141B30_A968_407E_86F8_D12702FE0B9B__INCLUDED_)
+diff --git a/xr_3da/Blender_default_aref.cpp b/xr_3da/Blender_default_aref.cpp
+new file mode 100644
+index 0000000..2781dbf
+--- /dev/null
++++ b/xr_3da/Blender_default_aref.cpp
+@@ -0,0 +1,70 @@
++// Blender_default_aref.cpp: implementation of the CBlender_default_aref class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "Blender_default_aref.h"
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++
++CBlender_default_aref::CBlender_default_aref()
++{
++	description.CLS		= B_DEFAULT_AREF;
++}
++
++CBlender_default_aref::~CBlender_default_aref()
++{
++
++}
++
++void	CBlender_default_aref::Save(	CFS_Base& FS )
++{
++	CBlender::Save	(FS);
++	BP_WRITE		("Alpha ref",	BPID_INTEGER,	oAREF);
++}
++
++void	CBlender_default_aref::Load(	CStream& FS )
++{
++	CBlender::Load	(FS);
++	BP_READ			(BPID_INTEGER,		oAREF);
++}
++
++void CBlender_default_aref::Compile(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices)
++{
++	RS.PassBegin		();
++	{
++		RS.PassSET_ZB		(TRUE,TRUE);
++		RS.PassSET_Blend	(TRUE, D3DBLEND_SRCALPHA,D3DBLEND_INVSRCALPHA,TRUE,oAREF.value);
++		RS.R().SetRS		(D3DRS_LIGHTING,					BC(FALSE));
++		RS.R().SetRS		(D3DRS_FOGENABLE,					BC(TRUE));
++
++		// Stage0 - Lightmap
++		RS.StageBegin		();
++		{
++			RS.StageSET_Address	(D3DTADDRESS_WRAP);
++			RS.StageSET_Color	(D3DTA_TEXTURE,	  D3DTOP_SELECTARG1,	D3DTA_DIFFUSE);
++			RS.StageSET_Alpha	(D3DTA_TEXTURE,	  D3DTOP_SELECTARG1,	D3DTA_DIFFUSE);
++			RS.Stage_Texture	("$base1",L_textures);
++			RS.Stage_Matrix		("$null",L_matrices,1);
++			RS.Stage_Constant	("$null",L_constants);
++		}
++		RS.StageEnd			();
++
++		// Stage1 - Base texture
++		RS.StageBegin		();
++		{
++			RS.StageSET_Address	(D3DTADDRESS_WRAP);
++			RS.StageSET_Color	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_CURRENT);
++			RS.StageSET_Alpha	(D3DTA_TEXTURE,	  D3DTOP_MODULATE,		D3DTA_CURRENT);
++			RS.Stage_Texture	(oT_Name,	L_textures);
++			RS.Stage_Matrix		(oT_xform,	L_matrices,	0);
++			RS.Stage_Constant	("$null",	L_constants);
++		}
++		RS.StageEnd			();
++	}
++	RS.PassEnd			();
++}
+diff --git a/xr_3da/Blender_default_aref.h b/xr_3da/Blender_default_aref.h
+new file mode 100644
+index 0000000..05e24da
+--- /dev/null
++++ b/xr_3da/Blender_default_aref.h
+@@ -0,0 +1,27 @@
++// Blender_default_aref.h: interface for the CBlender_default_aref class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_BLENDER_DEFAULT_AREF_H__E17F011F_C371_4464_B75A_01D68F55FC4E__INCLUDED_)
++#define AFX_BLENDER_DEFAULT_AREF_H__E17F011F_C371_4464_B75A_01D68F55FC4E__INCLUDED_
++#pragma once
++
++#include "Blender.h"
++
++class CBlender_default_aref : public CBlender  
++{
++public:
++	BP_Integer	oAREF;
++public:
++	virtual		LPCSTR		getComment()	{ return "base blender with tranparency";	}
++
++	virtual		void		Save			(CFS_Base&  FS);
++	virtual		void		Load			(CStream&	FS);
++
++	virtual		void		Compile			(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices);
++
++	CBlender_default_aref();
++	virtual ~CBlender_default_aref();
++};
++
++#endif // !defined(AFX_BLENDER_DEFAULT_AREF_H__E17F011F_C371_4464_B75A_01D68F55FC4E__INCLUDED_)
+diff --git a/xr_3da/Blender_feb.cpp b/xr_3da/Blender_feb.cpp
+new file mode 100644
+index 0000000..c206d46
+--- /dev/null
++++ b/xr_3da/Blender_feb.cpp
+@@ -0,0 +1,46 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "Blender_feb.h"
++
++void	CBlender_feb::Load		(CStream& FS)
++{
++	CBlender::Load	(FS);
++	BP_R_MARKER		();
++	m_ztest			= FS.Rdword();
++	m_count			= FS.Rdword();	R_ASSERT(m_count<=8);
++	FS.Read			(m_passes,m_count*sizeof(SPass));
++}
++
++void	CBlender_feb::Compile	(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices)
++{
++	bool	bLight	= false;
++	for (DWORD l=0; l<m_count; l++)	bLight |= !!m_passes[l].light;
++	RS.SetParams	(oPriority.value,oStrictSorting.value?true:false,bLight,false);
++
++	for (DWORD p=0; p<m_count; p++)
++	{
++		SPass&	P		= m_passes[p];
++		RS.PassBegin	();
++		RS.PassSET_ZB	(m_ztest,P.zwrite);
++		RS.PassSET_Blend(P.blend,P.src,P.dst,P.atest,P.aref);
++		RS.R().SetRS	(D3DRS_LIGHTING,		BC(P.light));
++		RS.R().SetRS	(D3DRS_SPECULARENABLE,	BC(P.specular));
++		RS.R().SetRS	(D3DRS_FOGENABLE,		BC(P.fog));
++		for (DWORD s=0; s<P.count; s++)
++		{
++			SStage&	S			= P.stages[s];
++			LPCSTR	T			= S.texture;
++			if (0==strncmp(T,"$base",5) && DWORD(T[5]-'0')>=L_textures.size())	T = "$null";
++			RS.StageBegin		();
++			RS.StageSET_Address	(S.address);
++			RS.StageSET_Color	(S.c[0],S.c[1],S.c[2]);
++			RS.StageSET_Alpha	(S.a[0],S.a[1],S.a[2]);
++			RS.Stage_Texture	(T,			L_textures);
++			RS.Stage_Matrix		(S.matrix,	L_matrices,	S.channel);
++			RS.Stage_Constant	(P.factor,	L_constants);
++			RS.StageEnd			();
++		}
++		RS.PassEnd		();
++	}
++}
+diff --git a/xr_3da/Blender_feb.h b/xr_3da/Blender_feb.h
+new file mode 100644
+index 0000000..f6f801a
+--- /dev/null
++++ b/xr_3da/Blender_feb.h
+@@ -0,0 +1,32 @@
++// xrb: a shader of the February 2002 library (SH_ShaderDef, builds 1097-1098) for the shader manager of
++// 7 March 2002. The library written for that manager did not survive; hosts/build-dev/1102/make_shaders.py
++// converts the old one. Compile() repeats SH_Pass::Compile / SH_Stage::Compile of build 1098.
++#pragma once
++
++#include "Blender.h"
++
++#define		B_FEBRUARY		MK_CLSID('X','R','B','_','F','E','B',' ')
++
++class CBlender_feb : public CBlender
++{
++	struct SStage
++	{
++		string64	texture, matrix;
++		DWORD		channel, address;
++		DWORD		c[3], a[3];			// arg1, op, arg2
++	};
++	struct SPass
++	{
++		DWORD		zwrite, blend, src, dst, atest, aref, light, specular, fog;
++		string64	factor;
++		DWORD		count;
++		SStage		stages[4];
++	};
++	DWORD			m_ztest, m_count;
++	SPass			m_passes[8];
++public:
++					CBlender_feb	()	{ description.CLS = B_FEBRUARY; m_count = 0; }
++	virtual LPCSTR	getComment		()	{ return "xrb: shader of February 2002"; }
++	virtual void	Load			(CStream& FS);
++	virtual void	Compile			(CBlender_Recorder& RS, sh_list& L_textures, sh_list& L_constants, sh_list& L_matrices);
++};
+diff --git a/xr_3da/DebugKernel.cpp b/xr_3da/DebugKernel.cpp
+index 086b5f2..0a34617 100644
+--- a/xr_3da/DebugKernel.cpp
++++ b/xr_3da/DebugKernel.cpp
+@@ -126,8 +126,7 @@ int __cdecl _out_of_memory(unsigned size)
+ //------------------------------------------------------------------------------------------------------------------------
+ typedef int (__cdecl * _PNH)( size_t );
+ 
+-_CRTIMP int		__cdecl _set_new_mode( int );
+-_CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the VC6 CRT)
+ 
+ BOOL	CDebugKernel::Start()
+ {
+diff --git a/xr_3da/DetailManager.cpp b/xr_3da/DetailManager.cpp
+index f40d6f7..91127b3 100644
+--- a/xr_3da/DetailManager.cpp
++++ b/xr_3da/DetailManager.cpp
+@@ -5,6 +5,9 @@
+ #include "stdafx.h"
+ #include "DetailManager.h"
+ 
++// xrb: console variable rs_detail_density; its definition was in the lost detail-object code
++float	psDetailDensity	= 0.15f;
++
+ //////////////////////////////////////////////////////////////////////
+ // Construction/Destruction
+ //////////////////////////////////////////////////////////////////////
+diff --git a/xr_3da/DetailManager.h b/xr_3da/DetailManager.h
+index 8c31092..6d5e4da 100644
+--- a/xr_3da/DetailManager.h
++++ b/xr_3da/DetailManager.h
+@@ -9,12 +9,19 @@
+ #pragma once
+ #endif // _MSC_VER > 1000
+ 
++// xrb: at build 1098 the archive holds only this empty class (DetailManager_*.cpp, DetailModel.*
++// are empty files: the detail-object code of January 2002 was lost). The renderer calls Load,
++// Unload and Render; the museum host draws no grass, so they do nothing.
+ class CDetailManager  
+ {
+ public:
+ 	CDetailManager();
+ 	virtual ~CDetailManager();
+ 
++	void	Load	()					{}
++	void	Unload	()					{}
++	void	Render	(Fvector& /*EYE*/)	{}
++
+ };
+ 
+ #endif // !defined(AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_)
+diff --git a/xr_3da/FS.cpp b/xr_3da/FS.cpp
+index 01dea69..e34fd33 100644
+--- a/xr_3da/FS.cpp
++++ b/xr_3da/FS.cpp
+@@ -97,7 +97,7 @@ ENGINE_API void *	FileDecompress	(const char *fn, const char* sign, DWORD* size)
+ 
+ 	int	H = _open	(fn,O_BINARY|O_RDONLY);
+ 	_read	(H,&F,8);
+-    R_ASSERT(strcmp(M,F)==0);
++    R_ASSERT(strncmp(M,F,8)==0);	// xrb: 8 characters, no terminator
+ //	R_ASSERT(M==F); 
+ 	void* ptr = 0; DWORD SZ;
+ 	SZ = _readLZ (H, ptr, filelength(H)-8);
+diff --git a/xr_3da/FixedVector.h b/xr_3da/FixedVector.h
+index 9c9cfb4..0d91b6f 100644
+--- a/xr_3da/FixedVector.h
++++ b/xr_3da/FixedVector.h
+@@ -1,3 +1,5 @@
++#ifndef FixedVectorH
++#define FixedVectorH
+ #pragma once
+ 
+ template <class T, const int dim>
+@@ -20,26 +22,26 @@ public:
+ 	IC void		clear()				{ count=0;								}
+ 	IC void		resize(int c)		{ VERIFY(c<=dim); count=c;				}
+ 
+-	IC void	push_back(T e)			{ VERIFY(count<dim); array[count++]=e;	}
+-	IC void	pop_back()				{ VERIFY(count); count--;				}
++	IC void		push_back(T e)		{ VERIFY(count<dim); array[count++]=e;	}
++	IC void		pop_back()			{ VERIFY(count); count--;				}
+ 
+-	IC T&	operator[] (DWORD id)	{ VERIFY(id<count); return array[id];	}
++	IC T&		operator[] (DWORD id){ VERIFY(id<count); return array[id];	}
+ 
+-	IC T&	front()					{ return array[0];						}
+-	IC T&	back()					{ return array[count-1];				}
+-	IC T&	last()					{ VERIFY(count<dim); return array[count];}
+-	IC void	inc	()					{ count++; }
+-	IC bool	empty()					{ return 0==count;	}
++	IC T&		front()				{ return array[0];						}
++	IC T&		back()				{ return array[count-1];				}
++	IC T&		last()				{ VERIFY(count<dim); return array[count];}
++	IC void		inc	()				{ count++; }
++	IC bool		empty()				{ return 0==count;	}
+ 
+-	IC void erase(DWORD id)			{
++	IC void		erase(DWORD id)		{
+ 		VERIFY(id<count);
+ 		count--;
+ 		for (DWORD i=id; i<count; i++)
+ 			array[i] = array[i+1];
+ 	}
+-	IC void	erase(T* it)		{ erase(it-begin());	}
++	IC void		erase(T* it)		{ erase(it-begin());	}
+ 
+-	IC void insert(int id, T& V)
++	IC void		insert(int id, T& V)
+ 	{
+ 		VERIFY(id>=0);
+ 		VERIFY(id<count);
+@@ -48,5 +50,13 @@ public:
+ 		count++;
+ 		array[id] = V;
+ 	}
+-	IC void	assign(T* p, int c) { VERIFY(c>0 && c<dim); CopyMemory(array,p,c*sizeof(T)); count=c; }
++	IC void		assign(T* p, int c) { VERIFY(c>0 && c<dim); CopyMemory(array,p,c*sizeof(T)); count=c; }
++	IC BOOL		equal (svector<T,dim>& base)
++	{
++		if (size()!=base.size())	return FALSE;
++		for (DWORD cmp=0; cmp<size(); cmp++)	if ((*this)[cmp]!=base[cmp])	return FALSE;
++		return TRUE;
++	}
+ };
++#endif
++
+diff --git a/xr_3da/ShadowController.h b/xr_3da/ShadowController.h
+new file mode 100644
+index 0000000..aa6dd66
+--- /dev/null
++++ b/xr_3da/ShadowController.h
+@@ -0,0 +1,24 @@
++// ShadowController.h: interface for the CShadowController class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
++#define AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_
++#pragma once
++
++class FShadowForm;
++
++class CShadowController
++{
++	vector<FShadowForm*>	Shadows;
++	vector<Fmatrix*>		Transforms;
++	int						hSVTexture;
++public:
++	void				Add(FShadowForm* pForm, Fmatrix *mWorld);
++	void				Render(void);
++
++	CShadowController	();
++	~CShadowController	();
++};
++
++#endif // !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
+diff --git a/xr_3da/TextureManager.cpp b/xr_3da/TextureManager.cpp
+index 784e534..e648306 100644
+--- a/xr_3da/TextureManager.cpp
++++ b/xr_3da/TextureManager.cpp
+@@ -168,6 +168,10 @@ void			CShaderManager::_DeleteTextureList(STextureList* &L)
+ //--------------------------------------------------------------------------------------------------------------
+ SMatrixList*	CShaderManager::_CreateMatrixList(SMatrixList& L)
+ {
++	BOOL bEmpty = TRUE;
++	for (DWORD i=0; i<L.size(); i++)	if (L[i]) { bEmpty=FALSE; break; }
++	if (bEmpty)	return NULL;
++	
+ 	for (DWORD it=0; it<lst_matrices.size(); it++)
+ 	{
+ 		SMatrixList*	base		= lst_matrices[it];
+@@ -183,6 +187,7 @@ SMatrixList*	CShaderManager::_CreateMatrixList(SMatrixList& L)
+ }
+ void			CShaderManager::_DeleteMatrixList (	SMatrixList* &L )
+ {
++	if (0==L)	return;
+ 	for (DWORD it=0; it<L->size(); it++)	_DeleteMatrix ((*L)[it]);
+ 	L->dwReference	--;
+ 	L = 0;
+@@ -190,6 +195,10 @@ void			CShaderManager::_DeleteMatrixList (	SMatrixList* &L )
+ //--------------------------------------------------------------------------------------------------------------
+ SConstantList*	CShaderManager::_CreateConstantList(SConstantList& L)
+ {
++	BOOL bEmpty = TRUE;
++	for (DWORD i=0; i<L.size(); i++)	if (L[i]) { bEmpty=FALSE; break; }
++	if (bEmpty)	return NULL;
++
+ 	for (DWORD it=0; it<lst_constants.size(); it++)
+ 	{
+ 		SConstantList*	base		= lst_constants[it];
+@@ -205,6 +214,7 @@ SConstantList*	CShaderManager::_CreateConstantList(SConstantList& L)
+ }
+ void			CShaderManager::_DeleteConstantList(SConstantList* &L )
+ {
++	if (0==L)	return;
+ 	for (DWORD it=0; it<L->size(); it++)	_DeleteConstant ((*L)[it]);
+ 	L->dwReference	--;
+ 	L = 0;
+@@ -245,6 +255,11 @@ void	CShaderManager::_ParseList(sh_list& dest, LPCSTR names)
+ 
+ Shader*	CShaderManager::Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+ {
++	// xrb: defaults as the author added them on 13-22 March 2002 (ca9838b8, a1d60b1d)
++	if (0==s_shader)	s_shader	= "null";
++	if (0==s_textures)	s_textures	= "$null";
++	if (0==s_constants)	s_constants	= "$null";
++	if (0==s_matrices)	s_matrices	= "$null";
+ 	// Parse names
+ 	sh_list				L_textures,L_constants,L_matrices;
+ 	_ParseList			(L_textures,s_textures	);
+@@ -273,7 +288,7 @@ Shader*	CShaderManager::Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_cons
+ 
+ void CShaderManager::Delete(Shader* &S) 
+ {
+-	R_ASSERT		(S);
++	if (0==S)	return;
+ 	S->dwReference	--;
+ 	S				= 0;
+ }
+diff --git a/xr_3da/XRShader.cpp b/xr_3da/XRShader.cpp
+new file mode 100644
+index 0000000..78f0d5c
+--- /dev/null
++++ b/xr_3da/XRShader.cpp
+@@ -0,0 +1,338 @@
++// XRShader.cpp: implementation of the CXRShader class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "XRShader.h"
++
++#define DUMMY
++
++//////////////////////////////////////////////////////////////////////
++// Calculations //////////////////////////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++IC void tc_trans(Fmatrix& T, float u, float v)
++{
++   	T.identity	();
++    T.m[2][0] = u;
++    T.m[2][1] = v;
++}
++void SH_Stage::Calculate(float t)
++{
++	if (!bNeedXFORM) return;
++	// Process TC source
++	switch (tcs) {
++	case SH_StageDef::tcsGeometry:		XForm.identity();	break;
++	case SH_StageDef::tcsReflection:	XForm.identity();	break;
++	case SH_StageDef::tcsEnvironment:
++		{
++			float Ux= .5f*Device.mView._11, Uy= .5f*Device.mView._21, Uz= .5f*Device.mView._31, Uw = .5f;
++			float Vx=-.5f*Device.mView._12, Vy=-.5f*Device.mView._22, Vz=-.5f*Device.mView._32, Vw = .5f;
++			
++			XForm._11=Ux; XForm._12=Vx; XForm._13=0; XForm._14=0;
++			XForm._21=Uy; XForm._22=Vy; XForm._23=0; XForm._24=0;
++			XForm._31=Uz; XForm._32=Vz; XForm._33=0; XForm._34=0;
++			XForm._41=Uw; XForm._42=Vw; XForm._43=0; XForm._44=0;
++		}
++		break;
++	case SH_StageDef::tcsVector:
++		{
++			Fmatrix T;
++			T.invert	(Device.mView);
++			XForm.mul_43(mPlanar,T);
++		}
++		break;
++	default:			XForm.identity();	break;
++	}
++	
++	// Process TC mod
++	if (tcm) {
++		Fmatrix T;
++        tc_trans	(T, 0.5f, 0.5f );
++		XForm.mul_43(T);
++		if (tcm&SH_StageDef::tcmScale) {
++			T.scale		(tcm_scaleU,tcm_scaleV,1);
++			XForm.mul2_43(T);
++		}
++		if (tcm&SH_StageDef::tcmRotate) {
++			T.rotateZ	(tcm_rotate*t);
++			XForm.mul2_43(T);
++		}
++		if (tcm&SH_StageDef::tcmScroll) {
++        	float u = tcm_scrollU*t; 
++            float v = tcm_scrollV*t; 
++			if (tcm&SH_StageDef::tcmScale) {
++    	    	u-=floorf(u)/tcm_scaleU;
++	        	v-=floorf(v)/tcm_scaleV;
++    	    } else {
++    	    	u-=floorf(u);
++	        	v-=floorf(v);
++            }
++            tc_trans	(T, u, v );
++			XForm.mul2_43(T);
++		}
++		if (tcm&SH_StageDef::tcmStretch) {
++			float v = tcm_stretch.Calculate(t);
++			T.scale		(v,v,1);
++			XForm.mul2_43(T);
++		}
++        tc_trans		(T, -0.5f, -0.5f );
++		XForm.mul_43	(T);
++	}
++}
++
++void SH_Pass::Calculate(float t)
++{
++	if (bCalcFactor)
++	{
++		int		v	= iFloor(Factor.Calculate(t)*255.f);
++		clamp	(v,0,255);
++		DWORD	u	= v;
++		Factor_Calculated = D3DCOLOR_RGBA(u,u,u,u);
++	}
++	
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].Calculate(t);
++}
++
++//////////////////////////////////////////////////////////////////////
++// Texture creation and assotiation //////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++int ParseName(const char* N, int iOffset)
++{
++	if (0==strcmp(N,"$lmap"))	{ R_ASSERT(iOffset); return 0; }
++	if (0==strcmp(N,"$null"))	return -1;
++	if (0==strcmp(N,"$base0"))	return 0 + iOffset;
++	if (0==strcmp(N,"$base1"))	return 1 + iOffset;
++	if (0==strcmp(N,"$base2"))	return 2 + iOffset;
++	if (0==strcmp(N,"$base3"))	return 3 + iOffset;
++	if (0==strcmp(N,"$base4"))	return 4 + iOffset;
++	if (0==strcmp(N,"$base5"))	return 5 + iOffset;
++	if (0==strcmp(N,"$base6"))	return 6 + iOffset;
++	if (0==strcmp(N,"$base7"))	{ R_ASSERT(0==iOffset); return 7 + iOffset; }
++	return -1;
++}
++
++void CXRShader::CompileTextures(tex_names &T, tex_handles &H)
++{
++	H.resize(Passes_Count);
++	for (DWORD i=0; i<Passes_Count; i++)
++		Passes[i].CompileTextures(this, i, T, H);
++}
++
++void SH_Pass::CompileTextures(CXRShader* S, DWORD ID, tex_names& T, tex_handles& H)
++{
++	// Compile stages
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].CompileTextures(S,I,T,H[ID]);
++}
++void SH_Stage::CompileTextures(CXRShader* S, DWORD ID, tex_names& T, tex_vector& H )
++{
++	// Parse name
++	int	iOffset	= S->Flags.bLightmaps?1:0;
++	int			tid		= ParseName(Tname,iOffset);
++	char*		Name	= Tname;
++	if (tid>=0)	{
++		if (tid<int(T.size()))	Name	= T[tid];
++		else	{
++			Name = "$null";
++			Msg("! ERROR: Not enought textures for shader. Try level rebuild.");
++		}
++	}
++	H.push_back(Device.Shader._CreateTexture(Name));
++}
++
++//////////////////////////////////////////////////////////////////////
++// Compilation startup (general definitions and constants ) //////////
++//////////////////////////////////////////////////////////////////////
++void CXRShader::CompileInit(SH_ShaderDef& DEF)
++{
++	strcpy(cName,DEF.cName);
++
++	// general flags
++	dwFrame				= 0;
++	Flags.bStrictB2F	= DEF.R.bStrictB2F;
++	Flags.bLighting		= DEF.NeedLighting();
++	Flags.bLightmaps	= (DEF.CL==SH_ShaderDef::clLightmap);
++	Flags.iPriority		= 1;	// xrb: the shader format of this build has no priority field (normal priority)
++	Passes_Count		= DEF.Passes_Count;
++
++	// passes
++	for (DWORD i=0; i<Passes_Count; i++)
++		Passes[i].CompileInit(DEF.Passes[i]);
++}
++void SH_Pass::CompileInit(SH_PassDef& DEF)
++{
++	//*** General flags
++	bCalcFactor		= (DEF.CS==SH_PassDef::csFactor);
++	Factor			= DEF.Factor;
++	Stages_Count	= DEF.Stages_Count;
++
++	//*** Compile stages
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].CompileInit(DEF.Stages[I]);
++
++}
++void SH_Stage::CompileInit(SH_StageDef& DEF)
++{
++	// Detect if XForm is needed at all
++	bNeedXFORM = FALSE;
++	if (DEF.tcs != SH_StageDef::tcsGeometry)	bNeedXFORM = TRUE;
++	if (DEF.tcm != 0)							bNeedXFORM = TRUE;
++
++	// General
++	XForm.identity		();
++	mPlanar.identity	();
++
++	// XForm params
++	tcs			= DEF.tcs;
++	tcm			= DEF.tcm;
++	tcm_scaleU	= DEF.tcm_scaleU;
++	tcm_scaleV	= DEF.tcm_scaleV;
++	tcm_rotate	= DEF.tcm_rotate;
++	tcm_scrollU	= DEF.tcm_scrollU;
++	tcm_scrollV = DEF.tcm_scrollV;
++	tcm_stretch	= DEF.tcm_stretch;
++
++	// Parse geom channel
++	strcpy(Tname,DEF.Tname);
++}
++//////////////////////////////////////////////////////////////////////
++// Compilation ///////////////////////////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++void CXRShader::Compile(SH_ShaderDef& DEF)
++{
++	CompileInit(DEF);
++
++	// info
++	char* S = ctime( (long *)&DEF.cTime );
++	S[strlen(S)-1] = 0;
++	Msg("* Compiling shader \"%s\", created on \"%s\", %s",
++		cName,DEF.cComputer, S);
++
++	// passes
++	CSimulatorRS		RS;
++	for (DWORD i=0; i<Passes_Count; i++)
++		Passes[i].Compile(DEF,i,RS);
++}
++
++IC DWORD BC(DWORD V) { return V?1:0; }
++void SH_Pass::Compile(SH_ShaderDef& SHADER, DWORD ID, CSimulatorRS& RS)
++{
++	SH_PassDef& DEF = SHADER.Passes[ID];
++
++	//*** Create StateBlock
++	R_ASSERT(Device.bReady);
++	R_CHK	(HW.pDevice->BeginStateBlock());
++	RS.SetRS(D3DRS_ZFUNC, SHADER.R.bZTest?D3DCMP_LESSEQUAL:D3DCMP_ALWAYS);
++	if (ID==0)	RS.SetRS(D3DRS_ZWRITEENABLE, BC(SHADER.R.bZWrite));
++	else		RS.SetRS(D3DRS_ZWRITEENABLE, BC(0));
++
++	// Blend mode
++	RS.SetRS(D3DRS_ALPHABLENDENABLE,	BC(DEF.Flags.bABlend));
++#ifndef DUMMY    
++	if (DEF.Flags.bABlend) {
++#endif    
++		RS.SetRS(D3DRS_SRCBLEND,		DEF.Flags.bABlend?DEF.Bsrc:D3DBLEND_ONE);
++		RS.SetRS(D3DRS_DESTBLEND,		DEF.Flags.bABlend?DEF.Bdst:D3DBLEND_ZERO);
++		RS.SetRS(D3DRS_ALPHATESTENABLE, BC(DEF.Flags.bATest));
++		if (DEF.Flags.bATest)
++			RS.SetRS(D3DRS_ALPHAREF,	DWORD(DEF.Flags.bARef));
++#ifndef DUMMY            
++	}
++#endif    
++
++	// Lighting
++	BOOL bLight = (DEF.CS==SH_PassDef::csDiffuse)?DEF.Flags.bLighting:FALSE;
++	RS.SetRS(D3DRS_LIGHTING,			BC(bLight));
++#ifndef DUMMY            
++	if (bLight) {
++#endif    
++		RS.SetRS(D3DRS_SPECULARENABLE,	BC(bLight?DEF.Flags.bSpecular:FALSE));
++#ifndef DUMMY
++	}
++#endif    
++
++	// Fog
++	RS.SetRS(D3DRS_FOGENABLE,			BC(DEF.Flags.bFog));
++
++	// Compile stages
++	for (DWORD I=0; I<Stages_Count; I++)
++		Stages[I].Compile(SHADER,DEF.Stages[I],I,RS);
++
++	RS.SetTSS(Stages_Count,D3DTSS_COLOROP,D3DTOP_DISABLE);
++#ifdef DUMMY
++	RS.SetTSS(Stages_Count,D3DTSS_ALPHAOP,D3DTOP_DISABLE);
++#endif
++
++	R_CHK	(HW.pDevice->EndStateBlock(&SB));
++}
++void SH_Stage::Compile(SH_ShaderDef& SHADER, SH_StageDef& DEF, DWORD ID, CSimulatorRS& RS)
++{
++	// Parse geom channel
++	int	iOffset	= (SHADER.CL==SH_ShaderDef::clLightmap)?1:0;
++	int iChannel = ParseName(DEF.Gname,iOffset);
++	
++#ifdef _EDITOR	
++	if (iOffset && (iChannel>0)) iChannel--;
++#endif
++
++	// Record wrap mode
++	switch (DEF.tca)
++	{
++	case SH_StageDef::tcaWarp:	
++		RS.SetTSS(ID,D3DTSS_ADDRESSU,D3DTADDRESS_WRAP);
++		RS.SetTSS(ID,D3DTSS_ADDRESSV,D3DTADDRESS_WRAP);
++		break;
++	case SH_StageDef::tcaMirror:
++		RS.SetTSS(ID,D3DTSS_ADDRESSU,D3DTADDRESS_MIRROR);
++		RS.SetTSS(ID,D3DTSS_ADDRESSV,D3DTADDRESS_MIRROR);
++		break;
++	case SH_StageDef::tcaClamp:
++		RS.SetTSS(ID,D3DTSS_ADDRESSU,D3DTADDRESS_CLAMP);
++		RS.SetTSS(ID,D3DTSS_ADDRESSV,D3DTADDRESS_CLAMP);
++		break;
++	default:
++		R_ASSERT(0=="Unknown addressing");
++	}
++
++	// Record channel
++	switch (DEF.tcs)
++	{
++	case SH_StageDef::tcsGeometry: 
++		R_ASSERT(iChannel>=0);
++		RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,bNeedXFORM?D3DTTFF_COUNT2:D3DTTFF_DISABLE);
++		RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_PASSTHRU|iChannel);
++		break;
++	case SH_StageDef::tcsReflection:
++		RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2);
++		RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR|ID);
++		break;
++	case SH_StageDef::tcsEnvironment:
++		RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2);
++		RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_CAMERASPACENORMAL|ID);
++		break;
++	case SH_StageDef::tcsVector:
++		{
++			RS.SetTSS(ID,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2);
++			RS.SetTSS(ID,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_CAMERASPACEPOSITION|ID);
++			
++			// create planar xform matrix
++			Fvector		up,right,y;
++			y.set		(0,1,0);
++			if (fabsf(DEF.tcs_vec_dir.y)>.99f) y.set(1,0,0);
++			right.crossproduct		(y,DEF.tcs_vec_dir);
++			up.crossproduct			(DEF.tcs_vec_dir,right);
++			mPlanar.build_camera_dir(DEF.tcs_vec_center,DEF.tcs_vec_dir,up);
++		}
++		break;
++	default:
++		R_ASSERT(0=="Unknown UV channel");
++	}
++
++	// Record Operations
++	RS.TSS.SetColor	(ID,DEF.ca1,DEF.cop,DEF.ca2);
++	RS.TSS.SetAlpha	(ID,DEF.aa1,DEF.aop,DEF.aa2);
++}
++
+diff --git a/xr_3da/XRShader.h b/xr_3da/XRShader.h
+new file mode 100644
+index 0000000..db1733d
+--- /dev/null
++++ b/xr_3da/XRShader.h
+@@ -0,0 +1,117 @@
++// XRShader.h: interface for the CXRShader class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_XRSHADER_H__DCA7E752_D211_4499_A9EA_1976C523C069__INCLUDED_)
++#define AFX_XRSHADER_H__DCA7E752_D211_4499_A9EA_1976C523C069__INCLUDED_
++#pragma once
++
++#include "xrShaderTypes.h"
++#include "tss.h"
++
++//////////////////////////////////////////////////////////////////////
++// Compiled shader (ready to use :) //////////////////////////////////
++//////////////////////////////////////////////////////////////////////
++struct ENGINE_API SH_Stage
++{
++public:
++	sh_name				Tname;
++	BOOL				bNeedXFORM;
++	Fmatrix				XForm;
++	Fmatrix				mPlanar;
++	SH_StageDef::ETCSource tcs;
++	DWORD				tcm;			// mask for tc-modifiers
++	float				tcm_scaleU,tcm_scaleV;
++	float				tcm_rotate;
++	float				tcm_scrollU,tcm_scrollV;
++	SH_Function			tcm_stretch;
++
++	void				Calculate		(float t);
++	void				CompileInit		(SH_StageDef& DEF);
++	void				Compile			(SH_ShaderDef& SHADER, SH_StageDef& DEF, DWORD ID, CSimulatorRS& RS);
++	void				CompileTextures	(CXRShader* S, DWORD ID, tex_names& T, tex_vector& H );
++};
++
++struct ENGINE_API SH_Pass
++{
++public:
++	DWORD				SB;
++	BOOL				bCalcFactor;
++	SH_Function			Factor;
++	DWORD				Factor_Calculated;
++	DWORD				Stages_Count;
++	SH_Stage			Stages	[sh_STAGE_MAX];
++
++	void				CompileInit		(SH_PassDef& DEF);
++	void				Compile			(SH_ShaderDef& SHADER, DWORD ID, CSimulatorRS& RS);
++	void				CompileTextures	(CXRShader* S, DWORD ID, tex_names& T, tex_handles& H);
++	void				Release			()
++	{
++		CHK_DX(HW.pDevice->DeleteStateBlock(SB));
++		SB=0;
++	}
++
++	void				Calculate	(float t);
++	void				Apply		()
++	{
++		if (bCalcFactor) {
++			CHK_DX(HW.pDevice->SetRenderState(
++				D3DRS_TEXTUREFACTOR,Factor_Calculated
++				));
++		}
++		CHK_DX(HW.pDevice->ApplyStateBlock(SB));
++		for (DWORD I=0; I<Stages_Count; I++) 
++		{
++			SH_Stage &S = Stages[I];
++			if (S.bNeedXFORM) 
++				CHK_DX(HW.pDevice->SetTransform(
++				(D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0+I),S.XForm.d3d()));
++		}
++	}
++};
++
++class ENGINE_API CXRShader  
++{
++	struct RFlags
++	{
++		DWORD	iPriority	:	2;
++		DWORD	bStrictB2F	:	1;
++		DWORD	bLighting	:	1;
++		DWORD	bLightmaps	:	1;
++	};
++public:
++	sh_name				cName;
++	DWORD				dwFrame;
++	RFlags				Flags;
++	DWORD				Passes_Count;
++	SH_Pass				Passes	[sh_PASS_MAX];
++
++	void				CompileInit		(SH_ShaderDef& DEF);
++	void				Compile			(SH_ShaderDef& DEF);
++	void				CompileTextures	(tex_names &T, tex_handles &H);
++
++	CXRShader()
++	{
++		ZeroMemory(this,sizeof(*this));
++	}
++	IC void				Release		()
++	{
++		for (DWORD I=0; I<Passes_Count; I++)
++			Passes[I].Release();
++	}
++	IC void				Activate	()
++	{
++		if (Device.dwFrame != dwFrame) {
++			dwFrame = Device.dwFrame;
++			for (DWORD I=0; I<Passes_Count; I++)
++				Passes[I].Calculate(Device.fTimeGlobal);
++		}
++	}
++	IC void				ApplyPass	(DWORD ID)
++	{
++		VERIFY(ID<Passes_Count);
++		Passes[ID].Apply();
++	}
++};
++
++#endif // !defined(AFX_XRSHADER_H__DCA7E752_D211_4499_A9EA_1976C523C069__INCLUDED_)
+diff --git a/xr_3da/XRShaderDef.h b/xr_3da/XRShaderDef.h
+new file mode 100644
+index 0000000..ca5177d
+--- /dev/null
++++ b/xr_3da/XRShaderDef.h
+@@ -0,0 +1,195 @@
++#pragma once
++#pragma pack(push,4)
++
++#include "xrShaderTypes.h"
++
++struct ENGINE_API SH_Function
++{
++	enum EFunction
++	{
++		fSIN			= 0,
++		fTRIANGLE		= 1,
++		fSQUARE			= 2,
++		fSAWTOOTH		= 3,
++		fINVSAWTOOTH	= 4,
++		fFORCE32		= DWORD(-1)
++	};
++	IC float signf		(float t) { return t/fabsf(t); }
++	IC float Func		(float t)
++	{
++		switch (F)
++		{
++			case fSIN:			return sinf(t*PI_MUL_2); 
++			case fTRIANGLE:		return asinf(sinf((t-0.25f)*PI_MUL_2))/PI_DIV_2;
++			case fSQUARE:		return signf(cosf(t*PI));
++			case fSAWTOOTH:		return atanf(tanf((t+0.5f)*PI))/PI_DIV_2;
++			case fINVSAWTOOTH:	return -(atanf(tanf((t+0.5f)*PI))/PI_DIV_2);
++			default:			NODEFAULT; return 0;
++		}
++	}
++public:
++	EFunction	F;
++	float		arg[4];
++
++	IC float Calculate	(float t)
++	{
++		// y = arg0 + arg1*func( (time+arg2)*arg3 )
++		float x = (t+arg[2])*arg[3];
++		x -= floorf(x);
++		return arg[0] + arg[1]*Func(x);
++	}
++};
++
++struct ENGINE_API SH_StageDef
++{
++	enum ETCSource
++	{
++		tcsGeometry		= 0,
++		tcsReflection	= 1,
++		tcsEnvironment	= 2,
++		tcsVector		= 3,
++		tcsFORCE32		= DWORD(-1)
++	};
++	enum ETCAddress
++	{
++		tcaWarp			= 0,
++		tcaMirror		= 1,
++		tcaClamp		= 2,
++		tcaFORCE32		= DWORD(-1)
++	};
++	enum ETCMod
++	{
++		tcmScale		= (1<<0),
++		tcmRotate		= (1<<1),
++		tcmScroll		= (1<<2),
++		tcmStretch		= (1<<3),
++		tcmFORCE32		= DWORD(-1)
++	};
++public:
++	sh_name				Tname;			// Texture Name, without extension, lowercase
++	sh_name				Gname;			// GeomChannel name
++	ETCSource			tcs;
++	Fvector				tcs_vec_center;
++	Fvector				tcs_vec_dir;
++	DWORD				tcm;			// mask for tc-modifiers
++	float				tcm_scaleU,tcm_scaleV;
++	float				tcm_rotate;
++	float				tcm_scrollU,tcm_scrollV;
++	SH_Function			tcm_stretch;
++	ETCAddress			tca;
++	DWORD				ca1,cop,ca2;	// DX8 defines used
++	DWORD				aa1,aop,aa2;
++
++	//---------------------------------------------------------------------------
++	void				SetMapName		(const char* N)
++	{
++		VERIFY(strlen(N)<64);
++		VERIFY(0==strchr(N,'.'));
++		strcpy(Tname,N);
++		strlwr(Tname);
++	}
++	void				SetChannelName	(const char* N)
++	{
++		VERIFY(strlen(N)<64);
++		VERIFY(0==strchr(N,'.'));
++		strcpy(Gname,N);
++		strlwr(Gname);
++	}
++};
++
++struct SH_PassDef
++{
++public:
++	struct PFlags 
++	{
++		unsigned bARef		: 8;
++		unsigned bABlend	: 1;
++		unsigned bATest		: 1;
++		unsigned bFog		: 1;
++		unsigned bLighting	: 1;
++		unsigned bSpecular	: 1;
++	};
++	enum	EColorSource
++	{
++		csNone			= 0,
++		csDiffuse		= 1,
++		csFactor		= 2,
++		csFORCE32		= DWORD(-1)
++	};
++public:
++	PFlags				Flags;
++	SH_Function			Factor;
++	EColorSource		CS;
++	DWORD				Stages_Count;
++	SH_StageDef			Stages[sh_STAGE_MAX];
++	DWORD				Bsrc,Bdst;		// DX8 defines used
++
++	bool				NeedLighting()
++	{	return Flags.bLighting; }
++};
++
++struct SH_ShaderDef
++{
++public:
++	struct	RFlags			// render
++	{
++		WORD	bZTest		: 1;
++		WORD	bZWrite		: 1;
++		WORD	bStrictB2F	: 1;
++	};
++	struct	CFlags			// game & compiler
++	{
++		WORD	bCollision	: 1;
++		WORD	bCastShadow	: 1;
++	};
++	enum	CLighting
++	{
++		clNone				= 0,
++		clVertex			= 1,
++		clLightmap			= 2,
++		clFORCE32			= DWORD(-1)
++	};
++public:
++	sh_name					cName;
++	sh_name					cComputer;
++	DWORD					cTime;
++	RFlags					R;
++	CFlags					C;
++	CLighting				CL;
++	float					cl_LM_Density;
++	float					cl_VC_Ambient;
++	DWORD					Passes_Count;
++	SH_PassDef				Passes[sh_PASS_MAX];
++
++	//---------------------------------------------------------------------------
++	void				SetName(const char* N)
++	{
++		// Name
++		VERIFY(strlen(N)<64);
++		VERIFY(0==strchr(N,'.'));
++		strcpy(cName,N);
++		strlwr(cName);
++
++		// Computer
++		const DWORD comp = MAX_COMPUTERNAME_LENGTH + 1;
++		char	buf	[comp];
++		DWORD	sz = comp;
++		GetComputerName(buf,&sz);
++		if (sz > 63) sz=63;
++		buf[sz] = 0;
++		strcpy(cComputer,buf);
++
++		// Time
++		_tzset(); time( (long*)&cTime );
++	};
++
++	IC bool					NeedLighting	()
++	{
++		bool v = false;
++		for (DWORD i=0; i<Passes_Count; i++)
++			v |= Passes[i].NeedLighting	();
++		return v;
++	};
++};
++
++#pragma pack(pop)
+diff --git a/xr_3da/XR_3DA.dsp b/xr_3da/XR_3DA.dsp
+index 832c9e3..bd558d0 100644
+--- a/xr_3da/XR_3DA.dsp
++++ b/xr_3da/XR_3DA.dsp
+@@ -483,6 +483,10 @@ SOURCE=.\Blender_Vertex.h
+ # End Source File
+ # Begin Source File
+ 
++SOURCE=.\Blender_feb.cpp
++# End Source File
++# Begin Source File
++
+ SOURCE=.\Blender_Vertex_aref.cpp
+ # End Source File
+ # Begin Source File
+diff --git a/xr_3da/XR_CustomFont.cpp b/xr_3da/XR_CustomFont.cpp
+index 39f902d..a3db303 100644
+--- a/xr_3da/XR_CustomFont.cpp
++++ b/xr_3da/XR_CustomFont.cpp
+@@ -11,6 +11,7 @@
+ CFontBase::CFontBase()
+ {
+ 	Stream = Device.Streams.Create(FVF::F_TL,MAX_CHARS*4);
++	iNumber = 0; pShader = 0;	// xrb: as the author did on 25 March - 3 April 2002: a font created after the device has no shader
+ 	OnDeviceCreate	();
+ 	Device.seqDevCreate.Add		(this);
+ 	Device.seqDevDestroy.Add	(this);
+@@ -28,7 +29,7 @@ void CFontBase::OnDeviceCreate()
+ }
+ void CFontBase::OnDeviceDestroy()
+ {
+-	Device.Shader.Delete	(pShader);
++	if (pShader) Device.Shader.Delete	(pShader);
+ }
+ 
+ #ifndef RGBA_GETALPHA
+@@ -40,6 +41,7 @@ void CFontBase::OnDeviceDestroy()
+ 
+ void CFontBase::OnRender()
+ {
++	if (!pShader) { strings.clear(); return; }
+ 	Device.Shader.set_Shader	(pShader);
+ 	Fvector2 UVSize;	UVSize.set(1.f/float(iNumber),1.f/float(iNumber));
+ 	Fvector2 HalfPixel;	HalfPixel.set(.5f/TextureSize.x,.5f/TextureSize.y);
+diff --git a/xr_3da/_sphere.h b/xr_3da/_sphere.h
+index ac2e5c5..7b41581 100644
+--- a/xr_3da/_sphere.h
++++ b/xr_3da/_sphere.h
+@@ -106,8 +106,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -242,7 +242,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -260,13 +260,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -278,13 +278,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -294,7 +294,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xr_3da/ai_space.h b/xr_3da/ai_space.h
+new file mode 100644
+index 0000000..3997b89
+--- /dev/null
++++ b/xr_3da/ai_space.h
+@@ -0,0 +1,16 @@
++// xrb: build 1098 needs CAI_Space, whose sources the VSS archive lacks for this date (the only
++// surviving ai_space.h is from 2004). The museum host renders Blender scenes and never loads AI
++// nodes, so this is a minimal stand-in with the interface the engine of February 2002 calls:
++// no node graph is loaded, every object is "outside" the graph and finds its sector by geometry.
++#pragma once
++#include "xrLevel.h"
++
++class ENGINE_API CAI_Space
++{
++public:
++	void				Load			(LPCSTR /*path*/)			{}
++	void				Render			()							{}
++	int					q_LoadSearch	(const Fvector& /*pos*/)	{ return 0; }
++	DWORD				q_Node			(DWORD id, const Fvector& /*pos*/) { return id; }
++	NodeCompressed*		Node			(DWORD /*id*/)				{ return 0; }
++};
+diff --git a/xr_3da/iq.h b/xr_3da/iq.h
+new file mode 100644
+index 0000000..962f306
+--- /dev/null
++++ b/xr_3da/iq.h
+@@ -0,0 +1,38 @@
++#ifndef _BRAIN_H
++#define _BRAIN_H
++namespace IQ {
++
++// Target class
++enum TCLASS
++{
++	TCLASS_Primary	=0,
++	TCLASS_Secondary=1,
++	TCLASS_Optional	=2
++};
++
++// Main interface (note <*> means 'controlled' )
++struct IQ_Brain 
++{
++	float		EyeFOV;			// <*> field-of-view
++	float		EyeRange;		// <*> smaller - better performance
++
++	Object*		Target;			// <*> selected target or NULL (default)
++	Vector		TargetPoint;	// <*> for directed movements
++	int			TargetGroup;	// group of target
++	float		TargetCost;		// distance to target (only if target valid)
++
++	int			NaviMode;		// <*> Navigation mode
++	float		NaviPrediction;	// <*> 0..1  - coeff. of prediction of target movement
++	float		NaviSpeed;		// <*> speed of movement
++	float		NaviJumpPower;
++	Vector		NaviDir;		// <*> direction of model. Only in NAVI_STAY mode
++
++	float		AuralPerception;// <*> 0..1  - coeff. of aural perception
++
++	// Subclasses
++	IQ_Timer	Timers	[6];
++	IQ_Visible	Visible	[4];	// 4 groups max (primary,secondary,optional)
++};
++
++};
++#endif
+\ No newline at end of file
+diff --git a/xr_3da/occluder.h b/xr_3da/occluder.h
+new file mode 100644
+index 0000000..6332d9e
+--- /dev/null
++++ b/xr_3da/occluder.h
+@@ -0,0 +1,51 @@
++// Occluder.h: interface for the COccluderSystem class.
++//
++// xrb: this header is missing from the VSS archive at build 1098 (the only surviving copy is an
++// older one with another interface). Reconstructed from Occluder.cpp of the same date and from its
++// callers (Portal.cpp, FStaticRender_SceneGraph.cpp); the implementation is the original one.
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_)
++#define AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_
++#pragma once
++
++#include "frustum.h"
++
++class ENGINE_API FBasicVisual;
++class ENGINE_API CStream;
++
++// frustum test masks: [0] = view frustum of the sector, [1..7] = selected occluders
++struct CVisiCache
++{
++	BYTE			cache[8];
++};
++
++struct SOccluder
++{
++	DWORD			id;
++	float			area;
++	CFrustum		F;
++	IC bool operator < (const SOccluder& O) const { return area > O.area; }	// largest first
++};
++
++class ENGINE_API COccluderSystem
++{
++private:
++	CFrustum*					baseF;
++	vector<vector<Fvector> >	occluders;
++	vector<CFrustum>			selected;
++public:
++	void		Load			(CStream* fs);
++	void		Select			(CFrustum& F);
++	IC void		InitCache		(CVisiCache& T)
++	{
++		T.cache[0]	= baseF->getMask();
++		for (DWORD i=0; i<7; i++)	T.cache[i+1] = (i<selected.size())?selected[i].getMask():0;
++	}
++	EFC_Visible	visibleVisual	(CVisiCache& T, FBasicVisual* pVisual);
++	EFC_Visible	visibleSphere	(CVisiCache& T, Fvector &C, float r);
++	EFC_Visible	visibleSphereNC	(Fvector &C, float r);
++	sPoly*		clipPortal		(sPoly& S, sPoly& D);
++};
++
++#endif // !defined(AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_)
+diff --git a/xr_3da/pure.h b/xr_3da/pure.h
+index a8f496a..42a6557 100644
+--- a/xr_3da/pure.h
++++ b/xr_3da/pure.h
+@@ -32,7 +32,7 @@ struct _REG_INFO {
+ 
+ ENGINE_API extern int	__cdecl	_REG_Compare(const void *, const void *);
+ 
+-template <class ENGINE_API T> class ENGINE_API CRegistrator		// the registrator itself
++template <class T> class ENGINE_API CRegistrator		// the registrator itself
+ {
+ 	friend ENGINE_API int	__cdecl	_REG_Compare(const void *, const void *);
+ public:
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index fe64ed6..e7b057c 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -69,7 +69,7 @@
+ 
+ #ifndef DEBUG
+ #pragma inline_depth	( 254 )
+-#pragma inline_recursion( on )
++#pragma inline_recursion( off )	// xrb: VC6 stopped earlier; a current compiler expands FixedMap.h 16 levels deep for many minutes
+ #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+ #define inline			__forceinline
+ #define _inline			__forceinline
+@@ -112,6 +112,7 @@ using namespace std;
+ #endif
+ #include "defines.h"
+ #include "pure.h"
++#include "fixedvector.h"
+ #include "vector.h"
+ #ifndef NO_XRLOG
+ #include "log.h"
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 444e492..a05cb15 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -52,6 +52,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xrShaderLib.cpp b/xr_3da/xrShaderLib.cpp
+new file mode 100644
+index 0000000..68ebb39
+--- /dev/null
++++ b/xr_3da/xrShaderLib.cpp
+@@ -0,0 +1,63 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++// #include "xrShaderDef.h"
++
++static CLASS_ID signature = MK_CLSID('R','E','D','A','H','S','r','x');
++
++IC bool sort_pred(const SH_ShaderDef& A, const SH_ShaderDef& B)
++{	return strcmp(A.cName,B.cName)<0; }
++
++void shLibrary_Sort(std::vector<SH_ShaderDef> &LIB)
++{
++	std::sort(LIB.begin(),LIB.end(),sort_pred);
++}
++
++DWORD	shLibrary_GetCount	(const char *Name)
++{
++	CLASS_ID	sign; DWORD count;
++	int hload = _open(Name,O_BINARY|O_RDONLY);
++	_read	(hload,&sign,8	);
++	_read	(hload,&count,4	);
++	R_ASSERT(sign==signature);
++	_close	(hload);
++	return count;
++}
++void shLibrary_Load(const char *Name, std::vector<SH_ShaderDef> &LIB)
++{
++	LIB.clear	();
++	CLASS_ID	sign; DWORD count;
++	int hload = _open(Name,O_BINARY|O_RDONLY);
++	_read	(hload,&sign,8	);
++	_read	(hload,&count,4	);
++	R_ASSERT(sign==signature);
++	void* ptr = 0;
++	_readLZ (hload,ptr,filelength(hload)-8);
++	_close	(hload);
++
++	if (ptr) {
++		LIB.resize	(count);
++		CopyMemory	(LIB.begin(),ptr,count*sizeof(SH_ShaderDef));
++		free		(ptr);
++	}
++}
++
++void shLibrary_Save(const char *Name, std::vector<SH_ShaderDef> &LIB)
++{
++	DWORD count = LIB.size();
++	if (count) shLibrary_Sort(LIB);
++
++	int hsave = _open(Name,O_BINARY|O_CREAT|O_WRONLY|O_TRUNC,S_IREAD|S_IWRITE);
++	_write	(hsave,&signature,8);
++	_write	(hsave,&count,4);
++	_writeLZ(hsave,LIB.begin(),count*sizeof(SH_ShaderDef));
++	_close	(hsave);
++}
++
++int	shLibrary_Find(const char* Name, std::vector<SH_ShaderDef> &LIB)
++{
++	SH_ShaderDef	D; strcpy(D.cName,Name);
++	SH_ShaderDef*	P = std::lower_bound(LIB.begin(),LIB.end(),D,sort_pred);
++	if ((P!=LIB.end()) && (0==strcmp(P->cName,Name)) ) return P-LIB.begin();
++	return -1;
++}
+diff --git a/xr_3da/xrShaderLib.h b/xr_3da/xrShaderLib.h
+new file mode 100644
+index 0000000..c251c39
+--- /dev/null
++++ b/xr_3da/xrShaderLib.h
+@@ -0,0 +1,9 @@
++#pragma once
++
++#include "xrShaderDef.h"
++
++void	shLibrary_Sort		(std::vector<SH_ShaderDef> &LIB);
++DWORD	shLibrary_GetCount	(const char *Name);
++void	shLibrary_Load		(const char *Name, std::vector<SH_ShaderDef> &LIB);
++void	shLibrary_Save		(const char *Name, std::vector<SH_ShaderDef> &LIB);
++int		shLibrary_Find		(const char* Name, std::vector<SH_ShaderDef> &LIB);
+diff --git a/xr_3da/xrShaderTypes.h b/xr_3da/xrShaderTypes.h
+new file mode 100644
+index 0000000..0164c50
+--- /dev/null
++++ b/xr_3da/xrShaderTypes.h
+@@ -0,0 +1,16 @@
++#pragma once
++
++#include "fixedvector.h"
++
++const DWORD			sh_STAGE_MAX	= 4;
++const DWORD			sh_PASS_MAX		= 8;
++
++typedef char		sh_name			[64];
++
++class ENGINE_API	CTexture;
++class ENGINE_API	CXRShader;
++
++typedef svector<sh_name,sh_STAGE_MAX*sh_PASS_MAX>	tex_names;
++typedef svector<CTexture*,sh_STAGE_MAX>				tex_vector;
++typedef svector<tex_vector,sh_PASS_MAX>				tex_handles;
++
+diff --git a/xr_3da/xr_func.cpp b/xr_3da/xr_func.cpp
+new file mode 100644
+index 0000000..8daf275
+--- /dev/null
++++ b/xr_3da/xr_func.cpp
+@@ -0,0 +1,69 @@
++#include "stdafx.h"
++#include "xr_func.h"
++
++//----------------------------------------------------------------------
++// Function	:
++// Purpose	:
++//----------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest)
++{
++	strcpy						(dest, name);
++    char						*sTmpName = dest;
++
++    // Find the extension
++    while((sTmpName[0] != '.') && sTmpName[0] )	sTmpName ++;
++    strcpy						(sTmpName, ext);
++	return						dest;
++}
++
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name )
++{
++	strcpy						( name, full );
++	char *ext					= name;
++    // Find the extension
++    while((*ext != '.') && *ext )	ext++;
++	*ext						= 0;
++	return						name;
++}
++/*
++LPSTR							_GetFileExt				( LPCSTR name, LPSTR ext )
++{
++	char *temp;
++	ext[0]						= 0;
++    if (temp = _tcsrchr(name, _T('.'))) strcpy			( ext, temp );
++	return						temp;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta()
++// Purpose	:	Returns angle between vectors (gradus)
++// Note		:	vectors must be normalized
++//----------------------------------------------------------------------
++float   						_GetTheta( Fvector* vector1, Fvector* vector2 )
++{
++	float   					angle					= 0;
++	float   					vector_dest				= VECTOR_RANGE(vector1, vector2);
++
++//	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++
++	return angle;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta2()
++// Purpose	:	Returns angle between vectors (gradus)
++//----------------------------------------------------------------------
++float   						_GetThetaCos( Fvector* v1, Fvector* v2 )
++{
++	float   					angle					= 0;
++	float   					cosa					= 0;
++
++	cosa	=	v1->dotproduct(*v2)/			//(v1->x*v2->x + v1->y*v2->y + v1->z*v2->z) /
++				(v1->magnitude() * v2->magnitude());		//D3DVAL(sqrt((SQR(v1->x) + SQR(v1->y) + SQR(v1->z))*(SQR(v2->x) + SQR(v2->y) + SQR(v2->z))));
++
++	angle						= -cosa;
++
++	return angle;
++}
++*/
+diff --git a/xr_3da/xr_func.h b/xr_3da/xr_func.h
+new file mode 100644
+index 0000000..c9ab98d
+--- /dev/null
++++ b/xr_3da/xr_func.h
+@@ -0,0 +1,38 @@
++#ifndef __XR_FUNC_H__
++#define __XR_FUNC_H__
++
++// xrb: xr_3da/xr_func.h is missing from the VSS archive at build 1098. Reconstructed from the shared
++// copy of the same date (Editor/Edit/xr_func.h: strconcat, strext), the signatures of the surviving
++// xr_func.cpp (const names) and normalize_angle, used by NET_utils.h and defined nowhere in the tree
++// (body as in the later engine's angle_normalize: angle into [0, 2*PI)).
++
++//-----------------------------------------------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest );
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name );
++
++// dest = S1+S2
++IC char*						strconcat				( char* dest, const char* S1, const char* S2)
++{	return strcat(strcpy(dest,S1),S2); }
++
++// dest = S1+S2+S3
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3)
++{	return strcat(strcat(strcpy(dest,S1),S2),S3); }
++
++// dest = S1+S2+S3+S4
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3, const char* S4)
++{	return strcat(strcat(strcat(strcpy(dest,S1),S2),S3),S4); }
++
++// return pointer to ".ext"
++IC char*						strext					( const char* S )
++{	return strchr(const_cast<char*> (S),'.'); }
++
++IC float						normalize_angle			( float a )
++{
++	float	div		= a/6.2831853f;
++	int		rnd		= (div>0)?int(floorf(div)):int(ceilf(div));
++	float	frac	= div-rnd;
++	if (frac<0)		frac += 1.f;
++	return	frac*6.2831853f;
++}
++
++#endif //__XR_FUNC_H__
+diff --git a/xr_3da/xr_mac.h b/xr_3da/xr_mac.h
+new file mode 100644
+index 0000000..3f3474a
+--- /dev/null
++++ b/xr_3da/xr_mac.h
+@@ -0,0 +1,8 @@
++#ifndef __XR_MAC_H__
++#define __XR_MAC_H__
++
++//макросы
++
++// MACROS
++
++#endif //__XR_MAC_H__

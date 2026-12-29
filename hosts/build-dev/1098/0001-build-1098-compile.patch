@@ -3573,3 +3573,16 @@ index 0000000..3f3474a
 +// MACROS
 +
 +#endif //__XR_MAC_H__
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index 7133741..9b8b784 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -66,7 +66,7 @@
+ 
+ #ifndef DEBUG
+ #pragma inline_depth	( 254 )
+-#pragma inline_recursion( on )
++#pragma inline_recursion( off )	// xrb: VC6 stopped earlier; a current compiler expands FixedMap.h 16 levels deep for many minutes
+ #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+ #define inline			__forceinline
+ #define _inline			__forceinline

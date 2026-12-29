@@ -71,11 +71,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the "
                     "installed Oblivion Lost Remake). Empty: next to the SoC host",
         subtype="FILE_PATH")
-    b1098_exe: StringProperty(
-        name="Build 1098 host",
-        description="XR_3DA.exe in runtime/build-1098/bin made by build.bat -Exhibit build-1098 "
-                    "(resources come from the archive of the build). Empty: next to the SoC host",
-        subtype="FILE_PATH")
+    dev_runtime: StringProperty(
+        name="Development builds",
+        description="Folder with the hosts of the 2002 builds (build-1097, build-1098, no-1102) made by "
+                    "build.bat -Exhibit <build>. Empty: next to the SoC host",
+        subtype="DIR_PATH")
     xr2_exe: StringProperty(
         name="X-Ray 2.0 host",
         description="xrb-xray2.exe in runtime/xray-2.0/xr2-dsgn/build/x64 made by build.bat -Exhibit xray-2.0 "
@@ -106,7 +106,12 @@ class XRB_Preferences(bpy.types.AddonPreferences):
                "ixray-1.6": getattr(self, "ixr_exe", ""), "olr-3.0": getattr(self, "olr_exe", ""),
                "ogsr-soc": getattr(self, "ogsr_soc_exe", ""), "ogsr-cop": getattr(self, "ogsr_cop_exe", ""),
                "monolith": getattr(self, "mono_exe", ""), "funnystalker": getattr(self, "fs_exe", ""),
-               "build-1098": getattr(self, "b1098_exe", ""), "xray-2.0": getattr(self, "xr2_exe", "")}
+               "xray-2.0": getattr(self, "xr2_exe", "")}
+        if profile in session.DEV_BUILDS:           # все билды — в одном каталоге: <каталог>\\<билд>\\bin\\XR_3DA.exe
+            top = bpy.path.abspath(getattr(self, "dev_runtime", ""))
+            if not top and self.soc_exe:
+                top = os.path.join(os.path.dirname(bpy.path.abspath(self.soc_exe)), "..", "..")
+            return os.path.normpath(os.path.join(top, profile, "bin", session.EXE_NAMES[profile])) if top else ""
         if profile in own:
             if own[profile]:
                 return bpy.path.abspath(own[profile])
@@ -191,10 +196,12 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         if not self.olr_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("olr-3.0")), translate=False)
         box = col.box()
-        box.label(text="Build 1098: S.T.A.L.K.E.R. development build, 2002 (DX8)")
-        box.prop(self, "b1098_exe")
-        if not self.b1098_exe:
-            box.label(text=i18n.tr("Current: %s", self.exe_for("build-1098")), translate=False)
+        box.label(text="S.T.A.L.K.E.R. development builds, 2002 (DX8)")
+        box.prop(self, "dev_runtime")
+        if not self.dev_runtime:
+            exe = self.exe_for(session.DEV_BUILDS[0])
+            box.label(text=i18n.tr("Current: %s", os.path.normpath(os.path.join(exe, "..", "..", "..")) if exe else ""),
+                      translate=False)
         box = col.box()
         box.label(text="X-Ray 2.0: S.T.A.L.K.E.R. 2 prototype, 2011 (DX11)")
         box.prop(self, "xr2_exe")

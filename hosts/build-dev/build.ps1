@@ -1,22 +1,31 @@
-﻿# Экспонаты build-<N>: билды разработки S.T.A.L.K.E.R. 2002-2003 годов (сейчас — 1098 от 3.02.2002), Win32, DirectX 8.
-# Подключается из корневого build.ps1 (dot-source, $DevBuild = номер билда): там уже проверены git, Visual Studio,
+﻿# Билды разработки S.T.A.L.K.E.R. 2002 года, Win32, DirectX 8: официальные build-<N> и неофициальные чекпоинты рендера no-<N>.
+# Подключается из корневого build.ps1 (dot-source, $DevTag = имя экспоната и тега): там уже проверены git, Visual Studio,
 # набор инструментов, заданы $Root, $Config, $Rebuild, $msbuild, $Toolset и Step/Ok/Info/Warn/Fail/Run.
 #
-# Исходники: тег build-<N> архива VSS (shibisty/xray-vss-archive; -VssArchive — своя копия), только каталоги движка.
-# <N>\0001-*.patch — правки под современный компилятор и файлы, которых в архиве на эту дату нет (заглушки);
-# <N>\skip.txt — исходники проекта, которых в архиве нет. Проекты VC6 (.dsp) переводит dsp2vcxproj.py (Python 3).
+# Исходники: тег <build|no>-<N> архива VSS (shibisty/xray-vss-archive; -VssArchive — своя копия), только каталоги движка.
+# <каталог правок>\0001-*.patch — правки под современный компилятор и файлы, которых в архиве на эту дату нет;
+# <каталог правок>\skip.txt — исходники проекта, которых в архиве нет. Проекты VC6 (.dsp) переводит dsp2vcxproj.py (Python 3).
 # DirectX 8.1 SDK (октябрь 2001) — archive.org/details/dx81sdk_full (173 МБ, сверка sha256), только заголовки и .lib.
-# Мост: своя xrGame.dll (<N>\xrBridgeGame); рендер внутри XR_3DA.exe не меняется.
+# Мост: своя xrGame.dll (xrBridgeGame, одна на все билды); рендер внутри XR_3DA.exe не меняется.
 # Ресурсы: из архива билда (-DevArchives — папка с архивами *build_<N>*.7z); его exe и dll не распаковываются.
 
+# Own — каталог правок (у 1097 и 1098 разница в один день, правки одни); Res — чей архив даёт ресурсы;
+# Sub — каталог игры внутри архива
+$DevTable = @{
+    'build-1097' = @{ Own = '1098'; Res = 'build-1097'; Sub = 'game' }
+    'build-1098' = @{ Own = '1098'; Res = 'build-1098'; Sub = '' }
+    'no-1102'    = @{ Own = '1102'; Res = 'build-1097' }
+}
+$DevInfo    = $DevTable[$DevTag]
+if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
+$DevBuild   = $DevTag -replace '^\w+-', ''
 $DevHost    = Join-Path $Root 'hosts\build-dev'
-$DevOwn     = Join-Path $DevHost $DevBuild
+$DevOwn     = Join-Path $DevHost $DevInfo.Own
 $DevWork    = Join-Path $Root "deps\build-dev\$DevBuild"
 $DevSrc     = Join-Path $DevWork 'src'
 $DevOut     = Join-Path $DevWork 'out'
-$DevRuntime = Join-Path $Root "runtime\build-$DevBuild"
+$DevRuntime = Join-Path $Root "runtime\$DevTag"
 $DevGame    = Join-Path $DevRuntime 'game'
-$DevTag     = "build-$DevBuild"
 
 if ($Config -ne 'Release') { Warn "Билд $DevBuild собирается только как Release|Win32 (задано $Config)" }
 $py = Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -102,27 +111,48 @@ function Convert-Dsp($name, $dsp, [string[]] $extra) {
 }
 Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' 'xr_3da\XR_3DA.dsp' $skipArgs) @()
 Build-Dev 'xrCPU_Pipe' (Convert-Dsp 'xrCPU_Pipe' 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.dsp' @()) @("/p:XrbEngineLib=$DevOut\XR_3DA.lib")
-Build-Dev 'xrGame' (Join-Path $DevOwn 'xrBridgeGame\xrBridgeGame.vcxproj') @("/p:XrbSrc=$DevSrc\xr_3da", '/p:TargetName=xrGame')
+Build-Dev 'xrGame' (Join-Path $DevHost 'xrBridgeGame\xrBridgeGame.vcxproj') @("/p:XrbSrc=$DevSrc\xr_3da", "/p:XrbBuild=$DevBuild", "/p:XrbExhibit=$DevTag", '/p:TargetName=xrGame')
 
 # ------------------------------------------------------------------------------------------------
 Step "Билд ${DevBuild}: ресурсы"
 
 $pathFile = Join-Path $Root 'runtime\dev_archives_path.txt'
 if (-not $DevArchives -and (Test-Path $pathFile)) { $DevArchives = (Get-Content $pathFile -Raw).Trim() }
-if (-not (Test-Path (Join-Path $DevGame 'system.ltx'))) {
+# ресурсы билда $tag из его архива -> runtime\<tag>\game
+function Expand-DevGame($tag) {
+    $game = Join-Path $Root "runtime\$tag\game"
+    if (Test-Path (Join-Path $game 'system.ltx')) { return $game }
+    $n = $tag -replace '^\w+-', ''
+    $sub = $DevTable[$tag].Sub
     $arc = $null
     if ($DevArchives -and (Test-Path $DevArchives)) {
-        $arc = Get-ChildItem $DevArchives -File -Filter "*build_${DevBuild}_*.7z" | Select-Object -First 1
+        $arc = Get-ChildItem $DevArchives -File -Filter "*build_${n}_*.7z" | Select-Object -First 1
     }
-    if (-not $arc) { Fail "нужен архив билда: build.bat -Exhibit $DevTag -DevArchives `"<папка с XRay_Engine_build_${DevBuild}_*.7z>`" (запомнится)" }
-    New-Item -ItemType Directory -Force $DevGame | Out-Null
+    if (-not $arc) { Fail "нужен архив билда ${n}: build.bat -Exhibit $DevTag -DevArchives `"<папка с XRay_Engine_build_${n}_*.7z>`" (запомнится)" }
+    New-Item -ItemType Directory -Force $game | Out-Null
     Set-Content -Path $pathFile -Value $DevArchives -Encoding UTF8
     Info "распаковка $($arc.FullName)…"
-    if ((Run $sevenZip @('x', '-y', $arc.FullName, "-o$DevGame", '-x!*.exe', '-x!*.dll', '-bso0', '-bsp0')) -ne 0) { Fail "не распаковался $($arc.FullName)" }
+    if ($sub) { $to = Join-Path $Root "runtime\$tag\unpack" } else { $to = $game }
+    $a = @('x', '-y', $arc.FullName, "-o$to", '-xr!*.exe', '-xr!*.dll', '-bso0', '-bsp0')
+    if ($sub) { $a += "$sub\*" }
+    if ((Run $sevenZip $a) -ne 0) { Fail "не распаковался $($arc.FullName)" }
+    if ($sub) {
+        Get-ChildItem (Join-Path $to $sub) -Force | Move-Item -Destination $game -Force
+        Remove-Item -Recurse -Force $to
+    }
     # user.ltx пишет аддон при каждом запуске; настройки разработчиков остаются рядом
-    if (Test-Path (Join-Path $DevGame 'user.ltx')) { Move-Item (Join-Path $DevGame 'user.ltx') (Join-Path $DevGame 'user_original.ltx') -Force }
+    if (Test-Path (Join-Path $game 'user.ltx')) { Move-Item (Join-Path $game 'user.ltx') (Join-Path $game 'user_original.ltx') -Force }
+    if (-not (Test-Path (Join-Path $game 'system.ltx'))) { Fail "в $game нет system.ltx: не тот архив?" }
+    return $game
 }
-if (-not (Test-Path (Join-Path $DevGame 'system.ltx'))) { Fail "в $DevGame нет system.ltx: не тот архив?" }
+$res = Expand-DevGame $DevInfo.Res
+if ($DevInfo.Res -ne $DevTag) {
+    # чекпоинт без своего архива: data — ссылкой на ресурсы соседнего билда, библиотека шейдеров — в формате этой даты
+    New-Item -ItemType Directory -Force $DevGame | Out-Null
+    foreach ($f in @('system.ltx', 'startup.ltx', 'particles.xr')) { Copy-Item (Join-Path $res $f) $DevGame -Force }
+    Ensure-Junction (Join-Path $DevGame 'data') (Join-Path $res 'data')
+    if ((Run $py.Source @((Join-Path $DevOwn 'make_shaders.py'), (Join-Path $res 'shaders.xr'), (Join-Path $DevGame 'shaders.xr'))) -ne 0) { Fail 'не собралась библиотека шейдеров' }
+}
 Ok "ресурсы: $DevGame"
 
 $DevBin = Join-Path $DevRuntime 'bin'

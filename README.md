@@ -60,7 +60,7 @@ What the archive shows:
 
 | Build | xrCore build date | Tag in `shibisty/xray-vss-archive` | Renderer | Commits described | Status |
 |---|---|---|---|---|---|
-| 1097 | 2002-02-02 | [`build-1097`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1097) | R1 inside the exe (DX8) | ✅ 739 | planned |
+| 1097 | 2002-02-02 | [`build-1097`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1097) | R1 inside the exe (DX8) | ✅ 739 | `hosts/build-dev` ([notes](doc/build-1097.md)) |
 | 1098 | 2002-02-03 | [`build-1098`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1098) | R1 inside the exe (DX8) | ✅ 37 | `hosts/build-dev` ([notes](doc/build-1098.md)) |
 | 1114 | 2002-05-19 | [`build-1114`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1114) | R1 inside the exe (DX8) | ✅ 2530 | planned |
 | 1096 ¹ | 2002-06-01 | [`build-1096`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1096) | R1 inside the exe (DX8) | ✅ 311 | planned |
@@ -149,7 +149,7 @@ Not official builds: 39 dates between them where the renderer really changed, ta
 
 | Checkpoint | Date | Tag | Inside segment | What the renderer can do |
 |---|---|---|---|---|
-| 1102 | 2002-03-07 | [`no-1102`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1102) | build-1114 | New shader system: blenders, shaders.xr, sorted scene |
+| 1102 | 2002-03-07 | [`no-1102`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1102) | build-1114 | New shader system: blenders, shaders.xr, sorted scene. **Works**: `hosts/build-dev` ([notes](doc/no-1102.md)) |
 | 1105 | 2002-04-10 | [`no-1105`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1105) | build-1114 | Render-target post-process: blur and grayscale screen passes |
 | 1125 | 2002-04-30 | [`no-1125`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1125) | build-1114 | Multi-texture blenders: lightmap, detail, env-map |
 | 1109 | 2002-06-14 | [`no-1109`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1109) | build-1154 | HOM: software occlusion culling of static geometry |
@@ -217,7 +217,7 @@ addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
 hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
 hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
 build.bat, build.ps1 environment check, sources, build and runtime layout in one command
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|build-1098|xray-2.0`, `-DevArchives` folder with the build archives, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|build-1097|build-1098|no-1102|xray-2.0`, `-DevArchives` folder with the build archives, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
 test.bat, test.ps1   add-on tests (unit and inside Blender)
 tests/               the tests
 tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests

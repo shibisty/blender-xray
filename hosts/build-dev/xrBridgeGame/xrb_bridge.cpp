@@ -6,8 +6,6 @@
 CXrbBridge*			g_xrb = 0;
 static WNDPROC		s_wndproc = 0;
 
-#define XRB_ENGINE_NAME	"build-1098"
-
 static bool arg(LPCSTR key)	{ return strstr(GetCommandLine(), key) != 0; }
 
 // ---------------------------------------------------------------------------------------------
@@ -113,6 +111,8 @@ void CXrbBridge::OnFrame()
 		if (m_rt)
 		{
 			CHK_DX(HW.pDevice->SetRenderTarget(m_rt, m_ds));
+			// движок чистит только глубину: кадр закрывает небо. Купол 1097 ниже горизонта кончается — там цвет тумана
+			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
 			Device.dwWidth = m_rt_w; Device.dwHeight = m_rt_h;
 			Device.fWidth_2 = float(m_rt_w) / 2; Device.fHeight_2 = float(m_rt_h) / 2;
 		}
@@ -189,12 +189,23 @@ static const BYTE* find_chunk(const BYTE* p, DWORD size, DWORD id, DWORD& len)
 	return 0;
 }
 
+#if XRB_BUILD < 1102
+
 static bool shader_known(LPCSTR name)
 {
 	for (DWORD i = 0; i < Device.Shader.shaders.size(); ++i)
 		if (0 == strcmp(Device.Shader.shaders[i]->cName, name)) return true;
 	return false;
 }
+// менеджер сравнивает шейдеры по адресу — не оставлять ему удалённый
+static void shaders_forget()	{ Device.Shader.SetNULL(); }
+
+#else
+
+static bool shader_known(LPCSTR name)	{ return Device.Shader.blenders.find(LPSTR(name)) != Device.Shader.blenders.end(); }
+static void shaders_forget()			{ Device.Shader.cache.Invalidate(); }
+
+#endif
 
 // текстура, записанная аддоном после старта движка, — в список файлов движка
 static bool texture_known(LPCSTR name)
@@ -273,7 +284,7 @@ void CXrbBridge::put_xform(xrb_object* O, const Fmatrix& M)
 
 void CXrbBridge::destroy(xrb_object* O)
 {
-	Device.Shader.SetNULL();			// менеджер сравнивает шейдеры по адресу — не оставлять ему удалённый
+	shaders_forget();
 	for (size_t i = 0; i < O->parts.size(); ++i) { O->parts[i].V->Release(); delete O->parts[i].V; }
 	delete O;
 }

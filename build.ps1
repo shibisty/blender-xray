@@ -40,8 +40,9 @@
   распакованная gamedata ЗП (-CopGame).
   OLR (-Exhibit olr-3.0, только явно): hosts\olr-3.0\build.ps1 — museum\olr-3.0 (OLR-xray/OLR-3.0 @ 2905fbd,
   R1/R2), ресурсы — установленная Oblivion Lost Remake (-OlrGame).
-  Билд 1098 (-Exhibit build-1098, только явно): hosts\build-dev\build.ps1 — движок 3.02.2002 из архива VSS (тег
-  build-1098), Win32, DirectX 8; нужны Python 3 и 7-Zip; ресурсы — из архива билда (-DevArchives <папка с .7z>).
+  Билды разработки 2002 года (-Exhibit build-1097, build-1098, no-1102; только явно): hosts\build-dev\build.ps1 — движок
+  из архива VSS (тег с тем же именем), Win32, DirectX 8; нужны Python 3 и 7-Zip; ресурсы — из архива билда (-DevArchives
+  <папка с .7z>), у неофициального no-1102 — из архива билда 1097.
   X-Ray 2.0 (-Exhibit xray-2.0, только явно): hosts\xray-2.0\build.ps1 — museum\xray-2.0 (tsnest/xray-2-2011 @ 1795aa3,
   x64, DX11; нужны Python 3 и 7-Zip), ресурсы — из архива прототипа S.T.A.L.K.E.R. 2 от 7.12.2011 (-Xr2Archive).
 
@@ -56,7 +57,7 @@
   build.bat -Exhibit monolith -AnomalyGame "C:\games\Anomaly"
   build.bat -Exhibit funnystalker -CopGame "C:\games\stalker\Call of Pripyat"
   build.bat -Exhibit olr-3.0 -OlrGame "C:\games\OLR"
-  build.bat -Exhibit build-1098 -DevArchives "D:\stalker builds"
+  build.bat -Exhibit build-1097,build-1098,no-1102 -DevArchives "D:\stalker builds"
   build.bat -Exhibit xray-2.0 -Xr2Archive "D:\S.T.A.L.K.E.R. 2 (Dec 7, 2011 prototype).7z"
   build.bat -Config Mixed
 #>
@@ -86,8 +87,15 @@ param(
     # архив VSS с исходниками билдов: своя копия вместо github.com/shibisty/xray-vss-archive
     [string] $VssArchive = '',
     # какие экспонаты собирать (openxray, lost-alpha, lost-alpha-dc, ixray-1.6, ogsr-soc, ogsr-cop, monolith, funnystalker, olr-3.0 и xray-2.0 — только явно: свои зависимости, несколько ГБ)
-    [ValidateSet('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'ixray-1.6', 'ogsr-soc', 'ogsr-cop', 'monolith', 'funnystalker', 'olr-3.0', 'build-1098', 'xray-2.0')] [string[]] $Exhibit = @('all')
+    [string[]] $Exhibit = @('all')
 )
+
+# build.bat запускает скрипт через -File: список через запятую приходит одной строкой, поэтому имена проверяются здесь
+$ExhibitNames = @('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'ixray-1.6', 'ogsr-soc', 'ogsr-cop', 'monolith', 'funnystalker', 'olr-3.0', 'build-1097', 'build-1098', 'no-1102', 'xray-2.0')
+$Exhibit = @($Exhibit | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+foreach ($e in $Exhibit) {
+    if ($ExhibitNames -notcontains $e) { Write-Host "Нет такого экспоната: $e. Есть: $($ExhibitNames -join ', ')" -ForegroundColor Red; exit 1 }
+}
 
 $ErrorActionPreference = 'Stop'
 $Root    = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -108,7 +116,7 @@ $BuildOgsrCop = ($Exhibit -contains 'ogsr-cop')
 $BuildMono = ($Exhibit -contains 'monolith')
 $BuildFs = ($Exhibit -contains 'funnystalker')
 $BuildOlr = ($Exhibit -contains 'olr-3.0')
-$DevBuilds = @($Exhibit | Where-Object { $_ -match '^build-\d+$' } | ForEach-Object { $_.Substring(6) })
+$DevTags = @($Exhibit | Where-Object { $_ -match '^(build|no)-\d+$' })
 $BuildXr2 = ($Exhibit -contains 'xray-2.0')
 
 function Step($text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
@@ -385,7 +393,7 @@ if ($BuildOgsrCop) { $OgsrName = 'ogsr-cop'; . (Join-Path $Root 'hosts\ogsr\buil
 if ($BuildMono) { . (Join-Path $Root 'hosts\monolith\build.ps1') }
 if ($BuildFs) { . (Join-Path $Root 'hosts\funnystalker\build.ps1') }
 if ($BuildOlr) { . (Join-Path $Root 'hosts\olr-3.0\build.ps1') }
-foreach ($DevBuild in $DevBuilds) { . (Join-Path $Root 'hosts\build-dev\build.ps1') }
+foreach ($DevTag in $DevTags) { . (Join-Path $Root 'hosts\build-dev\build.ps1') }
 if ($BuildXr2) { . (Join-Path $Root 'hosts\xray-2.0\build.ps1') }
 
 # аддон Blender — zip для Edit > Preferences > Get Extensions > Install from Disk
@@ -439,8 +447,8 @@ if ($BuildFs) {
 if ($BuildOlr) {
     Info "Хост OLR: $(Join-Path $Root 'runtime\olr-3.0\bin\XR_3DA.exe') (игра: $OlrGame)"
 }
-foreach ($b in $DevBuilds) {
-    Info "Хост билда ${b}: $(Join-Path $Root "runtime\build-$b\bin\XR_3DA.exe") (ресурсы: runtime\build-$b\game)"
+foreach ($b in $DevTags) {
+    Info "Хост ${b}: $(Join-Path $Root "runtime\$b\bin\XR_3DA.exe") (ресурсы: runtime\$b\game)"
 }
 if ($BuildXr2) {
     Info "Хост X-Ray 2.0: $(Join-Path $Root 'runtime\xray-2.0\xr2-dsgn\build\x64\xrb-xray2.exe') (архив: $Xr2Archive)"

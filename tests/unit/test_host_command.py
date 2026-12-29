@@ -154,23 +154,25 @@ class HostCommandTest(unittest.TestCase):
             session.host_command(cfg("funnystalker", exe, "r4"), 47044)
 
     def test_dev_build(self):
-        """Билд 1098: bin\\XR_3DA.exe, рабочий каталог — game с system.ltx, там же user.ltx; подставку собирает хост."""
-        root, exe = runtime(self.tmp.name, "build-1098")
-        c = cfg("build-1098", exe, "r1")
-        with self.assertRaises(client.XrbError):                # нет ресурсов билда
-            session.host_command(c, 47045)
-        game = os.path.join(root, "game")
-        os.makedirs(game)
-        open(os.path.join(game, "system.ltx"), "w").close()
-        args, cwd, appdata = session.host_command(c, 47045)
-        self.assertEqual(args, [exe, "-q", "-xrb_port", "47045"])
-        self.assertEqual((cwd, appdata), (game, game))
-        self.assertNotIn("renderer", session.user_ltx(c))       # рендер один, команды renderer в консоли нет
-        self.assertIn("vid_mode 640x480\n", session.user_ltx(c))
-        self.assertIn("build-1098", session.PLAIN_OGF)
-        self.assertIn("build-1098", session.NO_STAGE_FILES)
-        with self.assertRaises(client.XrbError):
-            session.host_command(cfg("build-1098", exe, "r2"), 47046)
+        """Билды разработки: bin\\XR_3DA.exe, рабочий каталог — game с system.ltx, там же user.ltx; подставку собирает хост."""
+        for name in session.DEV_BUILDS:
+            with self.subTest(name):
+                root, exe = runtime(self.tmp.name, name)
+                c = cfg(name, exe, "r1")
+                with self.assertRaises(client.XrbError):                # нет ресурсов билда
+                    session.host_command(c, 47045)
+                game = os.path.join(root, "game")
+                os.makedirs(game)
+                open(os.path.join(game, "system.ltx"), "w").close()
+                args, cwd, appdata = session.host_command(c, 47045)
+                self.assertEqual(args, [exe, "-q", "-xrb_port", "47045"])
+                self.assertEqual((cwd, appdata), (game, game))
+                self.assertNotIn("renderer", session.user_ltx(c))       # рендер один, команды renderer в консоли нет
+                self.assertIn("vid_mode 640x480\n", session.user_ltx(c))
+                self.assertIn(name, session.PLAIN_OGF)
+                self.assertIn(name, session.NO_STAGE_FILES)
+                with self.assertRaises(client.XrbError):
+                    session.host_command(cfg(name, exe, "r2"), 47046)
 
     def test_xray2(self):
         """X-Ray 2.0: раскладка прототипа (xr2-dsgn\\build\\x64, mounts), текстуры сцены — ключом -xrb_gamedata."""

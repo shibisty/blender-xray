@@ -389,46 +389,30 @@ T = {
         "Renderer von X-Ray 2.0: Direct3D 11, Deferred Shading (2011)", "Moteur de rendu de X-Ray 2.0 : Direct3D 11, rendu différé (2011)",
         "Renderizador de X-Ray 2.0: Direct3D 11, sombreado diferido (2011)", "X-Ray 2.0 のレンダラー：Direct3D 11、ディファード（2011年）",
         "X-Ray 2.0 渲染器：Direct3D 11，延迟着色（2011）"),
-    "Build 1098 (2002)": (
-        "Билд 1098 (2002)",
-        "Білд 1098 (2002)",
-        "Build 1098 (2002)",
-        "Build 1098 (2002)",
-        "Build 1098 (2002)",
-        "ビルド1098（2002年）",
-        "1098 版（2002）"),
-    "S.T.A.L.K.E.R. development build 1098 (3 February 2002), DX8": (
-        "Билд разработки S.T.A.L.K.E.R. 1098 (3 февраля 2002), DX8",
-        "Білд розробки S.T.A.L.K.E.R. 1098 (3 лютого 2002), DX8",
-        "S.T.A.L.K.E.R.-Entwicklungsbuild 1098 (3. Februar 2002), DX8",
-        "Build de développement 1098 de S.T.A.L.K.E.R. (3 février 2002), DX8",
-        "Build de desarrollo 1098 de S.T.A.L.K.E.R. (3 de febrero de 2002), DX8",
-        "S.T.A.L.K.E.R. 開発ビルド1098（2002年2月3日）、DX8",
-        "S.T.A.L.K.E.R. 开发版 1098（2002年2月3日），DX8"),
-    "Build 1098 host": (
-        "Хост билда 1098",
-        "Хост білда 1098",
-        "Host von Build 1098",
-        "Hôte du build 1098",
-        "Host del build 1098",
-        "ビルド1098 ホスト",
-        "1098 版宿主"),
-    "XR_3DA.exe in runtime/build-1098/bin made by build.bat -Exhibit build-1098 (resources come from the archive of the build). Empty: next to the SoC host": (
-        "XR_3DA.exe в runtime/build-1098/bin из build.bat -Exhibit build-1098 (ресурсы — из архива билда). Пусто — рядом с хостом ТЧ",
-        "XR_3DA.exe у runtime/build-1098/bin з build.bat -Exhibit build-1098 (ресурси — з архіву білда). Порожньо — поруч з хостом ТЧ",
-        "XR_3DA.exe in runtime/build-1098/bin aus build.bat -Exhibit build-1098 (Ressourcen aus dem Archiv des Builds). Leer: neben dem SoC-Host",
-        "XR_3DA.exe dans runtime/build-1098/bin produit par build.bat -Exhibit build-1098 (ressources tirées de l'archive du build). Vide : à côté de l'hôte SoC",
-        "XR_3DA.exe en runtime/build-1098/bin creado por build.bat -Exhibit build-1098 (recursos del archivo del build). Vacío: junto al host de SoC",
-        "build.bat -Exhibit build-1098 が作る runtime/build-1098/bin の XR_3DA.exe（リソースはビルドのアーカイブから）。空なら SoC ホストの隣",
-        "build.bat -Exhibit build-1098 生成的 runtime/build-1098/bin 中的 XR_3DA.exe（资源来自该版本的存档）。留空：SoC 宿主旁边"),
-    "Build 1098: S.T.A.L.K.E.R. development build, 2002 (DX8)": (
-        "Билд 1098: разработка S.T.A.L.K.E.R., 2002 (DX8)",
-        "Білд 1098: розробка S.T.A.L.K.E.R., 2002 (DX8)",
-        "Build 1098: Entwicklungsbuild von S.T.A.L.K.E.R., 2002 (DX8)",
-        "Build 1098 : build de développement de S.T.A.L.K.E.R., 2002 (DX8)",
-        "Build 1098: build de desarrollo de S.T.A.L.K.E.R., 2002 (DX8)",
-        "ビルド1098：S.T.A.L.K.E.R. 開発ビルド、2002年（DX8）",
-        "1098 版：S.T.A.L.K.E.R. 开发版，2002（DX8）"),
+    "Development builds": (
+        "Билды разработки", "Білди розробки", "Entwicklungsbuilds", "Builds de développement", "Builds de desarrollo",
+        "開発ビルド", "开发版"),
+    "Folder with the hosts of the 2002 builds (build-1097, build-1098, no-1102) made by build.bat -Exhibit <build>. "
+    "Empty: next to the SoC host": (
+        "Папка с хостами билдов 2002 года (build-1097, build-1098, no-1102) из build.bat -Exhibit <билд>. "
+        "Пусто — рядом с хостом ТЧ",
+        "Папка з хостами білдів 2002 року (build-1097, build-1098, no-1102) з build.bat -Exhibit <білд>. "
+        "Порожньо — поруч з хостом ТЧ",
+        "Ordner mit den Hosts der Builds von 2002 (build-1097, build-1098, no-1102) aus build.bat -Exhibit <Build>. "
+        "Leer: neben dem SoC-Host",
+        "Dossier des hôtes des builds de 2002 (build-1097, build-1098, no-1102) produits par build.bat -Exhibit <build>. "
+        "Vide : à côté de l'hôte SoC",
+        "Carpeta con los hosts de los builds de 2002 (build-1097, build-1098, no-1102) creados por "
+        "build.bat -Exhibit <build>. Vacío: junto al host de SoC",
+        "build.bat -Exhibit <ビルド> が作る2002年のビルド（build-1097、build-1098、no-1102）のホストのフォルダー。"
+        "空なら SoC ホストの隣",
+        "build.bat -Exhibit <版本> 生成的 2002 年各版本（build-1097、build-1098、no-1102）宿主所在的文件夹。"
+        "留空：SoC 宿主旁边"),
+    "S.T.A.L.K.E.R. development builds, 2002 (DX8)": (
+        "Билды разработки S.T.A.L.K.E.R., 2002 (DX8)", "Білди розробки S.T.A.L.K.E.R., 2002 (DX8)",
+        "Entwicklungsbuilds von S.T.A.L.K.E.R., 2002 (DX8)", "Builds de développement de S.T.A.L.K.E.R., 2002 (DX8)",
+        "Builds de desarrollo de S.T.A.L.K.E.R., 2002 (DX8)", "S.T.A.L.K.E.R. 開発ビルド、2002年（DX8）",
+        "S.T.A.L.K.E.R. 开发版，2002（DX8）"),
     "X-Ray 2.0 host": ("Хост X-Ray 2.0", "Хост X-Ray 2.0", "X-Ray-2.0-Host", "Hôte X-Ray 2.0", "Host de X-Ray 2.0",
                        "X-Ray 2.0 ホスト", "X-Ray 2.0 宿主"),
     "xrb-xray2.exe in runtime/xray-2.0/xr2-dsgn/build/x64 made by build.bat -Exhibit xray-2.0 (resources come from "
@@ -1048,6 +1032,37 @@ T = {
         "no se pudo conectar al host en el puerto %d: %s", "ポート %d のホストに接続できません：%s",
         "无法连接端口 %d 上的宿主：%s"),
 }
+
+# билды разработки 2002 года: названия и описания строятся по номеру и дате — (номер, официальный, день, месяц)
+_MONTHS = {2: ("February", "февраля", "лютого", "Februar", "février", "febrero"),
+           3: ("March", "марта", "березня", "März", "mars", "marzo")}
+for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, False, 7, 3)):
+    _en, _ru, _uk, _de, _fr, _es = _MONTHS[_m]
+    if _official:
+        T["Build %d (2002)" % _n] = (
+            "Билд %d (2002)" % _n, "Білд %d (2002)" % _n, "Build %d (2002)" % _n, "Build %d (2002)" % _n,
+            "Build %d (2002)" % _n, "ビルド%d（2002年）" % _n, "%d 版（2002）" % _n)
+        T["S.T.A.L.K.E.R. development build %d (%d %s 2002), DX8" % (_n, _day, _en)] = (
+            "Билд разработки S.T.A.L.K.E.R. %d (%d %s 2002), DX8" % (_n, _day, _ru),
+            "Білд розробки S.T.A.L.K.E.R. %d (%d %s 2002), DX8" % (_n, _day, _uk),
+            "S.T.A.L.K.E.R.-Entwicklungsbuild %d (%d. %s 2002), DX8" % (_n, _day, _de),
+            "Build de développement %d de S.T.A.L.K.E.R. (%d %s 2002), DX8" % (_n, _day, _fr),
+            "Build de desarrollo %d de S.T.A.L.K.E.R. (%d de %s de 2002), DX8" % (_n, _day, _es),
+            "S.T.A.L.K.E.R. 開発ビルド%d（2002年%d月%d日）、DX8" % (_n, _m, _day),
+            "S.T.A.L.K.E.R. 开发版 %d（2002年%d月%d日），DX8" % (_n, _m, _day))
+    else:
+        T["Checkpoint %d (2002)" % _n] = (
+            "Чекпоинт %d (2002)" % _n, "Чекпоінт %d (2002)" % _n, "Checkpoint %d (2002)" % _n,
+            "Point de contrôle %d (2002)" % _n, "Punto de control %d (2002)" % _n,
+            "チェックポイント%d（2002年）" % _n, "检查点 %d（2002）" % _n)
+        T["Unofficial renderer checkpoint %d (%d %s 2002), DX8" % (_n, _day, _en)] = (
+            "Неофициальный чекпоинт рендера %d (%d %s 2002), DX8" % (_n, _day, _ru),
+            "Неофіційний чекпоінт рендера %d (%d %s 2002), DX8" % (_n, _day, _uk),
+            "Inoffizieller Renderer-Checkpoint %d (%d. %s 2002), DX8" % (_n, _day, _de),
+            "Point de contrôle non officiel du moteur de rendu %d (%d %s 2002), DX8" % (_n, _day, _fr),
+            "Punto de control no oficial del renderizador %d (%d de %s de 2002), DX8" % (_n, _day, _es),
+            "レンダラーの非公式チェックポイント%d（2002年%d月%d日）、DX8" % (_n, _m, _day),
+            "渲染器非官方检查点 %d（2002年%d月%d日），DX8" % (_n, _m, _day))
 
 _CONTEXTS = ("*", "Operator")
 
