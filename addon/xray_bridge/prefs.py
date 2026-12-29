@@ -71,6 +71,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         description="XR_3DA.exe in runtime/olr-3.0/bin made by build.bat -Exhibit olr-3.0 (resources come from the "
                     "installed Oblivion Lost Remake). Empty: next to the SoC host",
         subtype="FILE_PATH")
+    b1098_exe: StringProperty(
+        name="Build 1098 host",
+        description="XR_3DA.exe in runtime/build-1098/bin made by build.bat -Exhibit build-1098 "
+                    "(resources come from the archive of the build). Empty: next to the SoC host",
+        subtype="FILE_PATH")
     xr2_exe: StringProperty(
         name="X-Ray 2.0 host",
         description="xrb-xray2.exe in runtime/xray-2.0/xr2-dsgn/build/x64 made by build.bat -Exhibit xray-2.0 "
@@ -101,7 +106,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
                "ixray-1.6": getattr(self, "ixr_exe", ""), "olr-3.0": getattr(self, "olr_exe", ""),
                "ogsr-soc": getattr(self, "ogsr_soc_exe", ""), "ogsr-cop": getattr(self, "ogsr_cop_exe", ""),
                "monolith": getattr(self, "mono_exe", ""), "funnystalker": getattr(self, "fs_exe", ""),
-               "xray-2.0": getattr(self, "xr2_exe", "")}
+               "build-1098": getattr(self, "b1098_exe", ""), "xray-2.0": getattr(self, "xr2_exe", "")}
         if profile in own:
             if own[profile]:
                 return bpy.path.abspath(own[profile])
@@ -185,6 +190,11 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         box.prop(self, "olr_exe")
         if not self.olr_exe:
             box.label(text=i18n.tr("Current: %s", self.exe_for("olr-3.0")), translate=False)
+        box = col.box()
+        box.label(text="Build 1098: S.T.A.L.K.E.R. development build, 2002 (DX8)")
+        box.prop(self, "b1098_exe")
+        if not self.b1098_exe:
+            box.label(text=i18n.tr("Current: %s", self.exe_for("build-1098")), translate=False)
         box = col.box()
         box.label(text="X-Ray 2.0: S.T.A.L.K.E.R. 2 prototype, 2011 (DX11)")
         box.prop(self, "xr2_exe")

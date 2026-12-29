@@ -99,6 +99,7 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("monolith", "X-Ray Monolith (Anomaly)", "X-Ray Monolith (x64), the S.T.A.L.K.E.R. Anomaly 1.5.3 engine, DX11"),
                ("funnystalker", "funnystalker (path tracing)", "xray-1.7 with RendererNG (x64) on Call of Pripyat data, path tracing, DX12"),
                ("olr-3.0", "OLR", "Oblivion Lost Remake engine (X-Ray 1.0 mod), DX9"),
+               ("build-1098", "Build 1098 (2002)", "S.T.A.L.K.E.R. development build 1098 (3 February 2002), DX8"),
                ("xray-2.0", "X-Ray 2.0", "S.T.A.L.K.E.R. 2 prototype engine (2011), DX11")],
         default="soc-1.0", update=_on_change)
     renderer: EnumProperty(

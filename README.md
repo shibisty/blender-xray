@@ -48,7 +48,7 @@ Each build is a binary build from a collection of leaked builds. Its tag points 
 before the build's binaries were linked** (PE time stamp, UTC); for the described segments this is checked
 against the binaries (time stamps, `engine.log`, string literals present in the exe/dll), for the others it is
 still the last commit of the xrCore build date.
-One build = one exhibit `build-<N>` (submodule pinned to that tag), same bridge protocol.
+One build = one exhibit `build-<N>` (sources are taken at that tag), same bridge protocol.
 
 What the archive shows:
 - **DX8** until 21.02.2003, when `xr_3da/stdafx.h` switches from `d3d8.h` to `d3d9.h`; build 1465 (05.03.2003)
@@ -61,7 +61,7 @@ What the archive shows:
 | Build | xrCore build date | Tag in `shibisty/xray-vss-archive` | Renderer | Commits described | Status |
 |---|---|---|---|---|---|
 | 1097 | 2002-02-02 | [`build-1097`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1097) | R1 inside the exe (DX8) | ✅ 739 | planned |
-| 1098 | 2002-02-03 | [`build-1098`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1098) | R1 inside the exe (DX8) | ✅ 37 | planned |
+| 1098 | 2002-02-03 | [`build-1098`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1098) | R1 inside the exe (DX8) | ✅ 37 | `hosts/build-dev` ([notes](doc/build-1098.md)) |
 | 1114 | 2002-05-19 | [`build-1114`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1114) | R1 inside the exe (DX8) | ✅ 2530 | planned |
 | 1096 ¹ | 2002-06-01 | [`build-1096`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1096) | R1 inside the exe (DX8) | ✅ 311 | planned |
 | 1154 | 2002-08-28 | [`build-1154`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1154) | R1 inside the exe (DX8) | ✅ 2106 | planned |
@@ -217,7 +217,7 @@ addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
 hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
 hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
 build.bat, build.ps1 environment check, sources, build and runtime layout in one command
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|xray-2.0`, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|build-1098|xray-2.0`, `-DevArchives` folder with the build archives, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
 test.bat, test.ps1   add-on tests (unit and inside Blender)
 tests/               the tests
 tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests

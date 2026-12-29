@@ -125,7 +125,7 @@ public:
 		if (m_listen == INVALID_SOCKET) return false;
 		sockaddr_in a; memset(&a, 0, sizeof(a));
 		a.sin_family = AF_INET; a.sin_port = htons(port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-		if (bind(m_listen, (sockaddr*)&a, sizeof(a)) || listen(m_listen, 1)) { closesocket(m_listen); m_listen = INVALID_SOCKET; return false; }
+		if (::bind(m_listen, (sockaddr*)&a, sizeof(a)) || listen(m_listen, 1)) { closesocket(m_listen); m_listen = INVALID_SOCKET; return false; }
 		m_port = port;
 		m_thread = CreateThread(0, 0, thread_proc, this, 0, 0);
 		return m_thread != 0;

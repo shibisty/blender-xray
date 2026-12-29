@@ -1,0 +1,181 @@
+#include "xrb_game.h"
+#include "xrb_bridge.h"
+
+CXrbLevel*	g_xrb_level = 0;
+
+// ---------------------------------------------------------------------------------------------
+
+struct xrb_portal		// b_portal из FStaticRender_Loader.cpp
+{
+	WORD			sector_front, sector_back;
+	DWORD			vert_count;
+	Fvector			vertices[6];
+};
+
+void CXrbLevel::build_stage()
+{
+	CFS_Memory&	F = m_mem;
+	const float	far_y = -50000.f;			// служебные элементы подставки — далеко под сценой
+
+	F.open_chunk	(fsL_VBUFFERS);			F.Wdword(0);	F.close_chunk();
+
+	F.open_chunk	(fsL_VISUALS);
+	F.open_chunk	(0);
+	{
+		ogf_header	H; H.format_version = xrOGF_FormatVersion; H.type = MT_HIERRARHY; H.flags = 0;
+		F.write_chunk(OGF_HEADER, &H, sizeof(H));
+		ogf_bbox	B; B.min.set(-1.f, far_y - 1.f, -1.f); B.max.set(1.f, far_y, 1.f);
+		F.write_chunk(OGF_BBOX, &B, sizeof(B));
+		DWORD		none = 0;
+		F.write_chunk(OGF_CHIELDS_L, &none, 4);
+	}
+	F.close_chunk	();
+	F.close_chunk	();
+
+	{
+		xrLIGHT		L; ZeroMemory(&L, sizeof(L));
+		L.type		= D3DLIGHT_POINT;
+		L.position.set(0, far_y, 0);
+		L.range		= 1.f;
+		L.attenuation0 = 1.f;
+		F.write_chunk(fsL_LIGHTS, &L, sizeof(L));
+	}
+
+	F.open_chunk	(fsL_GLOWS);
+	F.Wfloat(0); F.Wfloat(far_y); F.Wfloat(0); F.Wfloat(1.f); F.Wdword(0); F.Wdword(0);
+	F.close_chunk	();
+
+	{
+		xrb_portal	P; ZeroMemory(&P, sizeof(P));
+		P.vert_count = 3;
+		P.vertices[0].set(0, far_y, 0); P.vertices[1].set(0, far_y, 1); P.vertices[2].set(1, far_y, 0);
+		F.write_chunk(fsL_PORTALS, &P, sizeof(P));
+	}
+
+	F.open_chunk	(fsL_SECTORS);
+	F.open_chunk	(0);
+	F.open_chunk	(fsP_Root);				F.Wdword(0);	F.close_chunk();
+	F.close_chunk	();
+	F.close_chunk	();
+
+	F.open_chunk	(fsL_CFORM);
+	{
+		hdrCFORM	H; H.version = CFORM_CURRENT_VERSION; H.vertcount = 3; H.facecount = 1;
+		H.aabb.min.set(0, far_y, 0); H.aabb.max.set(1, far_y, 1);
+		F.write		(&H, sizeof(H));
+		Fvector		V[3]; V[0].set(0, far_y, 0); V[1].set(0, far_y, 1); V[2].set(1, far_y, 0);
+		F.write		(V, sizeof(V));
+		RAPID::tri	T; ZeroMemory(&T, sizeof(T));
+		for (int i = 0; i < 3; ++i) { T.IDverts()[i] = i; T.IDadj()[i] = 0xffffffff; }
+		F.write		(&T, sizeof(T));
+	}
+	F.close_chunk	();
+}
+
+static void read_names(CStream* fs, DWORD id, vector<char*>& dest)
+{
+	CStream* C	= fs->OpenChunk(id);
+	DWORD n		= C->Rdword();
+	dest.resize	(n);
+	for (DWORD i = 0; i < n; ++i) { dest[i] = (char*)C->Pointer(); C->SkipStringZ(); }
+	C->Close	();
+}
+
+void CXrbLevel::load(LPCSTR name)
+{
+	m_stage		= (0 == stricmp(name, XRB_STAGE));
+	strncpy		(m_name, name, sizeof(m_name) - 1); m_name[sizeof(m_name) - 1] = 0;
+
+	// подставка берёт небо и окружение первого уровня билда (в 1098 он один: lev5_aztec)
+	pApp->Level_Set(m_stage ? 0 : pApp->Level_ID(name));
+
+	pApp->LoadBegin();
+	FILE_NAME	fn;
+	strconcat	(fn, Path.Current, "level.ltx");
+	pLevel		= new CInifile(fn);
+
+	if (m_stage)
+	{
+		build_stage	();
+		LL_Stream	= new CStream(m_mem.pointer(), m_mem.size());
+		LL_textures.push_back("$null");
+		LL_shaders.push_back("null");
+	}
+	else
+	{
+		strconcat	(fn, Path.Current, "level.");
+		LL_Stream	= new CVirtualFileStream(fn);
+	}
+	Environment.Load(pLevel, "environment");
+	if (m_stage)					// солнце чужого уровня: его направление и блик не относятся к сцене Blender
+	{
+		for (DWORD i = 0; i < Environment.Suns.size(); ++i) delete Environment.Suns[i];
+		Environment.Suns.clear();
+	}
+	if (!m_stage)
+	{
+		read_names	(LL_Stream, fsL_TEXTURES, LL_textures);
+		read_names	(LL_Stream, fsL_SHADERS, LL_shaders);
+	}
+	CStream* C		= LL_Stream->OpenChunk(fsL_CFORM);
+	ObjectSpace.Load(C);
+	C->Close		();
+
+	m_viewer	= new CXrbViewer();
+	SetEntity	(m_viewer);
+	Render.level_Load			();
+	Device.seqDevDestroy.Add	(&Render);
+	Device.seqDevCreate.Add		(&Render);
+	pApp->LoadEnd				();
+
+	bReady						= true;
+	iCapture					();			// ~CCreator отпускает ввод безусловно
+	Device.seqRender.Add		(this);
+	Device.seqFrame.Add			(this);
+}
+
+CXrbLevel::~CXrbLevel()
+{
+	delete m_viewer;				// раньше ~CCreator: форма снимается с учёта в ObjectSpace
+}
+
+void CXrbLevel::OnFrame()
+{
+	if (m_viewer) m_viewer->ForcePosition(Device.vCameraPosition);
+	if (g_xrb) g_xrb->env_override(Environment, m_stage);
+	Environment.OnMove			();
+}
+
+// как CCreator::OnRender; модели и статика моста добавляются в граф сцены между Calculate и Render
+void CXrbLevel::OnRender()
+{
+	Environment.RenderFirst		();
+	Render.Calculate			();
+	if (g_xrb) g_xrb->add_scene	();
+	// CRender::Render выводит модели только вместе со статикой приоритета 1: на пустой подставке её нет, и модели
+	// остались бы в очереди. Рисуем их сами — той же функцией движка.
+	Render.flush_Models			();
+	Render.Lights.BeginStatic	();
+	Render.Render				();
+	Environment.RenderLast		();
+}
+
+// ---------------------------------------------------------------------------------------------
+
+extern "C" __declspec(dllexport) DLL_Pure* __cdecl xrFactory_Create(CLASS_ID cls)
+{
+	if (cls == CLSID_HUDMANAGER)	return new CXrbHUD();
+	if (cls == CLSID_LEVEL)			return new CXrbLevel();
+	return 0;
+}
+extern "C" __declspec(dllexport) void __cdecl xrFactory_Destroy(DLL_Pure* O)
+{
+	delete O;
+}
+
+BOOL APIENTRY DllMain(HINSTANCE, DWORD reason, LPVOID)
+{
+	// движок грузит dll после создания окна и до устройства: мост встаёт в очередь кадра
+	if (reason == DLL_PROCESS_ATTACH) xrb_attach();
+	return TRUE;
+}

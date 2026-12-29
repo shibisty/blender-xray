@@ -1,0 +1,583 @@
+#include "xrb_bridge.h"
+#include "xrb_game.h"
+#include <dbghelp.h>
+#pragma comment(lib, "dbghelp.lib")
+
+CXrbBridge*			g_xrb = 0;
+static WNDPROC		s_wndproc = 0;
+
+#define XRB_ENGINE_NAME	"build-1098"
+
+static bool arg(LPCSTR key)	{ return strstr(GetCommandLine(), key) != 0; }
+
+// ---------------------------------------------------------------------------------------------
+// Окно: движок рисует только пока активен (Device.bActive), а хост работает в фоне и без окна на экране.
+
+static LRESULT CALLBACK xrb_wndproc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+	if (m == WM_ACTIVATE)				{ Device.bActive = TRUE; return 0; }
+	if (m == WM_CLOSE)					{ PostQuitMessage(0); return 0; }
+	if (g_xrb && !g_xrb->m_show)
+	{
+		if (m == WM_WINDOWPOSCHANGING)	{ WINDOWPOS* P = (WINDOWPOS*)l; P->flags = (P->flags & ~SWP_SHOWWINDOW) | SWP_NOACTIVATE; }
+		if (m == WM_STYLECHANGING && int(w) == GWL_STYLE)	{ ((STYLESTRUCT*)l)->styleNew &= ~WS_VISIBLE; return 0; }
+	}
+	return CallWindowProc(s_wndproc, h, m, w, l);
+}
+
+// Место падения с именами из .pdb: стек, который пишет движок, на современной Windows недостоверен.
+static LONG CALLBACK xrb_crash_log(EXCEPTION_POINTERS* X)
+{
+	static LONG once = 0;
+	DWORD code = X->ExceptionRecord->ExceptionCode;
+	if ((code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_STACK_OVERFLOW && code != EXCEPTION_ILLEGAL_INSTRUCTION) ||
+		InterlockedExchange(&once, 1)) return EXCEPTION_CONTINUE_SEARCH;
+	HANDLE P = GetCurrentProcess();
+	SymSetOptions(SYMOPT_UNDNAME | SYMOPT_LOAD_LINES | SYMOPT_DEFERRED_LOADS);
+	SymCleanup(P);							// движок мог открыть dbghelp раньше, без наших модулей
+	char dir[MAX_PATH]; GetModuleFileName(0, dir, MAX_PATH); if (strrchr(dir, '\\')) *strrchr(dir, '\\') = 0;
+	SymInitialize(P, dir, TRUE);
+	Msg("! [xrb] modules: exe %08x", DWORD(GetModuleHandle(0)));
+	Msg("! [xrb] exception %08x, access %08x", code, X->ExceptionRecord->NumberParameters > 1 ? DWORD(X->ExceptionRecord->ExceptionInformation[1]) : 0);
+	CONTEXT C = *X->ContextRecord;
+	STACKFRAME64 F; ZeroMemory(&F, sizeof(F));
+	F.AddrPC.Offset = C.Eip; F.AddrFrame.Offset = C.Ebp; F.AddrStack.Offset = C.Esp;
+	F.AddrPC.Mode = F.AddrFrame.Mode = F.AddrStack.Mode = AddrModeFlat;
+	for (int i = 0; i < 24 && StackWalk64(IMAGE_FILE_MACHINE_I386, P, GetCurrentThread(), &F, &C, 0, SymFunctionTableAccess64, SymGetModuleBase64, 0) && F.AddrPC.Offset; ++i)
+	{
+		char buf[sizeof(SYMBOL_INFO) + 256]; SYMBOL_INFO* S = (SYMBOL_INFO*)buf; ZeroMemory(buf, sizeof(buf));
+		S->SizeOfStruct = sizeof(SYMBOL_INFO); S->MaxNameLen = 255;
+		IMAGEHLP_LINE64 L; ZeroMemory(&L, sizeof(L)); L.SizeOfStruct = sizeof(L); DWORD d; DWORD64 dd;
+		bool n = SymFromAddr(P, F.AddrPC.Offset, &dd, S) != 0, l = SymGetLineFromAddr64(P, F.AddrPC.Offset, &d, &L) != 0;
+		Msg("! [xrb]   %08x %s %s:%d", DWORD(F.AddrPC.Offset), n ? S->Name : "?", l ? L.FileName : "", l ? int(L.LineNumber) : 0);
+	}
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+
+void xrb_attach()
+{
+	AddVectoredExceptionHandler(1, xrb_crash_log);
+	g_xrb				= new CXrbBridge();
+	s_wndproc			= (WNDPROC)SetWindowLong(Device.m_hWnd, GWL_WNDPROC, (LONG)xrb_wndproc);
+	Device.bActive		= TRUE;
+	Device.seqFrame.Add	(g_xrb, REG_PRIORITY_HIGH + 2000);		// раньше CApplication
+}
+
+CXrbBridge::CXrbBridge()
+	: m_show(arg("-xrb_show")), m_started(false), m_quit(false), m_loads(0),
+	  m_cam_fov(67.5f), m_cam_near(0.2f), m_cam_far(300.f), m_ambient(255),
+	  m_rt(0), m_ds(0), m_sys(0), m_rt_w(0), m_rt_h(0), m_sun(false), m_sun_handle(-1), m_light_count(0)
+{
+	m_cam_pos.set(0, 2, 0); m_cam_dir.set(0, 0, 1); m_cam_up.set(0, 1, 0);
+	ZeroMemory(&m_frame, sizeof(m_frame));
+}
+
+// ---------------------------------------------------------------------------------------------
+
+void CXrbBridge::OnFrame()
+{
+	if (!m_started)				// первый кадр: устройство готово, движок в цикле
+	{
+		m_started = true;
+		LPCSTR p = strstr(GetCommandLine(), "-xrb_port ");
+		unsigned short port = p ? (unsigned short)atoi(p + 10) : 47001;
+		char prefix[64]; sprintf(prefix, "xrb_%u", (unsigned)port);
+		m_shm.set_prefix(prefix);
+		Msg(m_srv.start(port) ? "* [xrb] listening on 127.0.0.1:%d" : "! [xrb] can't listen on 127.0.0.1:%d", int(port));
+		Console.Hide();
+	}
+
+	// кадр снимается в начале следующего, вне BeginScene/EndScene
+	if (m_frame.active && m_frame.drawn && Device.dwFrame > m_frame.target)
+	{
+		xrb_json_writer w; w.i("id", m_frame.id);
+		grab(w);
+		m_frame.active = false;
+		reply(w);
+	}
+
+	xrb_server::message* m;
+	while ((m = m_srv.pop()) != 0) { dispatch(m); xrb_server::free_message(m); }
+
+	if (m_quit)
+	{
+		// CRenderDevice::Run на выходе удаляет критическую секцию, которую второй поток ещё отпускает (падение):
+		// уровень выгружен, остальное освободит система
+		unload_level();
+		Msg("* [xrb] exit");
+		TerminateProcess(GetCurrentProcess(), 0);
+	}
+
+	if (g_xrb_level)
+	{
+		if (m_rt)
+		{
+			CHK_DX(HW.pDevice->SetRenderTarget(m_rt, m_ds));
+			Device.dwWidth = m_rt_w; Device.dwHeight = m_rt_h;
+			Device.fWidth_2 = float(m_rt_w) / 2; Device.fHeight_2 = float(m_rt_h) / 2;
+		}
+		apply_camera();
+		m_frame.drawn = true;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Уровень
+
+bool CXrbBridge::load_level(LPCSTR name)
+{
+	// имя проверяется до выгрузки: недогруженный уровень движок удалить не может
+	if (pApp->Levels.empty() || (stricmp(name, XRB_STAGE) && pApp->Level_ID(name) < 0)) return false;
+	unload_level();
+	g_xrb_level = new CXrbLevel();
+	g_xrb_level->load(name);
+	++m_loads;
+	lights_rebuild();
+	return true;
+}
+
+void CXrbBridge::unload_level()
+{
+	if (!g_xrb_level) return;
+	clear();
+	m_sun = false; lights_rebuild();
+	CXrbLevel* L = g_xrb_level; g_xrb_level = 0;
+	delete L;
+	pCreator = 0;
+}
+
+void CXrbBridge::env_override(CEnvironment& E, bool stage)
+{
+	if (!stage || E.Palette.empty()) return;
+	// туман уровня билда сцене Blender не нужен: начало — у дальней плоскости камеры
+	SEnvDef& D	= E.Palette[0];
+	D.Fogness	= 0.f;
+	D.Far		= m_cam_far * 1.3f;			// туман начинается с 0.85 от Far
+	E.Current	= D;
+}
+
+// как CCameraManager::Update: у X-Ray угол обзора вертикальный, aspect = высота / ширина
+void CXrbBridge::apply_camera()
+{
+	Fvector right; right.crossproduct(m_cam_up, m_cam_dir); right.normalize();
+	Fvector up; up.crossproduct(m_cam_dir, right);
+	Device.vCameraPosition.set	(m_cam_pos);
+	Device.vCameraDirection.set	(m_cam_dir);
+	Device.vCameraTop.set		(up);
+	Device.vCameraRight.set		(right);
+	Device.mView.build_camera_dir(m_cam_pos, m_cam_dir, up);
+	Device.fFOV					= m_cam_fov;
+	Device.mProject.build_projection(deg2rad(m_cam_fov), float(Device.dwHeight) / float(Device.dwWidth), m_cam_near, m_cam_far);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Объекты
+
+// чанк OGF (id, размер, данные) в памяти
+static const BYTE* find_chunk(const BYTE* p, DWORD size, DWORD id, DWORD& len)
+{
+	const BYTE* end = p + size;
+	while (p + 8 <= end)
+	{
+		DWORD c = ((DWORD*)p)[0], n = ((DWORD*)p)[1];
+		p += 8;
+		if (n > DWORD(end - p)) break;
+		if (c == id) { len = n; return p; }
+		p += n;
+	}
+	len = 0;
+	return 0;
+}
+
+static bool shader_known(LPCSTR name)
+{
+	for (DWORD i = 0; i < Device.Shader.shaders.size(); ++i)
+		if (0 == strcmp(Device.Shader.shaders[i]->cName, name)) return true;
+	return false;
+}
+
+// текстура, записанная аддоном после старта движка, — в список файлов движка
+static bool texture_known(LPCSTR name)
+{
+	FILE_NAME fn;
+	if (0 == strcmp(name, "$null"))	return true;
+	if (strlen(name) > 60)			return false;
+	if (Engine.FS.Exist(fn, Path.Current, name, ".dds") || Engine.FS.Exist(fn, Path.Textures, name, ".dds"))	return true;
+	if (Engine.FS.Exist(fn, Path.Current, name, ".tga") || Engine.FS.Exist(fn, Path.Textures, name, ".tga"))	return true;
+	strconcat(fn, Path.Textures, name, ".dds");
+	if (GetFileAttributes(fn) == 0xffffffff) return false;
+	Engine.FS.files.insert(strlwr(strdup(fn)));
+	return true;
+}
+
+// Модель аддона — OGF v4 (формат ТЧ): заголовок с рамкой, имя текстуры и шейдера, вершины и индексы те же, что у
+// билда. Переписываются номера чанков и заголовок (v3), грузит модель родной Fvisual::Load.
+static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
+{
+	enum { S_HEADER = 1, S_TEXTURE = 2, S_VERTICES = 3, S_INDICES = 4 };
+	DWORD nh, nt, nv, ni;
+	const BYTE* h = find_chunk(data, size, S_HEADER, nh);
+	const BYTE* t = find_chunk(data, size, S_TEXTURE, nt);
+	const BYTE* v = find_chunk(data, size, S_VERTICES, nv);
+	const BYTE* i = find_chunk(data, size, S_INDICES, ni);
+	if (!h || nh < 28 || !t || !v || nv < 8 || !i || ni < 4) { strcpy(err, "bad mesh data"); return 0; }
+
+	char tex[256], sh[256];
+	strncpy(tex, (LPCSTR)t, 255); tex[255] = 0;
+	strncpy(sh, (LPCSTR)t + strlen((LPCSTR)t) + 1, 255); sh[255] = 0;
+	strlwr(sh);
+	if (!shader_known(sh)) strcpy(sh, strstr(sh, "aref") ? "model_aref" : "model");
+	if (!texture_known(tex)) { sprintf(err, "texture not found: %.100s", tex); return 0; }
+
+	CFS_Memory F;
+	ogf_header H; H.format_version = xrOGF_FormatVersion; H.type = MT_NORMAL; H.flags = 0;
+	F.write_chunk	(OGF_HEADER, &H, sizeof(H));
+	F.write_chunk	(OGF_BBOX, (void*)(h + 4), sizeof(ogf_bbox));
+	F.open_chunk	(OGF_TEXTURE); F.WstringZ(tex); F.WstringZ(sh); F.close_chunk();
+	F.write_chunk	(OGF_VERTICES, (void*)v, nv);
+	F.write_chunk	(OGF_INDICES, (void*)i, ni);
+
+	CStream S(F.pointer(), F.size());
+	Fvisual* V = (Fvisual*)Render.Models.Instance_Create(MT_NORMAL);
+	V->Load(0, &S, 0);
+	return V;
+}
+
+bool CXrbBridge::put_mesh(xrb_object* O, const BYTE* data, DWORD size, char* err)
+{
+	enum { S_CHILDREN = 9 };
+	DWORD nc; const BYTE* c = find_chunk(data, size, S_CHILDREN, nc);
+	for (DWORD k = 0; ; ++k)
+	{
+		const BYTE* p = data; DWORD n = size;
+		if (c)			{ p = find_chunk(c, nc, k, n); if (!p) break; }
+		else if (k)		break;
+		Fvisual* V = load_part(p, n, err);
+		if (!V) return false;
+		xrb_part P; P.V = V; P.radius = V->bv_Radius;
+		O->parts.push_back(P);
+	}
+	return true;
+}
+
+void CXrbBridge::put_xform(xrb_object* O, const Fmatrix& M)
+{
+	O->xform = M;
+	float sx = M._11 * M._11 + M._12 * M._12 + M._13 * M._13;
+	float sy = M._21 * M._21 + M._22 * M._22 + M._23 * M._23;
+	float sz = M._31 * M._31 + M._32 * M._32 + M._33 * M._33;
+	float s = sx > sy ? sx : sy; if (sz > s) s = sz; s = sqrtf(s);
+	// рендер выбирает лампы и отсекает мелкое по радиусу модели без учёта масштаба матрицы
+	for (size_t i = 0; i < O->parts.size(); ++i) O->parts[i].V->bv_Radius = O->parts[i].radius * s;
+}
+
+void CXrbBridge::destroy(xrb_object* O)
+{
+	Device.Shader.SetNULL();			// менеджер сравнивает шейдеры по адресу — не оставлять ему удалённый
+	for (size_t i = 0; i < O->parts.size(); ++i) { O->parts[i].V->Release(); delete O->parts[i].V; }
+	delete O;
+}
+
+void CXrbBridge::clear()
+{
+	for (objects_t::iterator i = m_objects.begin(); i != m_objects.end(); ++i) destroy(i->second);
+	m_objects.clear();
+	m_lights.clear();
+	lights_rebuild();
+}
+
+void CXrbBridge::add_scene()
+{
+	Render.set_LightLevel(m_ambient);
+	for (objects_t::iterator i = m_objects.begin(); i != m_objects.end(); ++i)
+	{
+		xrb_object* O = i->second;
+		Render.set_Transform(&O->xform);
+		for (size_t k = 0; k < O->parts.size(); ++k)
+		{
+			Fvisual* V = O->parts[k].V;
+			Fvector C; O->xform.transform_tiny(C, V->bv_Position);
+			if (Render.ViewBase.testSphereDirty(C, V->bv_Radius)) Render.InsertSG_Dynamic(V, C);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Свет: динамические источники CLightsController (аппаратный свет DirectX 8, до 8 на модель)
+
+void CXrbBridge::lights_rebuild()
+{
+	CLightsController& C = Render.Lights;
+	C.UnselectAll();
+	while (m_light_count) C.Remove(--m_light_count);		// все динамические источники — наши
+	m_sun_handle = -1;
+	if (m_sun)
+	{
+		xrLIGHT L; ZeroMemory(&L, sizeof(L));
+		L.type		= D3DLIGHT_DIRECTIONAL;
+		L.diffuse.set(m_sun_color.x, m_sun_color.y, m_sun_color.z, 1.f);
+		L.specular.set(L.diffuse); L.specular.mul_rgb(0.2f);		// как у ламп уровня (CLightsController::Load)
+		L.direction.set(m_sun_dir);
+		L.position.set(m_cam_pos);
+		L.range		= 100000.f;
+		m_sun_handle = C.Add(L); ++m_light_count;
+	}
+	for (lights_t::iterator i = m_lights.begin(); i != m_lights.end(); ++i) { i->second.handle = C.Add(i->second.L); ++m_light_count; }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Кадр
+
+bool CXrbBridge::set_target(DWORD w, DWORD h)
+{
+	if (m_rt && m_rt_w == w && m_rt_h == h) return true;
+	if (m_rt)
+	{
+		IDirect3DSurface8* bb = 0;
+		HW.pDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &bb);
+		HW.pDevice->SetRenderTarget(bb, 0);
+		_RELEASE(bb);
+	}
+	_RELEASE(m_rt); _RELEASE(m_ds); _RELEASE(m_sys);
+	if (FAILED(HW.pDevice->CreateRenderTarget(w, h, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, FALSE, &m_rt)) ||
+		FAILED(HW.pDevice->CreateDepthStencilSurface(w, h, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, &m_ds)) ||
+		FAILED(HW.pDevice->CreateImageSurface(w, h, D3DFMT_X8R8G8B8, &m_sys)))
+	{
+		_RELEASE(m_rt); _RELEASE(m_ds); _RELEASE(m_sys);
+		m_rt_w = m_rt_h = 0;
+		return false;
+	}
+	m_rt_w = w; m_rt_h = h;
+	return true;
+}
+
+void CXrbBridge::grab(xrb_json_writer& w)
+{
+	D3DLOCKED_RECT lr;
+	if (!m_rt || FAILED(HW.pDevice->CopyRects(m_rt, 0, 0, m_sys, 0)) || FAILED(m_sys->LockRect(&lr, 0, D3DLOCK_READONLY)))
+	{
+		w.b("ok", false).s("error", "readback failed");
+		return;
+	}
+	// гамма игры — рампа монитора, в окне DirectX её не применяет: делаем сами (CGammaControl::GenLUT)
+	D3DGAMMARAMP G; Device.Gamma.GenLUT(G);
+	float lut[3][256];
+	for (int i = 0; i < 256; ++i)
+	{
+		lut[0][i] = m_frame.gamma ? G.red[i] / 65535.f : i / 255.f;
+		lut[1][i] = m_frame.gamma ? G.green[i] / 65535.f : i / 255.f;
+		lut[2][i] = m_frame.gamma ? G.blue[i] / 65535.f : i / 255.f;
+		if (m_frame.linear) for (int c = 0; c < 3; ++c)
+		{
+			float v = lut[c][i];
+			lut[c][i] = (v <= 0.04045f) ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+		}
+	}
+	float* dst = m_shm.begin(m_rt_w, m_rt_h);
+	if (dst) for (DWORD y = 0; y < m_rt_h; ++y)
+	{
+		const BYTE* row = (const BYTE*)lr.pBits + (m_rt_h - 1 - y) * lr.Pitch;		// снизу вверх
+		float* o = dst + y * m_rt_w * 4;
+		for (DWORD x = 0; x < m_rt_w; ++x, row += 4, o += 4)
+		{
+			o[0] = lut[0][row[2]]; o[1] = lut[1][row[1]]; o[2] = lut[2][row[0]]; o[3] = 1.f;
+		}
+	}
+	m_sys->UnlockRect();
+	if (!dst) { w.b("ok", false).s("error", "shared memory"); return; }
+	float ms = float(timeGetTime() - m_frame.t0);
+	int buf = int(m_shm.end(ms));
+	w.b("ok", true).s("shm", m_shm.name()).i("buf", buf).i("w", int(m_rt_w)).i("h", int(m_rt_h))
+	 .i("seq", int(m_shm.seq())).n("ms", ms).i("frame", int(Device.dwFrame));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Команды (doc/protocol.md)
+
+void CXrbBridge::reply_ok(int id)
+{
+	if (id < 0) return;
+	xrb_json_writer w; w.i("id", id).b("ok", true); reply(w);
+}
+
+void CXrbBridge::reply_error(int id, LPCSTR text)
+{
+	if (id < 0) { Msg("! [xrb] %s", text); return; }
+	xrb_json_writer w; w.i("id", id).b("ok", false).s("error", text); reply(w);
+}
+
+static bool get_vec(const xrb_json& j, LPCSTR key, Fvector& V)
+{
+	float v[3];
+	if (j.arr(key, v, 3) != 3) return false;
+	V.set(v[0], v[1], v[2]);
+	return true;
+}
+
+static bool get_matrix(const xrb_json& j, Fmatrix& M)
+{
+	return j.arr("xform", (float*)&M, 16) == 16;
+}
+
+void CXrbBridge::dispatch(xrb_server::message* m)
+{
+	static xrb_json j;
+	if (!j.parse(m->json)) { reply_error(-1, "bad json"); return; }
+	LPCSTR	cmd	= j.str("cmd");
+	int		id	= j.has("id") ? int(j.num("id")) : -1;
+	bool	ready = g_xrb_level != 0;
+
+	if (!strcmp(cmd, "hello"))
+	{
+		xrb_json_writer w;
+		w.i("id", id).b("ok", true).s("engine", XRB_ENGINE_NAME).i("proto", XRB_PROTO_VERSION).s("renderer", "r1")
+		 .s("level", ready ? g_xrb_level->name() : "");
+		w.begin_arr("levels");
+		for (DWORD i = 0; i < pApp->Levels.size(); ++i)
+		{
+			char n[256]; strncpy(n, pApp->Levels[i].folder, 255); n[255] = 0;
+			size_t l = strlen(n); if (l && n[l - 1] == '\\') n[l - 1] = 0;
+			w.item(n);
+		}
+		w.end_arr();
+		w.begin_arr("weathers"); w.end_arr();
+		reply(w);
+	}
+	else if (!strcmp(cmd, "status"))
+	{
+		xrb_json_writer w;
+		w.i("id", id).b("ok", true).s("level", ready ? g_xrb_level->name() : "").b("level_ready", ready)
+		 .i("frame", int(Device.dwFrame)).i("w", int(Device.dwWidth)).i("h", int(Device.dwHeight))
+		 .i("objects", int(m_objects.size())).i("loads", m_loads);
+		if (ready && !g_xrb_level->stage() && Render.Visuals.size())
+		{
+			Fbox B; B.invalidate();			// рамка уровня — по корням секторов
+			for (DWORD i = 0; i < Render.Visuals.size(); ++i) { B.modify(Render.Visuals[i]->bv_BBox.min); B.modify(Render.Visuals[i]->bv_BBox.max); }
+			float b[6] = { B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z };
+			w.nums("bbox", b, 6);
+		}
+		reply(w);
+	}
+	else if (!strcmp(cmd, "stage"))
+	{
+		if (load_level(j.str("level"))) reply_ok(id); else reply_error(id, "level not found");
+	}
+	else if (!strcmp(cmd, "camera"))
+	{
+		get_vec(j, "pos", m_cam_pos); get_vec(j, "dir", m_cam_dir); get_vec(j, "up", m_cam_up);
+		m_cam_fov	= float(j.num("fov", m_cam_fov));
+		m_cam_near	= float(j.num("near", m_cam_near));
+		m_cam_far	= float(j.num("far", m_cam_far));
+		m_cam_dir.normalize(); m_cam_up.normalize();
+		if (m_sun_handle >= 0) Render.Lights.Get(m_sun_handle).position.set(m_cam_pos);
+		reply_ok(id);
+	}
+	else if (!strcmp(cmd, "env"))
+	{
+		if (j.has("ambient")) { m_ambient = int(j.num("ambient")); clamp(m_ambient, 0, 255); }
+		reply_ok(id);						// погоды и времени суток в билде нет
+	}
+	else if (!strcmp(cmd, "frame"))
+	{
+		if (m_frame.active) reply_error(m_frame.id, "superseded");
+		m_frame.active = false;
+		int w = int(j.num("w", 640)), h = int(j.num("h", 480));
+		clamp(w, 16, 8192); clamp(h, 16, 8192);
+		if (!ready)							{ reply_error(id, "no level"); return; }
+		if (!set_target(w, h))				{ reply_error(id, "can't create render target"); return; }
+		int settle = int(j.num("settle", 1));
+		m_frame.active	= true;  m_frame.drawn = false;
+		m_frame.id		= id;    m_frame.w = w;  m_frame.h = h;
+		m_frame.gamma	= j.num("gamma", 1) != 0;
+		m_frame.linear	= j.num("linear", 0) != 0;
+		m_frame.t0		= timeGetTime();
+		m_frame.target	= Device.dwFrame + (settle > 1 ? settle - 1 : 0);
+	}
+	else if (!strcmp(cmd, "object.put"))
+	{
+		if (!ready)		{ reply_error(id, "no level"); return; }
+		if (!m->data)	{ reply_error(id, "no data"); return; }
+		DWORD oid = DWORD(j.num("oid"));
+		objects_t::iterator it = m_objects.find(oid);
+		if (it != m_objects.end()) { destroy(it->second); m_objects.erase(it); }
+		xrb_object* O = new xrb_object;
+		char err[256] = "";
+		if (!put_mesh(O, m->data, m->data_size, err)) { destroy(O); reply_error(id, err); return; }
+		Fmatrix M; if (!get_matrix(j, M)) M.identity();
+		put_xform(O, M);
+		m_objects[oid] = O;
+		reply_ok(id);
+	}
+	else if (!strcmp(cmd, "object.xform"))
+	{
+		objects_t::iterator it = m_objects.find(DWORD(j.num("oid")));
+		Fmatrix M;
+		if (it != m_objects.end() && get_matrix(j, M)) put_xform(it->second, M);
+		reply_ok(id);
+	}
+	else if (!strcmp(cmd, "object.remove"))
+	{
+		objects_t::iterator it = m_objects.find(DWORD(j.num("oid")));
+		if (it != m_objects.end()) { destroy(it->second); m_objects.erase(it); }
+		reply_ok(id);
+	}
+	else if (!strcmp(cmd, "light.put"))
+	{
+		xrLIGHT L; ZeroMemory(&L, sizeof(L));
+		bool spot	= !strcmp(j.str("type", "point"), "spot");
+		L.type		= spot ? D3DLIGHT_SPOT : D3DLIGHT_POINT;
+		Fvector C; C.set(1, 1, 1);
+		get_vec(j, "color", C);
+		L.diffuse.set(C.x, C.y, C.z, 1.f);
+		L.specular.set(L.diffuse); L.specular.mul_rgb(0.2f);
+		get_vec(j, "pos", L.position);
+		L.direction.set(0, -1, 0); get_vec(j, "dir", L.direction); L.direction.normalize();
+		L.range			= float(j.num("range", 10));
+		L.attenuation0	= 1.f;							// спад до 1/9 у границы дальности
+		L.attenuation2	= 8.f / (L.range * L.range);
+		if (spot)
+		{
+			L.phi		= float(j.num("cone", PI / 3)); clamp(L.phi, 0.02f, 3.1f);
+			L.theta		= L.phi * 0.8f;
+			L.falloff	= 1.f;
+		}
+		xrb_light& R = m_lights[DWORD(j.num("lid"))];
+		R.L = L;
+		lights_rebuild();
+		reply_ok(id);
+	}
+	else if (!strcmp(cmd, "light.remove"))
+	{
+		m_lights.erase(DWORD(j.num("lid")));
+		lights_rebuild();
+		reply_ok(id);
+	}
+	else if (!strcmp(cmd, "sun"))
+	{
+		m_sun = j.num("off", 0) == 0;
+		if (m_sun)
+		{
+			m_sun_dir.set(0, -1, 0); m_sun_color.set(1, 1, 1);
+			get_vec(j, "dir", m_sun_dir); get_vec(j, "color", m_sun_color);
+			m_sun_dir.normalize();
+		}
+		lights_rebuild();
+		reply_ok(id);
+	}
+	else if (!strcmp(cmd, "scene.clear"))	{ clear(); reply_ok(id); }
+	else if (!strcmp(cmd, "console"))
+	{
+		char line[512]; strncpy(line, j.str("line"), 511); line[511] = 0;
+		char name[256] = ""; sscanf(line, "%255s", name);
+		bool known = Console.Commands.find(name) != Console.Commands.end();
+		char st[256] = "";
+		if (known) { Console.Execute(line); Console.Commands.find(name)->second->Status(st); }
+		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known).s("status", st); reply(w); }
+	}
+	else if (!strcmp(cmd, "quit"))			{ reply_ok(id); m_quit = true; }
+	else
+	{
+		char t[256]; sprintf(t, "unknown cmd '%.100s'", cmd);
+		reply_error(id, t);
+	}
+}

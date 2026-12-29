@@ -68,6 +68,8 @@ RENDERERS = {
     "olr-3.0": ("r1", "r2a", "r2"),
     # funnystalker (xray-1.7, ветка mm, x64): RendererNG (Direct3D 12) в режиме трассировки пути
     "funnystalker": ("rng",),
+    # билд 1098 (3.02.2002): рендер DirectX 8 внутри XR_3DA.exe, без выбора
+    "build-1098": ("r1",),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
     "xray-2.0": ("dx11",),
 }
@@ -76,7 +78,13 @@ RENDERERS = {
 SOC_FAMILY = ("soc-1.0", "olr-3.0")
 
 # профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
-PLAIN_OGF = SOC_FAMILY + ("xray-2.0",)
+PLAIN_OGF = SOC_FAMILY + ("xray-2.0", "build-1098")
+
+# билды разработки 2002-2003 (hosts/build-dev): раскладка runtime\\<профиль>\\{bin, game}, рабочий каталог — game
+DEV_BUILDS = ("build-1098",)
+
+# профили без файлов уровня-подставки: у X-Ray 2.0 уровней нет, у билдов подставку собирает в памяти сам хост
+NO_STAGE_FILES = DEV_BUILDS + ("xray-2.0",)
 
 # профили, где сцену рисует трассировка пути: меши и лампы идут «миром библиотеки» (world_sync), F12 ждёт пути
 PATH_TRACED = ("funnystalker",)
@@ -84,7 +92,7 @@ PATH_BUSY = 12.0                # вьюпорт: столько секунд п
 
 # имя исполняемого файла хоста: рендеры и xrGame.dll импортируют его по имени — не переименовать
 EXE_NAMES = {"lost-alpha": "XR_3DA.exe", "lost-alpha-dc": "XR_3DA.exe", "olr-3.0": "XR_3DA.exe", "xray-2.0": "xrb-xray2.exe",
-             "monolith": "AnomalyDX11.exe", "funnystalker": "xrBridge.exe"}
+             "monolith": "AnomalyDX11.exe", "funnystalker": "xrBridge.exe", "build-1098": "XR_3DA.exe"}
 
 # OpenXRay: без заставки; CForm подставки меняется на каждом запекании — без кэша дерева CDB (cdb_cache);
 # журнал сбрасывается на диск после каждой строки (иначе при падении теряются последние сотни строк)
@@ -101,6 +109,16 @@ rs_fullscreen off
 rs_v_sync off
 rs_stats off
 renderer renderer_{renderer}
+snd_volume_eff 0
+snd_volume_music 0
+"""
+
+DEV_USER_LTX = """\
+rs_fullscreen off
+rs_stats off
+rs_renormalize on
+rs_anisotropic on
+vid_mode 640x480
 snd_volume_eff 0
 snd_volume_music 0
 """
@@ -140,6 +158,7 @@ def host_command(cfg, port):
     Lost Alpha (и DC): только runtime/lost-alpha[-dc] (bin\\XR_3DA.exe; архивы игры ссылками из build.ps1).
     OLR: только runtime/olr-3.0 (bin\\XR_3DA.exe; ресурсы игры OLR ссылками, gamedata дерева OLR поверх).
     funnystalker: только runtime/funnystalker (bin\\xrBridge.exe — движок без игры; данные ЗП ссылками, шейдеры дерева).
+    Билды разработки (build-1098): runtime/<профиль>/bin (движок и мост) и game (ресурсы билда, рабочий каталог).
     X-Ray 2.0: runtime/xray-2.0/xr2-dsgn (раскладка прототипа: build\\x64\\xrb-xray2.exe, mounts, resources);
     текстуры сцены — в cfg.gamedata (xr2-dsgn\\xrb_gamedata), хост берёт их ключом -xrb_gamedata."""
     if cfg.profile not in RENDERERS:
@@ -159,6 +178,13 @@ def host_command(cfg, port):
         appdata = os.path.join(root, "appdata")
         if cfg.gamedata:
             args += ["-xrb_gamedata", cfg.gamedata]
+    elif cfg.profile in DEV_BUILDS:
+        # движок 2002 года ищет system.ltx, shaders.xr и data\\ в рабочем каталоге; -q — без окна журнала при старте
+        cwd = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe))), "game")
+        if not os.path.isfile(os.path.join(cwd, "system.ltx")):
+            raise client.XrbError("%s not found: host not built by build.ps1?", os.path.join(cwd, "system.ltx"))
+        appdata = cwd                                       # user.ltx читается оттуда же
+        args = [cfg.exe, "-q", "-xrb_port", str(port)]
     elif game_root:
         # игра ТЧ: её fsgame.ltx и ресурсы, свой $app_data_root$ (-overlaypath, путь без пробелов)
         cwd = game_root
@@ -194,6 +220,9 @@ def host_command(cfg, port):
 
 
 def user_ltx(cfg):
+    if cfg.profile in DEV_BUILDS:
+        # консоль 2002 года: рендер один; размер окна — из списка движка, кадр моста рисуется в свою текстуру
+        return DEV_USER_LTX + "".join("%s %s\n" % (c, v) for c, v, _d in cfg.gfx if c and c != "renderer")
     text = SOC_USER_LTX.format(renderer=cfg.renderer)
     if cfg.profile in ("openxray", "ogsr-soc", "ogsr-cop", "funnystalker"):
         # окно скрыто: без фокуса OpenXRay и OGSR не рисуют кадр (CRenderDevice::OnWindowActivate, b_is_Active)

@@ -78,6 +78,8 @@ def gamedata_dir(p, profile="soc-1.0"):
     if profile == "xray-2.0":
         # xr2-dsgn\build\x64\xrb-xray2.exe -> xr2-dsgn\xrb_gamedata (только текстуры сцены)
         return os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(exe))), "xrb_gamedata") if exe else ""
+    if profile in session_mod.DEV_BUILDS:                   # bin\\XR_3DA.exe -> game\\data (ресурсы билда)
+        return os.path.join(os.path.dirname(os.path.dirname(exe)), "game", "data") if exe else ""
     return os.path.join(os.path.dirname(os.path.dirname(exe)), "gamedata") if exe else ""
 
 
@@ -101,7 +103,7 @@ def session_for(cfg, start=True):
         stop_session()
     if _session is None and start:
         gd = cfg.gamedata
-        if cfg.level == STAGE_LEVEL and cfg.profile != "xray-2.0":     # у X-Ray 2.0 нет уровней: сцена и есть кадр
+        if cfg.level == STAGE_LEVEL and cfg.profile not in session_mod.NO_STAGE_FILES:
             if not gd or not os.path.isdir(gd):
                 raise client.XrbError("host gamedata not found: %s", gd)
             # уровень пишется до запуска: движок читает список файлов один раз при старте
@@ -294,7 +296,8 @@ _static_digest = None    # что сейчас запечено на хосте 
 
 def static_wanted(scene):
     s = scene.xrb
-    return s.stage == "SCENE" and s.hemi_bake and s.profile not in session_mod.PATH_TRACED
+    return (s.stage == "SCENE" and s.hemi_bake and s.profile not in session_mod.PATH_TRACED
+            and s.profile not in session_mod.NO_STAGE_FILES)
 
 
 def bake_static(depsgraph, sess, progress=None, cancel=None):

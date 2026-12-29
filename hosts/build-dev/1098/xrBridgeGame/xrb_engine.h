@@ -1,0 +1,40 @@
+// Заголовки движка билда 1098 для xrGame.dll моста.
+#pragma once
+
+// winsock2 — до windows.h из stdafx.h движка (иначе подключится старый winsock)
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <windows.h>
+
+// Мосту нужны два закрытых поля движка: список файлов CLocatorAPI::files (аддон пишет текстуры на ходу, а движок
+// читает список файлов один раз при старте) и список шейдеров CShaderManager::shaders (проверить имя: неизвестный
+// шейдер — фатальная ошибка движка). Раскладку классов это не меняет, исходники движка не тронуты.
+#include <d3d8.h>
+#include <d3dx8.h>
+#define private public
+#include "stdafx.h"
+#include "xr_list.h"
+#undef private
+
+#include "xr_list.h"
+#include "fixedvector.h"
+#include "x_ray.h"
+#include "xr_creator.h"
+#include "customHUD.h"
+#include "xr_object.h"
+#include "xr_ini.h"
+#include "xr_ioconsole.h"
+#include "xr_ioc_cmd.h"
+#include "xr_smallfont.h"
+#include "fstaticrender.h"
+#include "fvisual.h"
+#include "fmesh.h"
+#include "xrLevel.h"
+#include "std_classes.h"
+#include "xrShader.h"
+
+#include "xrb_proto.h"
+#include "xrb_json.h"
+#include "xrb_server.h"
+#include "xrb_frame_shm.h"
