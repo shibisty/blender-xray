@@ -105,7 +105,7 @@ def _slider(entry, text):
 _POST = [_slider("xrb_blur", text="Post-process: blur"),
          _slider("xrb_gray", text="Post-process: black and white")]
 BUILTIN = {"no-1105": _POST, "no-1125": _POST, "build-1114": _POST, "build-1096": _POST,
-           "no-1109": _POST, "no-1121": _POST, "no-1139": _POST, "build-1154": _POST, "no-1189": _POST}
+           "no-1109": _POST, "no-1121": _POST, "no-1139": _POST, "build-1154": _POST, "no-1189": _POST, "no-1212": _POST, "build-1230": _POST, "build-1233": _POST}
 
 LANGS = {"ru": "rus", "uk": "ukr", "de": "ger", "fr": "fra", "es": "spa", "it": "ita", "pl": "pol", "cs": "cze"}
 

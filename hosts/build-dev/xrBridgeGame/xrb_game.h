@@ -28,6 +28,10 @@ class CXrbViewer : public CObject
 	};
 public:
 					CXrbViewer		()						{ cfModel = new CForm(this); light_none(); }
+#if XRB_DATE >= 20021025			// чистые виртуальные: появление в сети — дело игры
+	virtual BOOL	net_Spawn		(LPVOID)				{ return FALSE; }
+	virtual void	net_Destroy		()						{}
+#endif
 #if XRB_DATE >= 20020813			// ~CObject удаляет pLights, а создаёт его только загрузка модели
 	void			light_none		()						{ pLights = 0; }
 #else
@@ -52,6 +56,10 @@ public:
 		CLightTrack::Light D; D.L = L; D.L.diffuse.mul_rgb(.5f); D.energy = 1.f;	// как CLightDB_Static::Track: блендер умножает на 2
 		pLights->lights.push_back(D);
 	}
+#if XRB_DATE >= 20021025			// чистые виртуальные: появление в сети — дело игры
+	virtual BOOL	net_Spawn		(LPVOID)				{ return FALSE; }
+	virtual void	net_Destroy		()						{}
+#endif
 	virtual void	OnDeviceCreate	()						{}
 	virtual void	OnDeviceDestroy	()						{}
 };
@@ -78,6 +86,12 @@ public:
 
 	virtual void	OnFrame			();
 	virtual void	OnRender		();
+#if XRB_DATE >= 20021025
+	virtual BOOL	net_Start		(LPCSTR, BOOL)			{ return FALSE; }
+	virtual void	net_Load		(LPCSTR)				{}
+	virtual void	net_Save		(LPCSTR)				{}
+	virtual void	net_Stop		()						{}
+#endif
 	virtual void	OnEvent			(EVENT, DWORD, DWORD)			{}
 };
 

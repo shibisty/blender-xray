@@ -40,7 +40,7 @@
   распакованная gamedata ЗП (-CopGame).
   OLR (-Exhibit olr-3.0, только явно): hosts\olr-3.0\build.ps1 — museum\olr-3.0 (OLR-xray/OLR-3.0 @ 2905fbd,
   R1/R2), ресурсы — установленная Oblivion Lost Remake (-OlrGame).
-  Билды разработки 2002 года (-Exhibit build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189; только явно): hosts\build-dev\build.ps1 — движок
+  Билды разработки 2002 года (-Exhibit build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233; только явно): hosts\build-dev\build.ps1 — движок
   из архива VSS (тег с тем же именем), Win32, DirectX 8; нужны Python 3 и 7-Zip; ресурсы — из архива билда (-DevArchives
   <папка с .7z>), у неофициальных — из соседнего: no-1102 из 1097, no-1105 и no-1125 из 1114.
   X-Ray 2.0 (-Exhibit xray-2.0, только явно): hosts\xray-2.0\build.ps1 — museum\xray-2.0 (tsnest/xray-2-2011 @ 1795aa3,
@@ -57,7 +57,7 @@
   build.bat -Exhibit monolith -AnomalyGame "C:\games\Anomaly"
   build.bat -Exhibit funnystalker -CopGame "C:\games\stalker\Call of Pripyat"
   build.bat -Exhibit olr-3.0 -OlrGame "C:\games\OLR"
-  build.bat -Exhibit build-1097,build-1098,no-1102,no-1105,no-1125,build-1114,build-1096,no-1109,no-1121,no-1139,build-1154,no-1189 -DevArchives "D:\stalker builds"
+  build.bat -Exhibit build-1097,build-1098,no-1102,no-1105,no-1125,build-1114,build-1096,no-1109,no-1121,no-1139,build-1154,no-1189,no-1212,build-1230,build-1233 -DevArchives "D:\stalker builds"
   build.bat -Exhibit xray-2.0 -Xr2Archive "D:\S.T.A.L.K.E.R. 2 (Dec 7, 2011 prototype).7z"
   build.bat -Config Mixed
 #>
@@ -91,7 +91,7 @@ param(
 )
 
 # build.bat запускает скрипт через -File: список через запятую приходит одной строкой, поэтому имена проверяются здесь
-$ExhibitNames = @('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'ixray-1.6', 'ogsr-soc', 'ogsr-cop', 'monolith', 'funnystalker', 'olr-3.0', 'build-1097', 'build-1098', 'no-1102', 'no-1105', 'no-1125', 'build-1114', 'build-1096', 'no-1109', 'no-1121', 'no-1139', 'build-1154', 'no-1189', 'xray-2.0')
+$ExhibitNames = @('all', 'soc-1.0', 'cs-1.5', 'cop-1.6', 'openxray', 'lost-alpha', 'lost-alpha-dc', 'ixray-1.6', 'ogsr-soc', 'ogsr-cop', 'monolith', 'funnystalker', 'olr-3.0', 'build-1097', 'build-1098', 'no-1102', 'no-1105', 'no-1125', 'build-1114', 'build-1096', 'no-1109', 'no-1121', 'no-1139', 'build-1154', 'no-1189', 'no-1212', 'build-1230', 'build-1233', 'xray-2.0')
 $Exhibit = @($Exhibit | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 foreach ($e in $Exhibit) {
     if ($ExhibitNames -notcontains $e) { Write-Host "Нет такого экспоната: $e. Есть: $($ExhibitNames -join ', ')" -ForegroundColor Red; exit 1 }

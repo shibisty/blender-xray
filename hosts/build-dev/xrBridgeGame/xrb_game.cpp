@@ -183,6 +183,14 @@ void CXrbLevel::OnFrame()
 void CXrbLevel::OnRender()
 {
 	bool post = g_xrb && g_xrb->post_begin();
+#if XRB_DATE >= 20021112			// кадр теперь чистит CRenderTarget::Begin, а размер кадра рендер спрашивает у цели
+	if (!post)
+	{
+		XRB_RENDER.Target.set_blur(0); XRB_RENDER.Target.set_gray(0);
+		XRB_RENDER.Target.Begin	();
+		CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, Environment.Current.Fog.get(), 0, 0));
+	}
+#endif
 	Environment.RenderFirst		();
 #if XRB_DATE >= 20020605			// заслонители HOM загружены от чужого уровня: они скрыли бы сцену Blender
 	CDB::MODEL* hom = XRB_RENDER.HOM.m_pModel;
@@ -204,6 +212,13 @@ void CXrbLevel::OnRender()
 #if XRB_DATE >= 20020527			// на подставке — трава чужого уровня: без потока данных менеджер её не рисует
 	CStream* grass = XRB_RENDER.Details.dtFS;
 	if (m_stage) XRB_RENDER.Details.dtFS = 0;
+#if XRB_DATE >= 20021112
+	// CRender::Render начинает кадр ещё раз и стёр бы глубину уже нарисованных моделей. Цель та же, поэтому область
+	// вывода при этом не сбрасывается: сужаем её до угловой точки. Полную сразу после очистки вернёт rmNear
+	D3DVIEWPORT8 corner = { Device.dwWidth - 1, Device.dwHeight - 1, 1, 1, 0, 1.f };
+	CHK_DX(HW.pDevice->SetViewport(&corner));
+	psDeviceFlags &= ~rsClearBB;
+#endif
 	XRB_RENDER.Render				();
 	XRB_RENDER.Details.dtFS = grass;
 #else

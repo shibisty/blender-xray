@@ -25,6 +25,9 @@ $DevTable = @{
     'no-1139'    = @{ Own = '1139'; Res = 'build-1154'; Vc7 = $true }
     'build-1154' = @{ Own = '1154'; Res = 'build-1154'; Sub = ''; Vc7 = $true }
     'no-1189'    = @{ Own = '1189'; Res = 'build-1154'; Vc7 = $true }
+    'no-1212'    = @{ Own = '1212'; Res = 'build-1230'; Vc7 = $true }       # gamedata.xrp билда 1230 — от 25 октября
+    'build-1230' = @{ Own = '1230'; Res = 'build-1230'; Sub = ''; Vc7 = $true }
+    'build-1233' = @{ Own = '1233'; Res = 'build-1233'; Sub = ''; Vc7 = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -103,6 +106,8 @@ $common = @('/p:Configuration=Release', '/p:Platform=Win32', "/p:PlatformToolset
 if ($Rebuild) { $target = '/t:Rebuild' } else { $target = '/t:Build' }
 $skipArgs = @()
 foreach ($l in Get-Content (Join-Path $DevOwn 'skip.txt')) { if ($l.Trim() -and -not $l.StartsWith('#')) { $skipArgs += @('--skip', $l.Trim()) } }
+$pipeArgs = @()
+if ($DevInfo.Vc7) { $pipeArgs += @('--vc7', (Join-Path $DevSrc 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.vcproj')) }
 if ($DevInfo.Vc7) { $skipArgs += @('--vc7', (Join-Path $DevSrc 'xr_3da\XR_3DA.vcproj')) }
 $props = Join-Path $DevHost 'compat\xrb.dev.props'
 
@@ -127,7 +132,7 @@ if (Test-Path (Join-Path $DevSrc 'xr_3da\xrCDB\xrCDB.dsp')) {
     $cdb = @("/p:XrbCdbLib=$DevOut\xrCDB.lib")
 }
 Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' 'xr_3da\XR_3DA.dsp' $skipArgs) $cdb
-Build-Dev 'xrCPU_Pipe' (Convert-Dsp 'xrCPU_Pipe' 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.dsp' @()) @("/p:XrbEngineLib=$DevOut\XR_3DA.lib")
+Build-Dev 'xrCPU_Pipe' (Convert-Dsp 'xrCPU_Pipe' 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.dsp' $pipeArgs) @("/p:XrbEngineLib=$DevOut\XR_3DA.lib")
 Build-Dev 'xrGame' (Join-Path $DevHost 'xrBridgeGame\xrBridgeGame.vcxproj') (@("/p:XrbSrc=$DevSrc\xr_3da", "/p:XrbBuild=$DevBuild", "/p:XrbExhibit=$DevTag", '/p:TargetName=xrGame') + $cdb)
 
 # компилятор света (запечённые тени сцены Blender): x64, один на все билды 2002 года
@@ -146,10 +151,18 @@ Step "Билд ${DevBuild}: ресурсы"
 
 $pathFile = Join-Path $Root 'runtime\dev_archives_path.txt'
 if (-not $DevArchives -and (Test-Path $pathFile)) { $DevArchives = (Get-Content $pathFile -Raw).Trim() }
+# где у билда настройки и данные: с октября 2002 всё внутри gamedata, раньше system.ltx лежал рядом с data
+function Get-DevData($game) {
+    foreach ($d in 'gamedata', 'data') { if (Test-Path (Join-Path $game $d)) { return $d } }
+    return 'data'
+}
+function Get-DevLtx($game) {
+    foreach ($f in 'gamedata\system.ltx', 'system.ltx') { if (Test-Path (Join-Path $game $f)) { return (Join-Path $game $f) } }
+}
 # ресурсы билда $tag из его архива -> runtime\<tag>\game
 function Expand-DevGame($tag) {
     $game = Join-Path $Root "runtime\$tag\game"
-    if (Test-Path (Join-Path $game 'system.ltx')) { return $game }
+    if (Get-DevLtx $game) { return $game }
     $n = $tag -replace '^\w+-', ''
     $sub = $DevTable[$tag].Sub
     $arc = $null
@@ -158,7 +171,8 @@ function Expand-DevGame($tag) {
     }
     if (-not $arc) { Fail "нужен архив билда ${n}: build.bat -Exhibit $DevTag -DevArchives `"<папка с XRay_Engine_build_${n}_*.7z>`" (запомнится)" }
     New-Item -ItemType Directory -Force $game | Out-Null
-    Set-Content -Path $pathFile -Value $DevArchives -Encoding UTF8
+    # общий файл: одновременные сборки не должны писать его все сразу
+    if (-not (Test-Path $pathFile) -or "$(Get-Content $pathFile -Raw)".Trim() -ne $DevArchives) { Set-Content -Path $pathFile -Value $DevArchives -Encoding UTF8 }
     Info "распаковка $($arc.FullName)…"
     if ($sub) { $to = Join-Path $Root "runtime\$tag\unpack" } else { $to = $game }
     $a = @('x', '-y', $arc.FullName, "-o$to", '-xr!*.exe', '-xr!*.dll', '-bso0', '-bsp0')
@@ -170,23 +184,37 @@ function Expand-DevGame($tag) {
     }
     # user.ltx пишет аддон при каждом запуске; настройки разработчиков остаются рядом
     if (Test-Path (Join-Path $game 'user.ltx')) { Move-Item (Join-Path $game 'user.ltx') (Join-Path $game 'user_original.ltx') -Force }
-    if (-not (Test-Path (Join-Path $game 'system.ltx'))) { Fail "в $game нет system.ltx: не тот архив?" }
-    New-Item -ItemType Directory -Force (Join-Path $game 'data') | Out-Null      # всё может быть в data.xrp; сюда аддон пишет текстуры
+    $ltx = Get-DevLtx $game
+    if (-not $ltx) { Fail "в $game нет system.ltx: не тот архив?" }
+    # system.ltx билда 1233 в архиве дополнен нулями: с ними разбор настроек выходит за конец файла
+    $bytes = [IO.File]::ReadAllBytes($ltx); $n = $bytes.Length
+    while ($n -and $bytes[$n - 1] -eq 0) { $n-- }
+    if ($n -lt $bytes.Length) { [Array]::Resize([ref]$bytes, $n); [IO.File]::WriteAllBytes($ltx, $bytes) }
+    New-Item -ItemType Directory -Force (Join-Path $game (Get-DevData $game)) | Out-Null      # всё может быть в data.xrp; сюда аддон пишет текстуры
     return $game
 }
 $res = Expand-DevGame $DevInfo.Res
 if ($DevInfo.Res -ne $DevTag) {
     # чекпоинт без своего архива: data — ссылкой на ресурсы соседнего билда, библиотека шейдеров — в формате этой даты
     New-Item -ItemType Directory -Force $DevGame | Out-Null
-    foreach ($f in @('system.ltx', 'startup.ltx', 'particles.xr')) { Copy-Item (Join-Path $res $f) $DevGame -Force }
-    # билд целиком в data.xrp: папка data пустая, и у чекпоинта своя — иначе хосты писали бы текстуры сцены в одну
-    if (Get-ChildItem (Join-Path $res 'data') | Where-Object { $_.Name -ne 'textures' }) { Ensure-Junction (Join-Path $DevGame 'data') (Join-Path $res 'data') }
-    else { New-Item -ItemType Directory -Force (Join-Path $DevGame 'data') | Out-Null }
-    $xrp = Join-Path $res 'data.xrp'                      # с июня 2002 ресурсы в архиве: вторая ссылка на тот же файл
-    if ((Test-Path $xrp) -and -not (Test-Path (Join-Path $DevGame 'data.xrp'))) { New-Item -ItemType HardLink -Path (Join-Path $DevGame 'data.xrp') -Target $xrp | Out-Null }
+    $data = Get-DevData $res
+    if ($data -eq 'gamedata') {
+        # настройки и библиотеки — внутри gamedata, остальное — в gamedata.xrp
+        $from = Join-Path $res $data; $to = Join-Path $DevGame $data
+        New-Item -ItemType Directory -Force $to | Out-Null
+        foreach ($f in @('system.ltx', 'particles.xr')) { Copy-Item (Join-Path $from $f) $to -Force }
+    } else {
+        $from = $res; $to = $DevGame
+        foreach ($f in @('system.ltx', 'startup.ltx', 'particles.xr')) { Copy-Item (Join-Path $from $f) $to -Force }
+        # билд целиком в data.xrp: папка data пустая, и у чекпоинта своя — иначе хосты писали бы текстуры сцены в одну
+        if (Get-ChildItem (Join-Path $res 'data') | Where-Object { $_.Name -ne 'textures' }) { Ensure-Junction (Join-Path $DevGame 'data') (Join-Path $res 'data') }
+        else { New-Item -ItemType Directory -Force (Join-Path $DevGame 'data') | Out-Null }
+    }
+    $xrp = Join-Path $res "$data.xrp"                     # с июня 2002 ресурсы в архиве: вторая ссылка на тот же файл
+    if ((Test-Path $xrp) -and -not (Test-Path (Join-Path $DevGame "$data.xrp"))) { New-Item -ItemType HardLink -Path (Join-Path $DevGame "$data.xrp") -Target $xrp | Out-Null }
     $make = Join-Path $DevOwn 'make_shaders.py'
-    if (-not (Test-Path $make)) { Copy-Item (Join-Path $res 'shaders.xr') $DevGame -Force }        # формат тот же
-    elseif ((Run $py.Source @($make, (Join-Path $res 'shaders.xr'), (Join-Path $DevGame 'shaders.xr'))) -ne 0) { Fail 'не собралась библиотека шейдеров' }
+    if (-not (Test-Path $make)) { Copy-Item (Join-Path $from 'shaders.xr') $to -Force }        # формат тот же
+    elseif ((Run $py.Source @($make, (Join-Path $from 'shaders.xr'), (Join-Path $to 'shaders.xr'))) -ne 0) { Fail 'не собралась библиотека шейдеров' }
 }
 Ok "ресурсы: $DevGame"
 

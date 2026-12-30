@@ -618,6 +618,9 @@ void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «о�
 	D3DCAPS8 caps;
 	if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
 	target_forget();
+#if XRB_DATE >= 20021112			// без суперсэмплинга цели больше нет; 1 — цель размером с кадр
+	Console.Execute("rs_supersample 1");
+#endif
 	XRB_RENDER.Target.OnDeviceCreate();
 	m_post_ready = true;
 	if (!XRB_RENDER.Target.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
@@ -628,7 +631,7 @@ bool CXrbBridge::post_begin()
 	CRenderTarget& T = XRB_RENDER.Target;
 	T.set_blur(s_blur); T.set_gray(s_gray);
 	if (!m_rt || !T.NeedPostProcess()) return false;
-	if (!m_post_ready) post_make();
+	if (!m_post_ready) { post_make(); T.set_blur(s_blur); T.set_gray(s_gray); }	// при создании движок включает размытие
 	if (!T.Available()) return false;
 	T.Begin();
 #if XRB_DATE >= 20020726			// для CRender::Render «основной» целью становится наша текстура, а своя постобработка выключена

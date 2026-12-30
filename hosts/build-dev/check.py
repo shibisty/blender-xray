@@ -108,13 +108,13 @@ class Host:
         raise AssertionError('%s: no error' % cmd)
 
     def texture(self):
-        root = os.path.join(self.game, 'data', 'textures')
+        root = os.path.join(self.game, 'gamedata' if os.path.isdir(os.path.join(self.game, 'gamedata')) else 'data', 'textures')
         for d, dirs, files in os.walk(root):
             dirs.sort()
             for f in sorted(files):
                 if f.lower().endswith('.dds') and f.lower().startswith(('ston', 'wall')):
                     return os.path.relpath(os.path.join(d, f), root)[:-4].lower()
-        if os.path.isfile(os.path.join(self.game, 'data.xrp')):         # since June 2002 the resources are packed
+        if any(f.lower() in ('data.xrp', 'gamedata.xrp') for f in os.listdir(self.game)):         # since June 2002 the resources are packed
             return 'ston\\ston_asfalt_a'
         raise RuntimeError('no wall texture in ' + root)
 

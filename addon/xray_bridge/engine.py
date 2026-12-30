@@ -80,7 +80,11 @@ def gamedata_dir(p, profile="soc-1.0"):
         # xr2-dsgn\build\x64\xrb-xray2.exe -> xr2-dsgn\xrb_gamedata (только текстуры сцены)
         return os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(exe))), "xrb_gamedata") if exe else ""
     if profile in session_mod.DEV_BUILDS:                   # bin\\XR_3DA.exe -> game\\data (ресурсы билда)
-        return os.path.join(os.path.dirname(os.path.dirname(exe)), "game", "data") if exe else ""
+        if not exe:
+            return ""
+        game = os.path.join(os.path.dirname(os.path.dirname(exe)), "game")
+        new = os.path.join(game, "gamedata")                     # с октября 2002 (no-1212); раньше — data
+        return new if os.path.isdir(new) else os.path.join(game, "data")
     return os.path.join(os.path.dirname(os.path.dirname(exe)), "gamedata") if exe else ""
 
 

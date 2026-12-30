@@ -82,6 +82,9 @@ RENDERERS = {
     "no-1139": ("r1",),
     "build-1154": ("r1",),
     "no-1189": ("r1",),
+    "no-1212": ("r1",),
+    "build-1230": ("r1",),
+    "build-1233": ("r1",),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
     "xray-2.0": ("dx11",),
 }
@@ -91,7 +94,7 @@ SOC_FAMILY = ("soc-1.0", "olr-3.0")
 
 # билды разработки 2002-2003 (hosts/build-dev): раскладка runtime\\<профиль>\\{bin, game}, рабочий каталог — game
 DEV_BUILDS = ("build-1097", "build-1098", "no-1102", "no-1105", "no-1125", "build-1114", "build-1096",
-              "no-1109", "no-1121", "no-1139", "build-1154", "no-1189")
+              "no-1109", "no-1121", "no-1139", "build-1154", "no-1189", "no-1212", "build-1230", "build-1233")
 
 # профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
 PLAIN_OGF = SOC_FAMILY + DEV_BUILDS + ("xray-2.0",)
@@ -195,7 +198,8 @@ def host_command(cfg, port):
     elif cfg.profile in DEV_BUILDS:
         # движок 2002 года ищет system.ltx, shaders.xr и data\\ в рабочем каталоге; -q — без окна журнала при старте
         cwd = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe))), "game")
-        if not os.path.isfile(os.path.join(cwd, "system.ltx")):
+        # с октября 2002 (no-1212) настройки лежат внутри gamedata
+        if not any(os.path.isfile(os.path.join(cwd, d, "system.ltx")) for d in ("", "gamedata")):
             raise client.XrbError("%s not found: host not built by build.ps1?", os.path.join(cwd, "system.ltx"))
         appdata = cwd                                       # user.ltx читается оттуда же
         args = [cfg.exe, "-q", "-xrb_port", str(port)]
