@@ -1,4 +1,4 @@
-"""Билды 2002 года: кодек LZHUF и перевод библиотеки шейдеров (hosts/build-dev/lzhuf.py, 1102/make_shaders.py)."""
+"""Билды 2002 года: кодек LZHUF и перевод библиотеки шейдеров (hosts/build-dev/lzhuf.py, <билд>/make_shaders.py)."""
 import contextlib
 import importlib.util
 import io
@@ -20,6 +20,7 @@ def load(path):
 
 lzhuf = load(os.path.join(DEV, "lzhuf.py"))
 make = load(os.path.join(DEV, "1102", "make_shaders.py"))
+make_1105 = load(os.path.join(DEV, "1105", "make_shaders.py"))
 
 
 def stage(texture, channel, tcs=0, tcm=0):
@@ -88,6 +89,39 @@ class MakeShadersTest(unittest.TestCase):
                 f.write(b"shENGINE" + struct.pack("<I", 1) + lzhuf.compress(b"x"))
             with self.assertRaises(SystemExit):
                 make.main(p, p + "2")
+
+
+
+class MakeShaders1105Test(unittest.TestCase):
+    """Библиотека 19 мая -> 10 апреля: новые режимы и блендеры заменены, добавлены имена, которые спрашивает движок."""
+
+    @staticmethod
+    def record(cls, name, version=0, tail=b""):
+        p = make.param
+        return (cls.ljust(8)[::-1] + name.encode().ljust(128, b"\0") + b"PC".ljust(32, b"\0") + struct.pack("<IHH", 0, version, 0) +
+                p(make.MARKER, "General") + p(make.INTEGER, "Priority", struct.pack("<3i", 1, 0, 3)) +
+                p(make.BOOL, "Strict sorting", bytes(4)) + p(make.MARKER, "Base Texture") +
+                p(make.TEXTURE, "Name", make.name64("$base0")) + p(make.MATRIX, "Transform", make.name64("$null")) + tail)
+
+    @classmethod
+    def screen(cls, name, blend):
+        items = b"".join(struct.pack("<I", i) + bytes(64) for i in range(7))
+        return cls.record(b"S_SET", name, 3, make.param(7, "Blending", struct.pack("<2I", blend, 7) + items) +
+                          make.param(make.BOOL, "Texture clamp", struct.pack("<i", 1)))
+
+    def test_convert(self):
+        plain = self.record(b"LM", "rock")
+        lib = [self.screen(n, 1) for n in sorted(set(make_1105.ALIASES.values()))]
+        lib += [self.screen("mark", 6), self.record(b"LmBmmD", "rock", 0, make.param(make.TEXTURE, "Name", make.name64("det")))]
+        data, count = make_1105.convert(make_1105.pack([(0, b""), (1, b"m"), (2, make_1105.pack(enumerate(lib))), (3, b"names")]))
+        c = dict(make_1105.chunks(data))
+        out = {make_1105.text(b[8:136]): b for _, b in make_1105.chunks(c[2])}
+        self.assertEqual((count, sorted(c)), (len(out), [0, 1, 2]))
+        self.assertTrue(c[0])                                       # пустой список констант апрельский движок не переживёт
+        self.assertEqual(out["rock"], plain)                        # блендер с деталью стал простым, хвост отрезан
+        self.assertEqual(out["mark"], self.screen("mark", 4))       # MUL_2X (B^D) -> MUL_2X
+        for new, old in make_1105.ALIASES.items():
+            self.assertEqual(out[new][136:], out[old][136:])
 
 
 if __name__ == "__main__":

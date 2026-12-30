@@ -94,6 +94,16 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(q["tokens"], ["st_opt_low", "st_opt_medium", "st_opt_high"])
         self.assertEqual(q["label"], "Качество солнца")
 
+    def test_builtin(self):
+        """Билд 2002 года без меню графики: ползунки добавляет мост; если хост их не знает — список пуст."""
+        self.state["files"] = {}
+        self.assertEqual(gfx.load(self.cli, "ru_RU", "no-1105"), [])
+        self.state["cvars"]["xrb_blur"] = {"kind": "float", "status": "0.00000", "info": "float value in range [0.000,1.000]"}
+        items = gfx.load(self.cli, "ru_RU", "no-1105")
+        self.assertEqual([(i["entry"], i["label"], i["min"], i["max"]) for i in items],
+                         [("xrb_blur", "Post-process: blur", 0.0, 1.0)])
+        self.assertEqual(gfx.load(self.cli, "ru_RU", "no-1102"), [])
+
     def test_read_file_missing(self):
         self.assertIsNone(gfx.read_file(self.cli, "nope.xml"))
 

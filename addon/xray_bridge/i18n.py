@@ -392,22 +392,28 @@ T = {
     "Development builds": (
         "Билды разработки", "Білди розробки", "Entwicklungsbuilds", "Builds de développement", "Builds de desarrollo",
         "開発ビルド", "开发版"),
-    "Folder with the hosts of the 2002 builds (build-1097, build-1098, no-1102) made by build.bat -Exhibit <build>. "
+    "Folder with the hosts of the 2002 builds (build-1097, build-1098, no-1102, no-1105) made by build.bat -Exhibit <build>. "
     "Empty: next to the SoC host": (
-        "Папка с хостами билдов 2002 года (build-1097, build-1098, no-1102) из build.bat -Exhibit <билд>. "
+        "Папка с хостами билдов 2002 года (build-1097, build-1098, no-1102, no-1105) из build.bat -Exhibit <билд>. "
         "Пусто — рядом с хостом ТЧ",
-        "Папка з хостами білдів 2002 року (build-1097, build-1098, no-1102) з build.bat -Exhibit <білд>. "
+        "Папка з хостами білдів 2002 року (build-1097, build-1098, no-1102, no-1105) з build.bat -Exhibit <білд>. "
         "Порожньо — поруч з хостом ТЧ",
-        "Ordner mit den Hosts der Builds von 2002 (build-1097, build-1098, no-1102) aus build.bat -Exhibit <Build>. "
+        "Ordner mit den Hosts der Builds von 2002 (build-1097, build-1098, no-1102, no-1105) aus build.bat -Exhibit <Build>. "
         "Leer: neben dem SoC-Host",
-        "Dossier des hôtes des builds de 2002 (build-1097, build-1098, no-1102) produits par build.bat -Exhibit <build>. "
+        "Dossier des hôtes des builds de 2002 (build-1097, build-1098, no-1102, no-1105) produits par build.bat -Exhibit <build>. "
         "Vide : à côté de l'hôte SoC",
-        "Carpeta con los hosts de los builds de 2002 (build-1097, build-1098, no-1102) creados por "
+        "Carpeta con los hosts de los builds de 2002 (build-1097, build-1098, no-1102, no-1105) creados por "
         "build.bat -Exhibit <build>. Vacío: junto al host de SoC",
-        "build.bat -Exhibit <ビルド> が作る2002年のビルド（build-1097、build-1098、no-1102）のホストのフォルダー。"
+        "build.bat -Exhibit <ビルド> が作る2002年のビルド（build-1097、build-1098、no-1102、no-1105）のホストのフォルダー。"
         "空なら SoC ホストの隣",
-        "build.bat -Exhibit <版本> 生成的 2002 年各版本（build-1097、build-1098、no-1102）宿主所在的文件夹。"
+        "build.bat -Exhibit <版本> 生成的 2002 年各版本（build-1097、build-1098、no-1102、no-1105）宿主所在的文件夹。"
         "留空：SoC 宿主旁边"),
+    "Post-process: blur": (
+        "Постобработка: размытие", "Постобробка: розмиття", "Nachbearbeitung: Unschärfe", "Post-traitement : flou",
+        "Posprocesado: desenfoque", "ポストプロセス：ぼかし", "后期处理：模糊"),
+    "Post-process: black and white": (
+        "Постобработка: чёрно-белый кадр", "Постобробка: чорно-білий кадр", "Nachbearbeitung: Schwarzweiß",
+        "Post-traitement : noir et blanc", "Posprocesado: blanco y negro", "ポストプロセス：白黒", "后期处理：黑白"),
     "S.T.A.L.K.E.R. development builds, 2002 (DX8)": (
         "Билды разработки S.T.A.L.K.E.R., 2002 (DX8)", "Білди розробки S.T.A.L.K.E.R., 2002 (DX8)",
         "Entwicklungsbuilds von S.T.A.L.K.E.R., 2002 (DX8)", "Builds de développement de S.T.A.L.K.E.R., 2002 (DX8)",
@@ -1035,8 +1041,9 @@ T = {
 
 # билды разработки 2002 года: названия и описания строятся по номеру и дате — (номер, официальный, день, месяц)
 _MONTHS = {2: ("February", "февраля", "лютого", "Februar", "février", "febrero"),
-           3: ("March", "марта", "березня", "März", "mars", "marzo")}
-for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, False, 7, 3)):
+           3: ("March", "марта", "березня", "März", "mars", "marzo"),
+           4: ("April", "апреля", "квітня", "April", "avril", "abril")}
+for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, False, 7, 3), (1105, False, 10, 4)):
     _en, _ru, _uk, _de, _fr, _es = _MONTHS[_m]
     if _official:
         T["Build %d (2002)" % _n] = (

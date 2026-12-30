@@ -34,6 +34,9 @@
 #include "std_classes.h"
 #if XRB_BUILD < 1102
 #include "xrShader.h"
+#include "Texture.h"
+#else
+#include "SH_Texture.h"
 #endif
 
 #include "xrb_proto.h"

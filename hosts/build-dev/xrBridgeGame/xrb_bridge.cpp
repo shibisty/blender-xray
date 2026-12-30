@@ -52,8 +52,17 @@ static LONG CALLBACK xrb_crash_log(EXCEPTION_POINTERS* X)
 	return EXCEPTION_CONTINUE_SEARCH;
 }
 
+#if XRB_BUILD >= 1105
+// постобработка движка (CRenderTarget): сам CRender::Render на эту дату выключает её нулями
+static float s_blur = 0.f, s_gray = 0.f;
+#endif
+
 void xrb_attach()
 {
+#if XRB_BUILD >= 1105
+	CMD4(CCC_Float,		"xrb_blur",		&s_blur,	0.f, 1.f);
+	CMD4(CCC_Float,		"xrb_gray",		&s_gray,	0.f, 1.f);
+#endif
 	AddVectoredExceptionHandler(1, xrb_crash_log);
 	g_xrb				= new CXrbBridge();
 	s_wndproc			= (WNDPROC)SetWindowLong(Device.m_hWnd, GWL_WNDPROC, (LONG)xrb_wndproc);
@@ -64,7 +73,7 @@ void xrb_attach()
 CXrbBridge::CXrbBridge()
 	: m_show(arg("-xrb_show")), m_started(false), m_quit(false), m_loads(0),
 	  m_cam_fov(67.5f), m_cam_near(0.2f), m_cam_far(300.f), m_ambient(255),
-	  m_rt(0), m_ds(0), m_sys(0), m_rt_w(0), m_rt_h(0), m_sun(false), m_sun_handle(-1), m_light_count(0)
+	  m_rt(0), m_ds(0), m_sys(0), m_rt_w(0), m_rt_h(0), m_post_ready(false), m_sun(false), m_sun_handle(-1), m_light_count(0)
 {
 	m_cam_pos.set(0, 2, 0); m_cam_dir.set(0, 0, 1); m_cam_up.set(0, 1, 0);
 	ZeroMemory(&m_frame, sizeof(m_frame));
@@ -121,8 +130,55 @@ void CXrbBridge::OnFrame()
 	}
 }
 
+#if XRB_BUILD < 1102
+
+static bool shader_known(LPCSTR name)
+{
+	for (DWORD i = 0; i < Device.Shader.shaders.size(); ++i)
+		if (0 == strcmp(Device.Shader.shaders[i]->cName, name)) return true;
+	return false;
+}
+// менеджер сравнивает шейдеры по адресу — не оставлять ему удалённый
+static void shaders_forget()	{ Device.Shader.SetNULL(); }
+
+#else
+
+static bool shader_known(LPCSTR name)	{ return Device.Shader.blenders.find(LPSTR(name)) != Device.Shader.blenders.end(); }
+static void shaders_forget()			{ Device.Shader.cache.Invalidate(); }
+
+#endif
+
 // ---------------------------------------------------------------------------------------------
 // Уровень
+
+// Карты освещения всех уровней зовутся одинаково (L#1, L#2…), а движок держит текстуры по имени до выхода: в игре
+// уровень один на запуск. Поэтому текстуры из папки уровня отпускаются вместе с ним и читаются заново для следующего.
+static void level_textures(bool load)
+{
+#if XRB_BUILD < 1102
+	for (DWORD i = 0; i < Device.Shader.textures.size(); ++i)
+	{
+		CTexture* T = Device.Shader.textures[i];
+		LPCSTR name = T->cName;
+		bool used = T->dwRefCount != 0;
+#else
+	for (auto i = Device.Shader.textures.begin(); i != Device.Shader.textures.end(); ++i)
+	{
+		CTexture* T = i->second;
+		LPCSTR name = i->first;
+		bool used = T->dwReference != 0;
+#endif
+		FILE_NAME fn;
+		if (strchr(name, '$') || !Engine.FS.Exist(fn, Path.Current, name, ".dds")) continue;
+		if (!load)					T->Unload();
+		else if (used && !T->pSurface)
+#if XRB_BUILD < 1102
+			T->Load();
+#else
+			T->Load(name);
+#endif
+	}
+}
 
 bool CXrbBridge::load_level(LPCSTR name)
 {
@@ -131,6 +187,7 @@ bool CXrbBridge::load_level(LPCSTR name)
 	unload_level();
 	g_xrb_level = new CXrbLevel();
 	g_xrb_level->load(name);
+	level_textures(true);
 	++m_loads;
 	lights_rebuild();
 	return true;
@@ -143,6 +200,8 @@ void CXrbBridge::unload_level()
 	m_sun = false; lights_rebuild();
 	CXrbLevel* L = g_xrb_level; g_xrb_level = 0;
 	delete L;
+	shaders_forget();
+	level_textures(false);
 	pCreator = 0;
 }
 
@@ -188,24 +247,6 @@ static const BYTE* find_chunk(const BYTE* p, DWORD size, DWORD id, DWORD& len)
 	len = 0;
 	return 0;
 }
-
-#if XRB_BUILD < 1102
-
-static bool shader_known(LPCSTR name)
-{
-	for (DWORD i = 0; i < Device.Shader.shaders.size(); ++i)
-		if (0 == strcmp(Device.Shader.shaders[i]->cName, name)) return true;
-	return false;
-}
-// менеджер сравнивает шейдеры по адресу — не оставлять ему удалённый
-static void shaders_forget()	{ Device.Shader.SetNULL(); }
-
-#else
-
-static bool shader_known(LPCSTR name)	{ return Device.Shader.blenders.find(LPSTR(name)) != Device.Shader.blenders.end(); }
-static void shaders_forget()			{ Device.Shader.cache.Invalidate(); }
-
-#endif
 
 // текстура, записанная аддоном после старта движка, — в список файлов движка
 static bool texture_known(LPCSTR name)
@@ -342,6 +383,7 @@ void CXrbBridge::lights_rebuild()
 bool CXrbBridge::set_target(DWORD w, DWORD h)
 {
 	if (m_rt && m_rt_w == w && m_rt_h == h) return true;
+	post_free();
 	if (m_rt)
 	{
 		IDirect3DSurface8* bb = 0;
@@ -361,6 +403,53 @@ bool CXrbBridge::set_target(DWORD w, DWORD h)
 	m_rt_w = w; m_rt_h = h;
 	return true;
 }
+
+#if XRB_BUILD < 1105
+
+bool CXrbBridge::post_begin()	{ return false; }
+void CXrbBridge::post_end()		{}
+void CXrbBridge::post_free()	{}
+
+#else
+
+// Постобработка чекпоинта: сцена рисуется в текстуру CRenderTarget, потом прямоугольником на весь кадр — в цель моста.
+// Свои Begin/End внутри CRender::Render при нулевых параметрах ничего не делают, поэтому вызываем их вокруг кадра сами —
+// заодно в текстуру попадает и небо (в самом движке оно рисуется до Begin).
+bool CXrbBridge::post_begin()
+{
+	CRenderTarget& T = Render.Target;
+	T.set_blur(s_blur); T.set_gray(s_gray);
+	if (!m_rt || !T.NeedPostProcess()) return false;
+	if (!m_post_ready)				// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста
+	{
+		// движок ждёт флаг «произвольный размер с ограничениями»; у нынешних карт ограничений нет, и флаг не ставится
+		D3DCAPS8 caps;
+		if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
+		T.OnDeviceCreate();
+		m_post_ready = true;
+		if (!T.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
+	}
+	if (!T.Available()) return false;
+	T.Begin();
+	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
+	return true;
+}
+
+void CXrbBridge::post_end()
+{
+	Render.Target.set_blur(s_blur); Render.Target.set_gray(s_gray);		// CRender::Render их обнулил
+	Render.Target.End();
+}
+
+void CXrbBridge::post_free()
+{
+	if (!m_post_ready) return;
+	m_post_ready = false;
+	shaders_forget();
+	if (Render.Target.Available()) Render.Target.OnDeviceDestroy();
+}
+
+#endif
 
 void CXrbBridge::grab(xrb_json_writer& w)
 {
@@ -584,6 +673,21 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		char st[256] = "";
 		if (known) { Console.Execute(line); Console.Commands.find(name)->second->Status(st); }
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known).s("status", st); reply(w); }
+	}
+	else if (!strcmp(cmd, "cvar"))
+	{
+		LPCSTR name = j.str("name");
+		bool known = Console.Commands.find(LPSTR(name)) != Console.Commands.end();
+		xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known);
+		if (known)
+		{
+			CConsoleCommand* C = Console.Commands.find(LPSTR(name))->second;
+			char st[256] = "", inf[256] = "";
+			C->Status(st); C->Info(inf);
+			w.s("kind", dynamic_cast<CCC_Float*>(C) ? "float" : dynamic_cast<CCC_Integer*>(C) ? "int" :
+						dynamic_cast<CCC_Mask*>(C) ? "bool" : "other").s("status", st).s("info", inf);
+		}
+		if (id >= 0) reply(w);
 	}
 	else if (!strcmp(cmd, "quit"))			{ reply_ok(id); m_quit = true; }
 	else

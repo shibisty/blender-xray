@@ -8,8 +8,13 @@ CXrbLevel*	g_xrb_level = 0;
 struct xrb_portal		// b_portal из FStaticRender_Loader.cpp
 {
 	WORD			sector_front, sector_back;
+#if XRB_BUILD < 1105
 	DWORD			vert_count;
 	Fvector			vertices[6];
+#else										// svector: число — после массива
+	Fvector			vertices[6];
+	DWORD			vert_count;
+#endif
 };
 
 void CXrbLevel::build_stage()
@@ -42,7 +47,7 @@ void CXrbLevel::build_stage()
 	}
 
 	F.open_chunk	(fsL_GLOWS);
-	F.Wfloat(0); F.Wfloat(far_y); F.Wfloat(0); F.Wfloat(1.f); F.Wdword(0); F.Wdword(0);
+	F.Wfloat(0); F.Wfloat(far_y); F.Wfloat(0); F.Wfloat(1.f); F.Wdword(0); F.Wdword(XRB_BUILD < 1105 ? 0 : 1);	// текстура, шейдер
 	F.close_chunk	();
 
 	{
@@ -98,8 +103,13 @@ void CXrbLevel::load(LPCSTR name)
 	{
 		build_stage	();
 		LL_Stream	= new CStream(m_mem.pointer(), m_mem.size());
+#if XRB_BUILD < 1105
 		LL_textures.push_back("$null");
 		LL_shaders.push_back("null");
+#else								// с 1 апреля 2002 имена текстур и шейдеров — в одном списке (уровни версии 8)
+		LL_strings.push_back("$null");
+		LL_strings.push_back("null");
+#endif
 	}
 	else
 	{
@@ -114,8 +124,12 @@ void CXrbLevel::load(LPCSTR name)
 	}
 	if (!m_stage)
 	{
+#if XRB_BUILD < 1105
 		read_names	(LL_Stream, fsL_TEXTURES, LL_textures);
 		read_names	(LL_Stream, fsL_SHADERS, LL_shaders);
+#else
+		read_names	(LL_Stream, fsL_STRINGS, LL_strings);
+#endif
 	}
 	CStream* C		= LL_Stream->OpenChunk(fsL_CFORM);
 	ObjectSpace.Load(C);
@@ -149,6 +163,7 @@ void CXrbLevel::OnFrame()
 // как CCreator::OnRender; модели и статика моста добавляются в граф сцены между Calculate и Render
 void CXrbLevel::OnRender()
 {
+	bool post = g_xrb && g_xrb->post_begin();
 	Environment.RenderFirst		();
 	Render.Calculate			();
 	if (g_xrb) g_xrb->add_scene	();
@@ -157,6 +172,7 @@ void CXrbLevel::OnRender()
 	Render.flush_Models			();
 	Render.Lights.BeginStatic	();
 	Render.Render				();
+	if (post) g_xrb->post_end	();
 	Environment.RenderLast		();
 }
 

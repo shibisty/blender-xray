@@ -25,6 +25,8 @@ public:
 
 	void				env_override	(CEnvironment& E, bool stage);
 	void				add_scene		();
+	bool				post_begin		();
+	void				post_end		();
 
 	bool				m_show;
 private:
@@ -41,6 +43,7 @@ private:
 
 	IDirect3DSurface8	*m_rt, *m_ds, *m_sys;
 	DWORD				m_rt_w, m_rt_h;
+	bool				m_post_ready;		// CRenderTarget движка создан под текущую цель моста
 
 	typedef std::map<DWORD, xrb_object*>	objects_t;
 	typedef std::map<DWORD, xrb_light>		lights_t;
@@ -59,6 +62,7 @@ private:
 	void				unload_level	();
 	void				apply_camera	();
 	bool				set_target		(DWORD w, DWORD h);
+	void				post_free		();
 	void				grab			(xrb_json_writer& w);
 
 	bool				put_mesh		(xrb_object* O, const BYTE* data, DWORD size, char* err);

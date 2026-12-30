@@ -159,7 +159,10 @@ def gfx_refresh(scene, force=False):
         return False
     _gfx_loaded.add(key)
     try:
-        items = gfx.load(sess.cli, bpy.app.translations.locale)
+        items = gfx.load(sess.cli, bpy.app.translations.locale, sess.cfg.profile)
+        if sess.cfg.profile in gfx.BUILTIN:
+            for it in items:
+                it["label"] = bpy.app.translations.pgettext_iface(it["label"])
     except Exception as e:     # noqa: BLE001
         log("настройки графики: %s" % e)
         return False

@@ -96,6 +96,17 @@ def parse_info(kind, info):
     return (int(lo), int(hi)) if kind == "int" else (lo, hi)
 
 
+def _slider(entry, text):
+    return {"entry": entry, "group": "mm_opt_video", "depend": "", "widget": "track", "caption": text}
+
+
+# настройки, которых нет в меню игры: их добавляет мост (подписи — в i18n.py)
+BUILTIN = {
+    # постобработка чекпоинта: сам рендер 10 апреля 2002 её выключает
+    "no-1105": [_slider("xrb_blur", text="Post-process: blur"),
+                _slider("xrb_gray", text="Post-process: black and white")],
+}
+
 LANGS = {"ru": "rus", "uk": "ukr", "de": "ger", "fr": "fra", "es": "spa", "it": "ita", "pl": "pol", "cs": "cze"}
 
 
@@ -122,15 +133,17 @@ def read_file(cli, path, root="$game_config$"):
             return bytes(data)
 
 
-def load(cli, locale=""):
+def load(cli, locale="", profile=""):
     """Собрать настройки графики у запущенного хоста: [{entry, group, depend, widget, label, kind, value, min, max,
     tokens}]. Пункты, которых нет в консоли этой версии/рендера, пропускаются."""
-    xml = read_file(cli, "ui\\ui_mm_opt.xml")
-    if not xml:
-        return []
-    items = parse_options(xml)
+    items = BUILTIN.get(profile)
+    if items is None:
+        xml = read_file(cli, "ui\\ui_mm_opt.xml")
+        if not xml:
+            return []
+        items = parse_options(xml)
     strings = {}
-    for d in reversed(lang_dirs(locale)):
+    for d in reversed(lang_dirs(locale)) if profile not in BUILTIN else ():
         st = read_file(cli, "text\\%s\\ui_st_mm.xml" % d)
         if st:
             strings.update(parse_strings(st))
@@ -145,7 +158,7 @@ def load(cli, locale=""):
         if kind == "other":
             continue
         d = dict(it)
-        d["label"] = strings.get(it["caption"], "") or it["entry"]
+        d["label"] = strings.get(it["caption"], "") or (it["caption"] if profile in BUILTIN else it["entry"])
         d["kind"] = kind
         d["value"] = r.get("status", "")
         d["tokens"] = list(r.get("tokens", []))
