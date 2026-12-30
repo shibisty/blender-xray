@@ -5,7 +5,7 @@ import os
 import bpy
 
 from . import engine, i18n, prefs, props
-from .session import PATH_TRACED, RENDERERS, Session
+from .session import DEV_BUILDS, PATH_TRACED, RENDERERS, Session
 
 
 def _gamedata(context):
@@ -290,6 +290,40 @@ class XRB_OT_bake_hemi(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class XRB_PT_lightmaps(bpy.types.Panel):
+    bl_label = "Baked light and shadows"
+    bl_space_type = "PROPERTIES"
+    bl_region_type = "WINDOW"
+    bl_context = "render"
+    bl_parent_id = "XRB_PT_render"
+    COMPAT_ENGINES = {engine.ENGINE_ID}
+
+    @classmethod
+    def poll(cls, context):
+        return context.engine in cls.COMPAT_ENGINES and context.scene.xrb.profile in DEV_BUILDS
+
+    def draw_header(self, context):
+        self.layout.prop(context.scene.xrb, "lc_bake", text="")
+
+    def draw(self, context):
+        s = context.scene.xrb
+        lay = self.layout
+        lay.use_property_split = True
+        if s.stage != "SCENE":
+            lay.label(text=i18n.tr("Only for the Blender scene stage"), icon="INFO")
+            return
+        col = lay.column()
+        col.active = s.lc_bake
+        col.prop(s, "lc_density")
+        col.prop(s, "lc_samples")
+        col.prop(s, "lc_ambient")
+        col.prop(s, "lc_sky")
+        col.operator("xrb.bake_hemi", icon="LIGHT_SUN")
+        if s.lc_bake:
+            col.label(text=i18n.tr("Baked: geometry edits show after F12 or Bake now") if engine.static_state()
+                      else i18n.tr("Not baked yet: the viewport shows dynamic models"), icon="INFO")
+
+
 class XRB_PT_hemi(bpy.types.Panel):
     bl_label = "Baked HEMI"
     bl_space_type = "PROPERTIES"
@@ -301,7 +335,7 @@ class XRB_PT_hemi(bpy.types.Panel):
 
     @classmethod
     def poll(cls, context):
-        return context.engine in cls.COMPAT_ENGINES
+        return context.engine in cls.COMPAT_ENGINES and context.scene.xrb.profile not in DEV_BUILDS
 
     def draw_header(self, context):
         self.layout.prop(context.scene.xrb, "hemi_bake", text="")
@@ -378,7 +412,7 @@ class XRB_PT_light(bpy.types.Panel):
 
 
 classes = (XRB_OT_start, XRB_OT_stop, XRB_OT_restart, XRB_OT_color_standard, XRB_OT_camera_to_level, XRB_OT_pick,
-           XRB_OT_gfx_refresh, XRB_OT_bake_hemi, XRB_PT_render, XRB_PT_gfx, XRB_PT_hemi, XRB_PT_light_units,
+           XRB_OT_gfx_refresh, XRB_OT_bake_hemi, XRB_PT_render, XRB_PT_gfx, XRB_PT_lightmaps, XRB_PT_hemi, XRB_PT_light_units,
            XRB_PT_light)
 
 

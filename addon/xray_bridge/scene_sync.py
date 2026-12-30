@@ -72,6 +72,7 @@ class SceneSync:
         self.lamp_unit = LAMP_UNIT
         self.textures = set()      # уже записанные имена текстур
         self.new_textures = False
+        self.baked = []            # oid моделей с запечённым светом билдов 2002 года (engine.bake_lightmaps)
         self.static = False        # меши — статикой подставки с запечённым hemi (engine.bake_static), не моделями
 
     # --- материалы ----------------------------------------------------------------------------
@@ -228,10 +229,37 @@ class SceneSync:
                 parts.append((tex, sh, w, i))
         return parts
 
+    def put_baked(self, cli, models):
+        """Модели с запечённым светом (lightmaps.baked_models) вместо прежних запечённых."""
+        self.drop_baked(cli)
+        for oid in self.objects:                                 # те же меши динамическими моделями больше не нужны
+            for sub, _ in self.subs.get(oid, [(oid, None)]):
+                cli.send("object.remove", oid=sub)
+        self.objects.clear()
+        self.subs.clear()
+        self.scales.clear()
+        one = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+        reqs = []
+        for n, ogf in enumerate(models):
+            oid = _oid("xrb_lc#%d" % n)
+            reqs.append(("object.put", ogf, {"oid": oid, "xform": one, "rescan": 1 if n == 0 else 0}))
+            self.baked.append(oid)
+        self.new_textures = False
+        errors = cli.pipeline(reqs, timeout=600.0)
+        if errors:
+            raise RuntimeError("%d of %d baked models: %s" % (len(errors), len(reqs), errors[0]))
+        return len(reqs)
+
+    def drop_baked(self, cli):
+        for oid in self.baked:
+            cli.send("object.remove", oid=oid)
+        self.baked = []
+
     def forget_host(self):
         """Уровень перезагружен: хост забыл модели и лампы — отправить заново при следующем проходе."""
         with self.lock:
             self.objects.clear()
+            self.baked = []
             self.subs.clear()
             self.scales.clear()
             self.lights.clear()

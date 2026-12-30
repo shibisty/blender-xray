@@ -117,6 +117,17 @@ Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' 'xr_3da\XR_3DA.dsp' $skipArgs) @()
 Build-Dev 'xrCPU_Pipe' (Convert-Dsp 'xrCPU_Pipe' 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.dsp' @()) @("/p:XrbEngineLib=$DevOut\XR_3DA.lib")
 Build-Dev 'xrGame' (Join-Path $DevHost 'xrBridgeGame\xrBridgeGame.vcxproj') @("/p:XrbSrc=$DevSrc\xr_3da", "/p:XrbBuild=$DevBuild", "/p:XrbExhibit=$DevTag", '/p:TargetName=xrGame')
 
+# компилятор света (запечённые тени сцены Blender): x64, один на все билды 2002 года
+$lcDir = Join-Path $Root 'tools\xrb_lc'
+$lcOut = Join-Path $Root 'runtime\tools'
+$lcExe = Join-Path $lcOut 'xrb_lc.exe'
+if ($Rebuild -or -not (Test-Path $lcExe) -or (Get-Item $lcExe).LastWriteTime -lt (Get-Item (Join-Path $lcDir 'xrb_lc.cpp')).LastWriteTime) {
+    Info 'xrb_lc'
+    New-Item -ItemType Directory -Force $lcOut | Out-Null
+    if ((Run (Join-Path $lcDir 'build.bat') @($lcOut, (Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'))) -ne 0) { Fail 'не собрался xrb_lc' }
+}
+Ok "xrb_lc: $lcExe"
+
 # ------------------------------------------------------------------------------------------------
 Step "Билд ${DevBuild}: ресурсы"
 

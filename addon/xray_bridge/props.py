@@ -1,6 +1,6 @@
 """Настройки сцены: экспонат музея (движок + рендер), уровень, погода, время."""
 import bpy
-from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty,
+from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, PointerProperty,
                        StringProperty)
 
 # списки от хоста (ответ hello) — для выпадающих меню
@@ -159,6 +159,20 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
     hemi_edge: FloatProperty(name="Max edge", description="Split triangles with longer edges before baking: hemi is "
                              "stored per vertex, so big faces need extra vertices for shading detail (0 = as is)",
                              default=2.0, min=0.0, soft_max=10.0, unit="LENGTH")
+    # билды 2002 года: свет и тени запекает xrb_lc перед F12 (lightmaps.py)
+    lc_bake: BoolProperty(name="Baked light and shadows",
+                          description="Bake sun, lamps and shadows into lightmaps and vertex colors before F12, like the "
+                                      "level compiler of 2002: the renderer itself casts no shadows from static geometry. "
+                                      "Off: meshes are dynamic models without shadows", default=True, update=_on_hemi)
+    lc_density: FloatProperty(name="Lightmap density", description="Lightmap pixels per meter: higher means sharper "
+                              "shadows, a longer bake and more video memory", default=20.0, min=1.0, max=200.0)
+    lc_samples: EnumProperty(name="Edge samples", description="Rays per lightmap pixel at shadow edges",
+                             items=[(n, n, "") for n in "149"], default="4")
+    lc_ambient: FloatVectorProperty(name="Ambient light", description="Light in the shadows (m_lm_amb_color of the "
+                                    "level compiler)", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0,
+                                    default=(0.40, 0.43, 0.50))
+    lc_sky: IntProperty(name="Sky rays", description="Rays to the sky per point: darkens corners and covered places. The "
+                        "compiler of April 2002 had no such light: 0 gives its even shadow", default=0, min=0, max=256)
     gfx: CollectionProperty(type=XRB_GfxItem)
     gfx_show_adv: BoolProperty(name="Advanced", default=False)
 

@@ -205,7 +205,8 @@ Not official builds: 39 dates between them where the renderer really changed, ta
   Japanese, Simplified Chinese ([`i18n.py`](addon/xray_bridge/i18n.py)).
 
 There is no Cycles/EEVEE-style global illumination in X-Ray. Ambient light in the game is *hemi*, baked into
-static geometry by the level compiler xrLC. Blender scenes can be baked the same way: "Render > X-Ray > Baked HEMI"
+static geometry by the level compiler xrLC. For the 2002 builds F12 bakes sun, lamps and shadows into lightmaps with
+`tools/xrb_lc` ([notes](doc/lightmaps.md)). Later games can be baked too: "Render > X-Ray > Baked HEMI"
 sends the meshes as static geometry of the stand-in level; the host traces xrLC's hemisphere rays (26 or 91
 directions) against the CForm from every vertex, writes hemi and sun visibility into the vertices (`bake.hemi`) and
 reloads the level. Without it the meshes are dynamic models whose hemi comes from the ground plane.

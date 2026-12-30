@@ -13,6 +13,8 @@ struct xrb_object
 {
 	Fmatrix					xform;
 	std::vector<xrb_part>	parts;
+	bool					lit;				// свет запечён (xrb_lc): уровень освещённости модели не нужен
+	xrb_object() : lit(false) {}
 };
 
 struct xrb_light { xrLIGHT L; int handle; };

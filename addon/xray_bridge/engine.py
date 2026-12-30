@@ -1,5 +1,6 @@
 """RenderEngine «X-Ray»: вьюпорт и F12 рисует настоящий движок через хост (session.py)."""
 import math
+import tempfile
 import time
 
 import blf
@@ -11,7 +12,7 @@ from gpu_extras.presets import draw_texture_2d
 
 import os
 
-from . import client, coords, gfx, i18n, prefs, props, scene_sync, world_sync, xray_formats
+from . import client, coords, gfx, i18n, lightmaps, prefs, props, scene_sync, world_sync, xray_formats
 from . import session as session_mod
 from .session import HostConfig, Session
 
@@ -294,11 +295,68 @@ def sync_scene(depsgraph, force=False):
 
 # --- статика подставки с запечённым hemi (как xrLC) -------------------------------------------------
 
+_baked = None            # (digest, результат xrb_lc, имя карт), пока не дошёл до хоста: перезапуск хоста не запекает заново
 _static_digest = None    # что сейчас запечено на хосте (геометрия + параметры + солнце)
+
+
+def host_lost(e):
+    """Ошибка означает, что процесс хоста закрылся (а не отказ в команде и не отмена)."""
+    return isinstance(e, ConnectionError) or (isinstance(e, client.XrbError) and
+                                              str(e).startswith(("host closed", "the host exited")))
+
+
+def lightmaps_wanted(scene):
+    """Билды 2002 года: свет и тени запекает xrb_lc (карты освещения и цвет вершин), как компилятор уровней xrLC."""
+    s = scene.xrb
+    return s.stage == "SCENE" and s.lc_bake and s.profile in session_mod.DEV_BUILDS
+
+
+def bake_lightmaps(depsgraph, sess, progress=None, cancel=None):
+    """Сцена -> xrb_lc -> модели с запечённым светом на хосте. Повторно — только если изменились сцена, свет или
+    параметры. Возвращает True, если запекали."""
+    global _static_digest, _baked
+    s = depsgraph.scene.xrb
+    t0 = time.perf_counter()
+    exe = lightmaps.tool_path(sess.cfg.exe)
+    if not os.path.isfile(exe):
+        raise client.XrbError("xrb_lc.exe not found: rebuild the host with build.ps1")
+    if progress:
+        progress(i18n.tr("X-Ray: static geometry…"))
+    with _sync.lock:
+        parts = _sync.static_parts(depsgraph)
+    _sync.sun_unit, _sync.lamp_unit = s.sun_unit, s.lamp_unit
+    _sync.sync_lights(sess.cli, depsgraph)
+    tex_dir = os.path.join(_sync.gamedata, "textures")
+    pieces, digest = lightmaps.pack_scene(
+        parts, lightmaps.light_records(_sync.sun if isinstance(_sync.sun, dict) else None, _sync.lights.values()),
+        lambda n: os.path.join(tex_dir, n + ".dds"),
+        density=s.lc_density, samples=int(s.lc_samples), ambient=tuple(s.lc_ambient), sky=int(s.lc_sky))
+    if digest == _static_digest:
+        return False
+    t1 = time.perf_counter()
+    if _baked is None or _baked[0] != digest:
+        _baked = None
+        with tempfile.TemporaryDirectory(prefix="xrb_lc_") as work:
+            _baked = (digest, *lightmaps.compile_scene(
+                exe, pieces, work, os.path.join(tex_dir, "xrb"), digest,
+                progress=progress and (lambda f: progress(i18n.tr("X-Ray: baking light, %d%%…", int(f * 100)))),
+                cancel=cancel, log=log))
+    data, prefix = _baked[1:]
+    t2 = time.perf_counter()
+    if progress:
+        progress(i18n.tr("X-Ray: loading static geometry…"))
+    with _sync.lock:
+        n = _sync.put_baked(sess.cli, lightmaps.baked_models(data, parts, prefix))
+    _static_digest, _baked = digest, None
+    log("запечённый свет: %d моделей, %.1f МБ; сбор сцены %.1f с, xrb_lc %.1f с, хост %.1f с" % (
+        n, len(data) / 1048576.0, t1 - t0, t2 - t1, time.perf_counter() - t2))
+    return True
 
 
 def static_wanted(scene):
     s = scene.xrb
+    if s.profile in session_mod.DEV_BUILDS:
+        return lightmaps_wanted(scene)
     return (s.stage == "SCENE" and s.hemi_bake and s.profile not in session_mod.PATH_TRACED
             and s.profile not in session_mod.NO_STAGE_FILES)
 
@@ -376,6 +434,11 @@ def unbake_static(sess):
     """Вернуть пустую подставку (меши снова отправятся моделями)."""
     global _static_digest
     _static_digest = None
+    if sess.cfg.profile in session_mod.DEV_BUILDS:
+        _sync.static = False
+        _sync.drop_baked(sess.cli)
+        log("запечённый свет убран: меши — моделями")
+        return
     xray_formats.write_stage(os.path.join(sess.cfg.gamedata, "levels", STAGE_LEVEL), sess.cfg.ground)
     with sess.exclusive():
         sess.restage(STAGE_LEVEL)
@@ -413,7 +476,7 @@ def bake_now(context):
     if sess is None or sess.state != Session.READY or _sync is None or not static_wanted(context.scene):
         return False
     dg = context.evaluated_depsgraph_get()
-    bake_static(dg, sess)
+    (bake_lightmaps if lightmaps_wanted(context.scene) else bake_static)(dg, sess)
     _sync_dirty = True
     sync_scene(dg, force=True)
     _tag_redraw()
@@ -467,6 +530,28 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
     bl_use_eevee_viewport = False
 
     # F12: кадр движка камерой сцены
+    def _ready_session(self, scene, p):
+        """Запустить хост и дождаться уровня. None — отмена или ошибка (уже показана)."""
+        s = scene.xrb
+        try:
+            sess = session_for(build_config_for(scene, p))
+        except Exception as e:    # noqa: BLE001
+            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.err(e)))
+            return None
+        want = build_config_for(scene, p).level
+        log("F12: сцена %r, уровень %r, состояние %s, загружен %r" % (s.stage, want, sess.state, sess.loaded_level))
+        while not (sess.state == Session.READY and (not want or sess.loaded_level == want)) and \
+                sess.state not in (Session.ERROR, Session.STOPPED):
+            if self.test_break():
+                return None
+            self.update_stats("", i18n.tr("X-Ray: %s", i18n.session_text(sess)))
+            time.sleep(0.2)
+        if sess.state != Session.READY:
+            log("F12: хост не готов: %s %s" % (sess.state, sess.message))
+            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.session_text(sess) if sess.message else i18n.tr("the host failed to start")))
+            return None
+        return sess
+
     def render(self, depsgraph):
         scene = depsgraph.scene
         s = scene.xrb
@@ -486,40 +571,35 @@ class XRB_RenderEngine(bpy.types.RenderEngine):
         except (AttributeError, KeyError):
             self.report({"ERROR"}, i18n.tr("X-Ray: add-on preferences not found"))
             return
-        try:
-            sess = session_for(build_config_for(scene, p))
-        except Exception as e:    # noqa: BLE001
-            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.err(e)))
-            return
-        want = build_config_for(scene, p).level
-        log("F12: сцена %r, уровень %r, состояние %s, загружен %r" % (s.stage, want, sess.state, sess.loaded_level))
-        while not (sess.state == Session.READY and (not want or sess.loaded_level == want)) and \
-                sess.state not in (Session.ERROR, Session.STOPPED):
-            if self.test_break():
-                return
-            self.update_stats("", i18n.tr("X-Ray: %s", i18n.session_text(sess)))
-            time.sleep(0.2)
-        if sess.state != Session.READY:
-            log("F12: хост не готов: %s %s" % (sess.state, sess.message))
-            self.report({"ERROR"}, i18n.tr("X-Ray: %s", i18n.session_text(sess) if sess.message else i18n.tr("the host failed to start")))
-            return
         proj = cam_ob.calc_matrix_camera(depsgraph, x=w, y=h, scale_x=r.pixel_aspect_x, scale_y=r.pixel_aspect_y)
         cam = coords.camera_from_view(cam_ob.matrix_world.inverted(), proj,
                                       cam_ob.data.clip_start, cam_ob.data.clip_end)
         if cam is None:
             self.report({"ERROR"}, i18n.tr("Orthographic camera: X-Ray has perspective only"))
             return
-        self.update_stats("", i18n.tr("X-Ray: scene…"))
-        try:
-            if static_wanted(scene):
-                bake_static(depsgraph, sess, progress=lambda t: self.update_stats("", t), cancel=self.test_break)
-            sync_scene(depsgraph, force=True)
-            log("F12: сцена отправлена, объектов %d" % len(_sync.objects if _sync else {}))
-        except Exception as e:    # noqa: BLE001
-            import traceback
-            log("F12: ошибка отправки сцены: %r\n%s" % (e, traceback.format_exc()))
-            self.report({"ERROR"}, i18n.tr("X-Ray: sending the scene: %s", i18n.err(e)))
-            return
+        sess = None
+        for attempt in range(2):
+            sess = self._ready_session(scene, p)
+            if sess is None:
+                return
+            self.update_stats("", i18n.tr("X-Ray: scene…"))
+            try:
+                if static_wanted(scene):
+                    bake = bake_lightmaps if lightmaps_wanted(scene) else bake_static
+                    bake(depsgraph, sess, progress=lambda t: self.update_stats("", t), cancel=self.test_break)
+                sync_scene(depsgraph, force=True)
+                log("F12: сцена отправлена, объектов %d" % len(_sync.objects if _sync else {}))
+                break
+            except Exception as e:    # noqa: BLE001
+                import traceback
+                log("F12: ошибка отправки сцены: %r\n%s" % (e, traceback.format_exc()))
+                # Windows может отнять у DirectX 8 устройство, пока сцена запекается; движок 2002 года этого не переживает
+                if attempt == 0 and s.profile in session_mod.DEV_BUILDS and host_lost(e):
+                    log("F12: хост закрылся, запускаю ещё раз")
+                    stop_session()
+                    continue
+                self.report({"ERROR"}, i18n.tr("X-Ray: sending the scene: %s", i18n.err(e)))
+                return
         paths = s.path_samples if s.profile in session_mod.PATH_TRACED else 0
         if paths:
             self.update_stats("", i18n.tr("X-Ray: path tracing %dx%d, %d paths per pixel…", w, h, paths))

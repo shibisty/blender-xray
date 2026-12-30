@@ -674,6 +674,68 @@ T = {
     "Baked HEMI (like xrLC)": ("Запечённый HEMI (как xrLC)", "Запечений HEMI (як xrLC)", "Gebackenes HEMI (wie xrLC)",
                                "HEMI précalculé (comme xrLC)", "HEMI horneado (como xrLC)", "ベイク済みHEMI（xrLC同様）",
                                "烘焙 HEMI（同 xrLC）"),
+    "Baked light and shadows": (
+        "Запечённый свет и тени", "Запечене світло й тіні", "Gebackenes Licht und Schatten",
+        "Lumière et ombres précalculées", "Luz y sombras horneadas", "ベイク済みの光と影", "烘焙光照与阴影"),
+    "Bake sun, lamps and shadows into lightmaps and vertex colors before F12, like the level compiler of 2002: the "
+    "renderer itself casts no shadows from static geometry. Off: meshes are dynamic models without shadows": (
+        "Запекать солнце, лампы и тени в карты освещения и цвет вершин перед F12, как компилятор уровней 2002 года: сам "
+        "рендер теней от статики не отбрасывает. Выключено: меши — динамические модели без теней",
+        "Запікати сонце, лампи й тіні в карти освітлення та колір вершин перед F12, як компілятор рівнів 2002 року: сам "
+        "рендер тіней від статики не відкидає. Вимкнено: меші — динамічні моделі без тіней",
+        "Sonne, Lampen und Schatten vor F12 in Lightmaps und Vertexfarben backen, wie der Level-Compiler von 2002: Der "
+        "Renderer selbst wirft keine Schatten statischer Geometrie. Aus: Meshes sind dynamische Modelle ohne Schatten",
+        "Précalculer soleil, lampes et ombres dans des lightmaps et couleurs de sommets avant F12, comme le compilateur de "
+        "niveaux de 2002 : le moteur ne projette pas d'ombres statiques. Désactivé : modèles dynamiques sans ombres",
+        "Hornear sol, lámparas y sombras en mapas de luz y colores de vértice antes de F12, como el compilador de niveles de "
+        "2002: el motor no proyecta sombras de lo estático. Desactivado: modelos dinámicos sin sombras",
+        "F12の前に太陽・ランプ・影をライトマップと頂点カラーにベイクします（2002年のレベルコンパイラー同様）。レンダラー自体は静的な影を"
+        "落としません。オフ：影のない動的モデル",
+        "在 F12 之前将太阳、灯光和阴影烘焙到光照贴图与顶点色，如同 2002 年的关卡编译器：渲染器本身不产生静态阴影。关闭：无阴影的动态模型"),
+    "Lightmap density": ("Плотность карты освещения", "Щільність карти освітлення", "Lightmap-Dichte",
+                         "Densité des lightmaps", "Densidad del mapa de luz", "ライトマップ密度", "光照贴图密度"),
+    "Lightmap pixels per meter: higher means sharper shadows, a longer bake and more video memory": (
+        "Точек карты освещения на метр: больше — чётче тени, дольше запекание и больше видеопамяти",
+        "Точок карти освітлення на метр: більше — чіткіші тіні, довше запікання й більше відеопам'яті",
+        "Lightmap-Pixel pro Meter: mehr heißt schärfere Schatten, längeres Backen und mehr Videospeicher",
+        "Pixels de lightmap par mètre : plus = ombres plus nettes, calcul plus long et plus de mémoire vidéo",
+        "Píxeles del mapa de luz por metro: más da sombras más nítidas, más tiempo de horneado y más memoria de vídeo",
+        "1メートルあたりのライトマップ画素数。大きいほど影が鮮明になり、ベイク時間とビデオメモリが増えます",
+        "每米光照贴图像素数：越高阴影越清晰，烘焙更久，占用显存更多"),
+    "Edge samples": ("Отсчётов на краю тени", "Відліків на краю тіні", "Kantenproben", "Échantillons de bord",
+                     "Muestras de borde", "影の縁のサンプル数", "阴影边缘采样"),
+    "Rays per lightmap pixel at shadow edges": (
+        "Лучей на точку карты освещения на краю тени", "Променів на точку карти освітлення на краю тіні",
+        "Strahlen pro Lightmap-Pixel an Schattenkanten", "Rayons par pixel de lightmap au bord des ombres",
+        "Rayos por píxel del mapa de luz en los bordes de sombra", "影の縁でライトマップ1画素あたりに飛ばすレイ数",
+        "阴影边缘每个光照贴图像素的光线数"),
+    "Ambient light": ("Рассеянный свет", "Розсіяне світло", "Umgebungslicht", "Lumière ambiante", "Luz ambiental",
+                      "環境光", "环境光"),
+    "Light in the shadows (m_lm_amb_color of the level compiler)": (
+        "Свет в тени (m_lm_amb_color компилятора уровней)", "Світло в тіні (m_lm_amb_color компілятора рівнів)",
+        "Licht im Schatten (m_lm_amb_color des Level-Compilers)", "Lumière dans l'ombre (m_lm_amb_color du compilateur)",
+        "Luz en la sombra (m_lm_amb_color del compilador de niveles)", "影の中の光（レベルコンパイラーの m_lm_amb_color）",
+        "阴影中的光（关卡编译器的 m_lm_amb_color）"),
+    "Sky rays": ("Лучей к небу", "Променів до неба", "Himmelsstrahlen", "Rayons vers le ciel", "Rayos al cielo",
+                 "空へのレイ数", "天空光线数"),
+    "Rays to the sky per point: darkens corners and covered places. The compiler of April 2002 had no such light: 0 "
+    "gives its even shadow": (
+        "Лучей к небу от каждой точки: затемняет углы и закрытые места. У компилятора апреля 2002 такого света не было: "
+        "0 — его ровная тень",
+        "Променів до неба від кожної точки: затемнює кути й закриті місця. У компілятора квітня 2002 такого світла не було: "
+        "0 — його рівна тінь",
+        "Strahlen zum Himmel pro Punkt: verdunkelt Ecken und Überdecktes. Der Compiler vom April 2002 kannte das nicht: 0 "
+        "ergibt seinen gleichmäßigen Schatten",
+        "Rayons vers le ciel par point : assombrit coins et endroits couverts. Le compilateur d'avril 2002 ne l'avait pas : "
+        "0 donne son ombre uniforme",
+        "Rayos al cielo por punto: oscurece esquinas y zonas cubiertas. El compilador de abril de 2002 no lo tenía: 0 da su "
+        "sombra uniforme",
+        "点ごとの空へのレイ数。隅や覆われた場所を暗くします。2002年4月のコンパイラーにはなく、0で当時の均一な影になります",
+        "每点射向天空的光线数：使角落和遮蔽处变暗。2002 年 4 月的编译器没有这种光照：0 即其均匀阴影"),
+    "X-Ray: baking light, %d%%…": (
+        "X-Ray: запекание света, %d%%…", "X-Ray: запікання світла, %d%%…", "X-Ray: Licht wird gebacken, %d%%…",
+        "X-Ray : calcul de la lumière, %d%%…", "X-Ray: horneando luz, %d%%…", "X-Ray：光をベイク中、%d%%…",
+        "X-Ray：正在烘焙光照，%d%%…"),
     "Baked HEMI": ("Запечённый HEMI", "Запечений HEMI", "Gebackenes HEMI", "HEMI précalculé", "HEMI horneado",
                    "ベイク済みHEMI", "烘焙 HEMI"),
     "Blender scene only: send the meshes as static level geometry and bake sky occlusion (hemi) and sun visibility into "
@@ -794,6 +856,11 @@ T = {
                                           "X-Ray : précalcul de hemi (%d sommets)…",
                                           "X-Ray: horneando hemi (%d vértices)…", "X-Ray：hemiをベイク中（%d頂点）…",
                                           "X-Ray：正在烘焙 hemi（%d 个顶点）…"),
+    "xrb_lc.exe not found: rebuild the host with build.ps1": (
+        "не найден xrb_lc.exe: пересоберите хост через build.ps1", "не знайдено xrb_lc.exe: перезберіть хост через build.ps1",
+        "xrb_lc.exe nicht gefunden: Host mit build.ps1 neu bauen", "xrb_lc.exe introuvable : recompilez l'hôte avec build.ps1",
+        "no se encontró xrb_lc.exe: recompile el host con build.ps1", "xrb_lc.exe が見つかりません：build.ps1 でホストを再ビルドしてください",
+        "找不到 xrb_lc.exe：请用 build.ps1 重新构建宿主"),
     "the host is older than the add-on (no bake.hemi): rebuild the hosts with build.ps1": (
         "хост старше аддона (нет bake.hemi): пересоберите хосты build.ps1",
         "хост старіший за аддон (немає bake.hemi): перезберіть хости build.ps1",

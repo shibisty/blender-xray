@@ -180,6 +180,21 @@ static void level_textures(bool load)
 	}
 }
 
+// Карты освещения прошлого запекания (xrb\\lm_*): моделей на них уже нет, а движок держал бы их до выхода
+static void lightmaps_unload()
+{
+#if XRB_BUILD < 1102
+	for (DWORD i = 0; i < Device.Shader.textures.size(); ++i)
+	{
+		CTexture* T = Device.Shader.textures[i];
+		if (0 == strncmp(T->cName, "xrb\\lm_", 7)) T->Unload();
+	}
+#else
+	for (auto i = Device.Shader.textures.begin(); i != Device.Shader.textures.end(); ++i)
+		if (0 == strncmp(i->first, "xrb\\lm_", 7)) i->second->Unload();
+#endif
+}
+
 bool CXrbBridge::load_level(LPCSTR name)
 {
 	// имя проверяется до выгрузки: недогруженный уровень движок удалить не может
@@ -268,6 +283,19 @@ static bool texture_known(LPCSTR name)
 	return true;
 }
 
+static bool part_lit = false;				// load_part встретил запечённую часть
+
+// Запечённый свет (xrb_lc): у каждого билда свои имена шейдеров с картой освещения и со светом в вершинах
+static void lit_shader(char* sh)
+{
+	LPCSTR kind = sh + 8;
+#if XRB_BUILD < 1105
+	strcpy(sh, !strcmp(kind, "lightmap") ? "default" : !strcmp(kind, "leaf") ? "def_leaf" : "def_vertex");
+#else
+	strcpy(sh, !strcmp(kind, "lightmap") ? "default" : !strcmp(kind, "leaf") ? "def_shaders\\def_aref_v" : "def_shaders\\def_vertex");
+#endif
+}
+
 // Модель аддона — OGF v4 (формат ТЧ): заголовок с рамкой, имя текстуры и шейдера, вершины и индексы те же, что у
 // билда. Переписываются номера чанков и заголовок (v3), грузит модель родной Fvisual::Load.
 static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
@@ -284,8 +312,29 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 	strncpy(tex, (LPCSTR)t, 255); tex[255] = 0;
 	strncpy(sh, (LPCSTR)t + strlen((LPCSTR)t) + 1, 255); sh[255] = 0;
 	strlwr(sh);
+	char* lmap = strchr(tex, ',');						// запечённый свет: «текстура,карта освещения»
+	if (lmap) *lmap++ = 0;
+	if (0 == strncmp(sh, "xrb_lit\\", 8))	{ lit_shader(sh); part_lit = true; }
 	if (!shader_known(sh)) strcpy(sh, strstr(sh, "aref") ? "model_aref" : "model");
 	if (!texture_known(tex)) { sprintf(err, "texture not found: %.100s", tex); return 0; }
+	if (lmap && !texture_known(lmap)) { sprintf(err, "texture not found: %.100s", lmap); return 0; }
+
+	std::vector<BYTE> swapped;
+	if (lmap)
+	{
+		if (nv < 8 + ((DWORD*)v)[1] * 28) { strcpy(err, "bad mesh data"); return 0; }
+		char both[256];
+#if XRB_BUILD < 1105							// до апреля карта освещения и её координаты — первые (xrFlex2OGF)
+		sprintf(both, "%.120s,%.120s", lmap, tex);
+		swapped.assign(v, v + nv);
+		float* f = (float*)&swapped[8];
+		for (DWORD k = ((DWORD*)v)[1]; k; --k, f += 7) { std::swap(f[3], f[5]); std::swap(f[4], f[6]); }
+		v = &swapped[0];
+#else
+		sprintf(both, "%.120s,%.120s", tex, lmap);
+#endif
+		strcpy(tex, both);
+	}
 
 	CFS_Memory F;
 	ogf_header H; H.format_version = xrOGF_FormatVersion; H.type = MT_NORMAL; H.flags = 0;
@@ -303,6 +352,7 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 
 bool CXrbBridge::put_mesh(xrb_object* O, const BYTE* data, DWORD size, char* err)
 {
+	if (m_objects.empty()) lightmaps_unload();
 	enum { S_CHILDREN = 9 };
 	DWORD nc; const BYTE* c = find_chunk(data, size, S_CHILDREN, nc);
 	for (DWORD k = 0; ; ++k)
@@ -310,8 +360,10 @@ bool CXrbBridge::put_mesh(xrb_object* O, const BYTE* data, DWORD size, char* err
 		const BYTE* p = data; DWORD n = size;
 		if (c)			{ p = find_chunk(c, nc, k, n); if (!p) break; }
 		else if (k)		break;
+		part_lit = false;
 		Fvisual* V = load_part(p, n, err);
 		if (!V) return false;
+		O->lit = part_lit;
 		xrb_part P; P.V = V; P.radius = V->bv_Radius;
 		O->parts.push_back(P);
 	}
@@ -346,10 +398,11 @@ void CXrbBridge::clear()
 
 void CXrbBridge::add_scene()
 {
-	Render.set_LightLevel(m_ambient);
 	for (objects_t::iterator i = m_objects.begin(); i != m_objects.end(); ++i)
 	{
 		xrb_object* O = i->second;
+		// у 1097 и 1102 цвет вершин — свечение материала, уровень освещённости прибавился бы к нему
+		Render.set_LightLevel(O->lit ? 0 : m_ambient);
 		Render.set_Transform(&O->xform);
 		for (size_t k = 0; k < O->parts.size(); ++k)
 		{
