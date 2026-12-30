@@ -174,7 +174,14 @@ void CXrbLevel::OnRender()
 #if XRB_DATE >= 20020519			// небо и солнце выводит сам CRender::Render — поверх уже нарисованных моделей: прячем их от него
 	FBasicVisual* sky = Environment.pSkydome; Environment.pSkydome = 0;
 	auto suns = Environment.Suns; Environment.Suns.clear();
+#if XRB_DATE >= 20020527			// на подставке — трава чужого уровня: без потока данных менеджер её не рисует
+	CStream* grass = Render.Details.dtFS;
+	if (m_stage) Render.Details.dtFS = 0;
 	Render.Render				();
+	Render.Details.dtFS = grass;
+#else
+	Render.Render				();
+#endif
 	Environment.pSkydome = sky; Environment.Suns = suns;
 #else
 	Render.Render				();

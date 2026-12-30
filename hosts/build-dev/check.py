@@ -114,6 +114,8 @@ class Host:
             for f in sorted(files):
                 if f.lower().endswith('.dds') and f.lower().startswith(('ston', 'wall')):
                     return os.path.relpath(os.path.join(d, f), root)[:-4].lower()
+        if os.path.isfile(os.path.join(self.game, 'data.xrp')):         # since June 2002 the resources are packed
+            return 'ston\\ston_asfalt_a'
         raise RuntimeError('no wall texture in ' + root)
 
 

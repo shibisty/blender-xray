@@ -18,6 +18,7 @@ $DevTable = @{
     'no-1105'    = @{ Own = '1105'; Res = 'build-1114' }
     'no-1125'    = @{ Own = '1125'; Res = 'build-1114' }
     'build-1114' = @{ Own = '1114'; Res = 'build-1114'; Sub = '' }
+    'build-1096' = @{ Own = '1096'; Res = 'build-1096'; Sub = '' }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }

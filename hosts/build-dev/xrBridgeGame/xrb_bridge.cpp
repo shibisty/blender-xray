@@ -279,7 +279,13 @@ static bool texture_known(LPCSTR name)
 	if (Engine.FS.Exist(fn, Path.Current, name, ".tga") || Engine.FS.Exist(fn, Path.Textures, name, ".tga"))	return true;
 	strconcat(fn, Path.Textures, name, ".dds");
 	if (GetFileAttributes(fn) == 0xffffffff) return false;
+#if XRB_DATE >= 20020531			// файлы теперь с размером и местом в архиве .xrp
+	CLocatorAPI::file f; ZeroMemory(&f, sizeof(f));
+	f.name = strlwr(strdup(fn)); f.vfs = 0xffffffff;
+	Engine.FS.files.insert(f);
+#else
 	Engine.FS.files.insert(strlwr(strdup(fn)));
+#endif
 	return true;
 }
 
