@@ -19,6 +19,7 @@ $DevTable = @{
     'no-1125'    = @{ Own = '1125'; Res = 'build-1114' }
     'build-1114' = @{ Own = '1114'; Res = 'build-1114'; Sub = '' }
     'build-1096' = @{ Own = '1096'; Res = 'build-1096'; Sub = '' }
+    'no-1109'    = @{ Own = '1109'; Res = 'build-1096' }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -113,9 +114,15 @@ function Convert-Dsp($name, $dsp, [string[]] $extra) {
     }
     return $proj
 }
-Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' 'xr_3da\XR_3DA.dsp' $skipArgs) @()
+# столкновения — отдельная xrCDB.dll с июня 2002 (движок ссылается на неё, поэтому она первая)
+$cdb = @()
+if (Test-Path (Join-Path $DevSrc 'xr_3da\xrCDB\xrCDB.dsp')) {
+    Build-Dev 'xrCDB' (Convert-Dsp 'xrCDB' 'xr_3da\xrCDB\xrCDB.dsp' @()) @()
+    $cdb = @("/p:XrbCdbLib=$DevOut\xrCDB.lib")
+}
+Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' 'xr_3da\XR_3DA.dsp' $skipArgs) $cdb
 Build-Dev 'xrCPU_Pipe' (Convert-Dsp 'xrCPU_Pipe' 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.dsp' @()) @("/p:XrbEngineLib=$DevOut\XR_3DA.lib")
-Build-Dev 'xrGame' (Join-Path $DevHost 'xrBridgeGame\xrBridgeGame.vcxproj') @("/p:XrbSrc=$DevSrc\xr_3da", "/p:XrbBuild=$DevBuild", "/p:XrbExhibit=$DevTag", '/p:TargetName=xrGame')
+Build-Dev 'xrGame' (Join-Path $DevHost 'xrBridgeGame\xrBridgeGame.vcxproj') (@("/p:XrbSrc=$DevSrc\xr_3da", "/p:XrbBuild=$DevBuild", "/p:XrbExhibit=$DevTag", '/p:TargetName=xrGame') + $cdb)
 
 # компилятор света (запечённые тени сцены Blender): x64, один на все билды 2002 года
 $lcDir = Join-Path $Root 'tools\xrb_lc'
@@ -166,14 +173,18 @@ if ($DevInfo.Res -ne $DevTag) {
     New-Item -ItemType Directory -Force $DevGame | Out-Null
     foreach ($f in @('system.ltx', 'startup.ltx', 'particles.xr')) { Copy-Item (Join-Path $res $f) $DevGame -Force }
     Ensure-Junction (Join-Path $DevGame 'data') (Join-Path $res 'data')
-    if ((Run $py.Source @((Join-Path $DevOwn 'make_shaders.py'), (Join-Path $res 'shaders.xr'), (Join-Path $DevGame 'shaders.xr'))) -ne 0) { Fail 'не собралась библиотека шейдеров' }
+    $xrp = Join-Path $res 'data.xrp'                      # с июня 2002 ресурсы в архиве: вторая ссылка на тот же файл
+    if ((Test-Path $xrp) -and -not (Test-Path (Join-Path $DevGame 'data.xrp'))) { New-Item -ItemType HardLink -Path (Join-Path $DevGame 'data.xrp') -Target $xrp | Out-Null }
+    $make = Join-Path $DevOwn 'make_shaders.py'
+    if (-not (Test-Path $make)) { Copy-Item (Join-Path $res 'shaders.xr') $DevGame -Force }        # формат тот же
+    elseif ((Run $py.Source @($make, (Join-Path $res 'shaders.xr'), (Join-Path $DevGame 'shaders.xr'))) -ne 0) { Fail 'не собралась библиотека шейдеров' }
 }
 Ok "ресурсы: $DevGame"
 
 $DevBin = Join-Path $DevRuntime 'bin'
 New-Item -ItemType Directory -Force $DevBin, (Join-Path $DevGame 'appdata') | Out-Null
-foreach ($f in @('XR_3DA.exe', 'XR_3DA.pdb', 'xrCPU_Pipe.dll', 'xrGame.dll', 'xrGame.pdb')) {
+foreach ($f in @('XR_3DA.exe', 'XR_3DA.pdb', 'xrCPU_Pipe.dll', 'xrCDB.dll', 'xrGame.dll', 'xrGame.pdb')) {
     $p = Join-Path $DevOut $f
-    if (Test-Path $p) { Copy-Item $p $DevBin -Force } elseif ($f -notlike '*.pdb') { Fail "после сборки нет $p" }
+    if (Test-Path $p) { Copy-Item $p $DevBin -Force } elseif ($f -notlike '*.pdb' -and ($f -ne 'xrCDB.dll' -or $cdb)) { Fail "после сборки нет $p" }
 }
 Ok "хост: $DevBin\XR_3DA.exe"

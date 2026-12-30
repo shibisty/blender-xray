@@ -415,7 +415,11 @@ void CXrbBridge::add_scene()
 		{
 			Fvisual* V = O->parts[k].V;
 			Fvector C; O->xform.transform_tiny(C, V->bv_Position);
+#if XRB_DATE >= 20020605
+			if (Render.ViewBase.testSphere_dirty(C, V->bv_Radius)) Render.InsertSG_Dynamic(V, C);
+#else
 			if (Render.ViewBase.testSphereDirty(C, V->bv_Radius)) Render.InsertSG_Dynamic(V, C);
+#endif
 		}
 	}
 }

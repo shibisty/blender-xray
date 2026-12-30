@@ -65,13 +65,18 @@ void CXrbLevel::build_stage()
 
 	F.open_chunk	(fsL_CFORM);
 	{
-		hdrCFORM	H; H.version = CFORM_CURRENT_VERSION; H.vertcount = 3; H.facecount = 1;
+		hdrCFORM	H; H.version = CFORM_CURRENT_VERSION; H.vertcount = 3; H.facecount = 2;	// дерево Opcode не строится из одного
 		H.aabb.min.set(0, far_y, 0); H.aabb.max.set(1, far_y, 1);
 		F.write		(&H, sizeof(H));
 		Fvector		V[3]; V[0].set(0, far_y, 0); V[1].set(0, far_y, 1); V[2].set(1, far_y, 0);
 		F.write		(V, sizeof(V));
+#if XRB_DATE >= 20020605			// столкновения — в xrCDB.dll
+		CDB::TRI	T; ZeroMemory(&T, sizeof(T));
+#else
 		RAPID::tri	T; ZeroMemory(&T, sizeof(T));
+#endif
 		for (int i = 0; i < 3; ++i) { T.IDverts()[i] = i; T.IDadj()[i] = 0xffffffff; }
+		F.write		(&T, sizeof(T));
 		F.write		(&T, sizeof(T));
 	}
 	F.close_chunk	();
@@ -165,6 +170,10 @@ void CXrbLevel::OnRender()
 {
 	bool post = g_xrb && g_xrb->post_begin();
 	Environment.RenderFirst		();
+#if XRB_DATE >= 20020605			// заслонители HOM загружены от чужого уровня: они скрыли бы сцену Blender
+	CDB::MODEL* hom = Render.HOM.m_pModel;
+	if (m_stage) Render.HOM.m_pModel = 0;
+#endif
 	Render.Calculate			();
 	if (g_xrb) g_xrb->add_scene	();
 	// CRender::Render выводит модели только вместе со статикой приоритета 1: на пустой подставке её нет, и модели
@@ -185,6 +194,9 @@ void CXrbLevel::OnRender()
 	Environment.pSkydome = sky; Environment.Suns = suns;
 #else
 	Render.Render				();
+#endif
+#if XRB_DATE >= 20020605
+	Render.HOM.m_pModel = hom;
 #endif
 	if (post) g_xrb->post_end	();
 	Environment.RenderLast		();

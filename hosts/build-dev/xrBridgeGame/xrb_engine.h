@@ -16,6 +16,8 @@
 #	define XRB_DATE 20020519
 #elif XRB_BUILD == 1096
 #	define XRB_DATE 20020601
+#elif XRB_BUILD == 1109
+#	define XRB_DATE 20020614
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -26,7 +28,7 @@
 #include <winsock2.h>
 #include <windows.h>
 
-// Мосту нужны два закрытых поля движка: список файлов CLocatorAPI::files (аддон пишет текстуры на ходу, а движок
+// Мосту нужны закрытые поля движка: список файлов CLocatorAPI::files (аддон пишет текстуры на ходу, а движок
 // читает список файлов один раз при старте) и список шейдеров CShaderManager::shaders (проверить имя: неизвестный
 // шейдер — фатальная ошибка движка). Раскладку классов это не меняет, исходники движка не тронуты.
 #include <d3d8.h>
@@ -34,6 +36,12 @@
 #define private public
 #include "stdafx.h"
 #include "xr_list.h"
+#if XRB_DATE >= 20020605			// заслонители CHOM::m_pModel: на подставке они от чужого уровня
+#include "fixedvector.h"
+#include "frustum.h"
+class CTexture; class Shader; class CVertexStream;
+#include "hom.h"
+#endif
 #undef private
 
 #include "xr_list.h"

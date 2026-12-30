@@ -1,0 +1,8 @@
+# XR_3DA.dsp sources left out of checkpoint 1109 (missing from the VSS archive at this date; the 2018
+# snapshots hold versions from 2003-2004 that belong to another engine). See the patch for stubs.
+AI_Space.cpp
+AI_Utilities.cpp
+AI_qNode.cpp
+AI_qPath.cpp
+AI_qRange.cpp
+screenshot.cpp
