@@ -8,7 +8,7 @@ CXrbLevel*	g_xrb_level = 0;
 struct xrb_portal		// b_portal из FStaticRender_Loader.cpp
 {
 	WORD			sector_front, sector_back;
-#if XRB_BUILD < 1105
+#if XRB_DATE < 20020410
 	DWORD			vert_count;
 	Fvector			vertices[6];
 #else										// svector: число — после массива
@@ -47,7 +47,7 @@ void CXrbLevel::build_stage()
 	}
 
 	F.open_chunk	(fsL_GLOWS);
-	F.Wfloat(0); F.Wfloat(far_y); F.Wfloat(0); F.Wfloat(1.f); F.Wdword(0); F.Wdword(XRB_BUILD < 1105 ? 0 : 1);	// текстура, шейдер
+	F.Wfloat(0); F.Wfloat(far_y); F.Wfloat(0); F.Wfloat(1.f); F.Wdword(0); F.Wdword(XRB_DATE < 20020410 ? 0 : 1);	// текстура, шейдер
 	F.close_chunk	();
 
 	{
@@ -103,12 +103,12 @@ void CXrbLevel::load(LPCSTR name)
 	{
 		build_stage	();
 		LL_Stream	= new CStream(m_mem.pointer(), m_mem.size());
-#if XRB_BUILD < 1105
+#if XRB_DATE < 20020410
 		LL_textures.push_back("$null");
 		LL_shaders.push_back("null");
 #else								// с 1 апреля 2002 имена текстур и шейдеров — в одном списке (уровни версии 8)
 		LL_strings.push_back("$null");
-		LL_strings.push_back("null");
+		LL_strings.push_back(XRB_DATE < 20020519 ? "null" : "hud\\default");	// в библиотеке 1114 шейдера null уже нет
 #endif
 	}
 	else
@@ -124,7 +124,7 @@ void CXrbLevel::load(LPCSTR name)
 	}
 	if (!m_stage)
 	{
-#if XRB_BUILD < 1105
+#if XRB_DATE < 20020410
 		read_names	(LL_Stream, fsL_TEXTURES, LL_textures);
 		read_names	(LL_Stream, fsL_SHADERS, LL_shaders);
 #else
@@ -171,7 +171,14 @@ void CXrbLevel::OnRender()
 	// остались бы в очереди. Рисуем их сами — той же функцией движка.
 	Render.flush_Models			();
 	Render.Lights.BeginStatic	();
+#if XRB_DATE >= 20020519			// небо и солнце выводит сам CRender::Render — поверх уже нарисованных моделей: прячем их от него
+	FBasicVisual* sky = Environment.pSkydome; Environment.pSkydome = 0;
+	auto suns = Environment.Suns; Environment.Suns.clear();
 	Render.Render				();
+	Environment.pSkydome = sky; Environment.Suns = suns;
+#else
+	Render.Render				();
+#endif
 	if (post) g_xrb->post_end	();
 	Environment.RenderLast		();
 }

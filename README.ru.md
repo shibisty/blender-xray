@@ -65,7 +65,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 |---|---|---|---|---|---|
 | 1097 | 2002-02-02 | [`build-1097`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1097) | R1 в exe (DX8) | ✅ 739 | `hosts/build-dev` ([заметки](doc/build-1097.md)) |
 | 1098 | 2002-02-03 | [`build-1098`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1098) | R1 в exe (DX8) | ✅ 37 | `hosts/build-dev` ([заметки](doc/build-1098.md)) |
-| 1114 | 2002-05-19 | [`build-1114`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1114) | R1 в exe (DX8) | ✅ 2530 | планируется |
+| 1114 | 2002-05-19 | [`build-1114`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1114) | R1 в exe (DX8) | ✅ 2530 | `hosts/build-dev` ([заметки](doc/build-1114.md)) |
 | 1096 ¹ | 2002-06-01 | [`build-1096`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1096) | R1 в exe (DX8) | ✅ 311 | планируется |
 | 1154 | 2002-08-28 | [`build-1154`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1154) | R1 в exe (DX8) | ✅ 2106 | планируется |
 | 1230 | 2002-11-12 | [`build-1230`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1230) | R1 в exe (DX8) | ✅ 1800 | планируется |
@@ -219,7 +219,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты

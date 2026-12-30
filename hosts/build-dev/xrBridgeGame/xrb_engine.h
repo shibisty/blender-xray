@@ -1,6 +1,23 @@
 // Заголовки движка для xrGame.dll моста; XRB_BUILD — номер билда (по дате: 1097, 1098, 1102…).
 #pragma once
 
+// Дата исходников: номера билдов идут не по порядку (1114 — 19 мая, позже 1125), поэтому различия — под XRB_DATE
+#if XRB_BUILD == 1097
+#	define XRB_DATE 20020202
+#elif XRB_BUILD == 1098
+#	define XRB_DATE 20020203
+#elif XRB_BUILD == 1102
+#	define XRB_DATE 20020307
+#elif XRB_BUILD == 1105
+#	define XRB_DATE 20020410
+#elif XRB_BUILD == 1125
+#	define XRB_DATE 20020430
+#elif XRB_BUILD == 1114
+#	define XRB_DATE 20020519
+#else
+#	error "xrb: add the date of this build"
+#endif
+
 // winsock2 — до windows.h из stdafx.h движка (иначе подключится старый winsock)
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -32,7 +49,7 @@
 #include "fmesh.h"
 #include "xrLevel.h"
 #include "std_classes.h"
-#if XRB_BUILD < 1102
+#if XRB_DATE < 20020307
 #include "xrShader.h"
 #include "Texture.h"
 #else

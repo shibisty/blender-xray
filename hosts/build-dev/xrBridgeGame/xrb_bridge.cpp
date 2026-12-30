@@ -52,14 +52,14 @@ static LONG CALLBACK xrb_crash_log(EXCEPTION_POINTERS* X)
 	return EXCEPTION_CONTINUE_SEARCH;
 }
 
-#if XRB_BUILD >= 1105
+#if XRB_DATE >= 20020410
 // постобработка движка (CRenderTarget): сам CRender::Render на эту дату выключает её нулями
 static float s_blur = 0.f, s_gray = 0.f;
 #endif
 
 void xrb_attach()
 {
-#if XRB_BUILD >= 1105
+#if XRB_DATE >= 20020410
 	CMD4(CCC_Float,		"xrb_blur",		&s_blur,	0.f, 1.f);
 	CMD4(CCC_Float,		"xrb_gray",		&s_gray,	0.f, 1.f);
 #endif
@@ -130,7 +130,7 @@ void CXrbBridge::OnFrame()
 	}
 }
 
-#if XRB_BUILD < 1102
+#if XRB_DATE < 20020307
 
 static bool shader_known(LPCSTR name)
 {
@@ -155,7 +155,7 @@ static void shaders_forget()			{ Device.Shader.cache.Invalidate(); }
 // уровень один на запуск. Поэтому текстуры из папки уровня отпускаются вместе с ним и читаются заново для следующего.
 static void level_textures(bool load)
 {
-#if XRB_BUILD < 1102
+#if XRB_DATE < 20020307
 	for (DWORD i = 0; i < Device.Shader.textures.size(); ++i)
 	{
 		CTexture* T = Device.Shader.textures[i];
@@ -172,7 +172,7 @@ static void level_textures(bool load)
 		if (strchr(name, '$') || !Engine.FS.Exist(fn, Path.Current, name, ".dds")) continue;
 		if (!load)					T->Unload();
 		else if (used && !T->pSurface)
-#if XRB_BUILD < 1102
+#if XRB_DATE < 20020307
 			T->Load();
 #else
 			T->Load(name);
@@ -183,7 +183,7 @@ static void level_textures(bool load)
 // Карты освещения прошлого запекания (xrb\\lm_*): моделей на них уже нет, а движок держал бы их до выхода
 static void lightmaps_unload()
 {
-#if XRB_BUILD < 1102
+#if XRB_DATE < 20020307
 	for (DWORD i = 0; i < Device.Shader.textures.size(); ++i)
 	{
 		CTexture* T = Device.Shader.textures[i];
@@ -214,7 +214,7 @@ void CXrbBridge::unload_level()
 	clear();
 	m_sun = false; lights_rebuild();
 	CXrbLevel* L = g_xrb_level; g_xrb_level = 0;
-#if XRB_BUILD >= 1125		// с этого дня ~CCreator сам удаляет цель постобработки и считает, что она создана
+#if XRB_DATE >= 20020430		// с этого дня ~CCreator сам удаляет цель постобработки и считает, что она создана
 	if (!m_post_ready) post_make();
 	m_post_ready = false;
 #endif
@@ -289,7 +289,7 @@ static bool part_lit = false;				// load_part встретил запечённ�
 static void lit_shader(char* sh)
 {
 	LPCSTR kind = sh + 8;
-#if XRB_BUILD < 1105
+#if XRB_DATE < 20020410
 	strcpy(sh, !strcmp(kind, "lightmap") ? "default" : !strcmp(kind, "leaf") ? "def_leaf" : "def_vertex");
 #else
 	strcpy(sh, !strcmp(kind, "lightmap") ? "default" : !strcmp(kind, "leaf") ? "def_shaders\\def_aref_v" : "def_shaders\\def_vertex");
@@ -316,6 +316,7 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 	if (lmap) *lmap++ = 0;
 	if (0 == strncmp(sh, "xrb_lit\\", 8))	{ lit_shader(sh); part_lit = true; }
 	if (!shader_known(sh)) strcpy(sh, strstr(sh, "aref") ? "model_aref" : "model");
+	if (!shader_known(sh)) strcpy(sh, "models\\model_aref");	// с мая 2002 (1114) — в папке models
 	if (!texture_known(tex)) { sprintf(err, "texture not found: %.100s", tex); return 0; }
 	if (lmap && !texture_known(lmap)) { sprintf(err, "texture not found: %.100s", lmap); return 0; }
 
@@ -324,7 +325,7 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 	{
 		if (nv < 8 + ((DWORD*)v)[1] * 28) { strcpy(err, "bad mesh data"); return 0; }
 		char both[256];
-#if XRB_BUILD < 1105							// до апреля карта освещения и её координаты — первые (xrFlex2OGF)
+#if XRB_DATE < 20020410							// до апреля карта освещения и её координаты — первые (xrFlex2OGF)
 		sprintf(both, "%.120s,%.120s", lmap, tex);
 		swapped.assign(v, v + nv);
 		float* f = (float*)&swapped[8];
@@ -463,7 +464,7 @@ bool CXrbBridge::set_target(DWORD w, DWORD h)
 	return true;
 }
 
-#if XRB_BUILD < 1105
+#if XRB_DATE < 20020410
 
 bool CXrbBridge::post_begin()	{ return false; }
 void CXrbBridge::post_end()		{}

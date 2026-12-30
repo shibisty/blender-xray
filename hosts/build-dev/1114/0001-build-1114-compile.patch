@@ -1,0 +1,4190 @@
+diff --git a/xr_3da/Collide/cl_RAPID.cpp b/xr_3da/Collide/cl_RAPID.cpp
+new file mode 100644
+index 0000000000..2d83eebea8
+--- /dev/null
++++ b/xr_3da/Collide/cl_RAPID.cpp
+@@ -0,0 +1,69 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_RAPID.h"
++#include "cl_defs.h"
++
++ENGINE_API RAPID::XRCollide XRC;
++
++namespace RAPID {
++	
++	Model::Model()
++	{
++		b					= 0;
++		num_boxes_alloced	= 0;
++
++		tris				= 0;
++		num_tris			= 0;
++		tri_index			= 0;
++
++		verts				= 0;
++		num_verts			= 0;
++
++		// these default options should build the tree right to the bottom
++		build_opt_max_levels_deep	= 100000;
++		build_opt_num_tris_per_leaf = 2;
++	}
++	
++	Model::~Model()
++	{
++		_DELETEARRAY	(b);
++		_DELETEARRAY	(tris);
++		_DELETEARRAY	(tri_index);
++		_DELETEARRAY	(verts);
++	}
++	
++	void Model::SetOption(RAPID_option opt, int val)
++	{
++		if (opt == RAPID_BUILD_NUM_TRIS_PER_LEAF){
++			build_opt_num_tris_per_leaf = val;
++		}else if (opt == RAPID_BUILD_MAX_LEVELS_DEEP){
++			build_opt_max_levels_deep = val;
++		}
++	}
++	
++	void Model::UnsetOption(RAPID_option opt)
++	{
++		if (opt == RAPID_BUILD_NUM_TRIS_PER_LEAF){
++			build_opt_num_tris_per_leaf = 2;
++		}else if (opt == RAPID_BUILD_MAX_LEVELS_DEEP){
++			build_opt_max_levels_deep = 100000;
++		}
++	}
++	
++	XRCollide::XRCollide()
++	{
++		ray_flags			= RAY_CULL;
++		collide_flags		= 0;
++		bbox_flags			= BBOX_TRITEST;
++		
++		model1              = 0;
++		model2              = 0;
++		
++		min_raypick_id      = -1;
++	}
++	XRCollide::~XRCollide()
++	{
++
++	}
++};
+diff --git a/xr_3da/Collide/cl_RAPID.h b/xr_3da/Collide/cl_RAPID.h
+new file mode 100644
+index 0000000000..a854c9581b
+--- /dev/null
++++ b/xr_3da/Collide/cl_RAPID.h
+@@ -0,0 +1,193 @@
++#ifndef RAPID_H
++#define RAPID_H
++
++#ifdef ENGINE_BUILD
++#	include "..\xr_list.h"
++#else
++#	ifdef XRGAME_EXPORTS
++#		include "..\xr_list.h"
++#	else
++#		ifdef _USRDLL
++#			include "..\..\xr_list.h"
++#		else
++//#			error Project can't include "xr_list"
++#		endif
++#	endif
++#endif
++
++namespace RAPID {
++	enum RAPID_option
++	{
++		RAPID_BUILD_NUM_TRIS_PER_LEAF,
++		RAPID_BUILD_MAX_LEVELS_DEEP
++	};
++	
++	struct	tri;
++	class	box;
++	class   ray;
++	class	bbox;
++	
++	class Model
++	{
++		friend class XRCollide;
++	public:
++		// boxes
++		box *b;
++		int num_boxes_alloced;
++		
++		// tris
++		tri *tris;
++		int num_tris;
++		int *tri_index;
++
++		// vertices
++		Fvector* verts;
++		int	num_verts;
++		
++		// options/state
++		int		build_opt_max_levels_deep;
++		int		build_opt_num_tris_per_leaf;
++		
++		BOOL	build_hierarchy();
++		
++	public:
++		// These are everything the client needs to use RAPID.
++		Model();
++		~Model();
++		
++		void	BuildModel		( Fvector* V, int Vcnt, tri* T, int Tcnt);
++		DWORD	MemoryUsage		();
++		
++		void	SetOption		( RAPID_option opt, int val );
++		void	UnsetOption		( RAPID_option opt );
++		
++		tri*	GetTris			() { return tris;  }
++	};
++	
++	/****************************************************************************/
++	const float MAX_RAYPICK_RANGE=500;
++	
++	struct collision_pair
++	{
++		int id1;
++		int id2;
++	};
++	
++	struct bboxpick_info
++	{
++		int id;
++		Fvector p[3];
++	};
++	
++	struct raypick_info
++	{
++		int		id;
++		float	range;
++		float	u,v;
++		Fvector p[3];
++	};
++	
++	//------------------------------------------------------------------------------
++	// ray
++#define RAY_CULL		(1<<0)	// отсечение по нормали
++#define RAY_ONLYFIRST	(1<<1)	// первый попавшийся треугольник НЕ БЛИЖАЙШИЙ!!!
++								// для ближайшего полный тест, а в min_raypick_id 
++								// индекс ближайшего теста в RayContact
++#define RAY_ONLYNEAREST	(1<<2)	// спец. оптимизация, если надо получить только ОДИН,
++								// БЛИЖАЙШИЙ треугольник
++
++// model collide
++#define CL_ONLYFIRST	(1<<0)	// первый попавшийся треугольник
++	
++// bbox collide
++#define BBOX_CULL		(1<<0)	// отсечение по нормали
++#define BBOX_TRITEST	(1<<1)	// точный тест по выбранным треугольникам BOX<->TRI
++#define BBOX_ONLYFIRST	(1<<2)	// первый попавшийся треугольник НЕ БЛИЖАЙШИЙ!!!
++
++	//------------------------------------------------------------------------------
++	// X-Ray Collision class
++	//------------------------------------------------------------------------------
++	class ENGINE_API XRCollide{
++		bool		Intersect_RayTri	(const ray&,Fvector**,raypick_info& rp_inf);
++		bool		Intersect_RayTri	(const ray&,Fvector*,raypick_info& rp_inf);
++		bool		Intersect_BBoxTri	(const bbox&,Fvector**);
++		
++		// internal use
++		Fmatrix33   XR_mR;
++		Fvector     XR_mT;
++		float       XR_ms;
++
++		Fvector		rmodel_C,rmodel_D;
++		float		rmodel_range,rmodel_range_sq;
++		Fmatrix*	rmodel_L2W;
++
++		const Model *model1;
++		const Model *model2;
++
++		int			tri_contact		(Fvector* P, Fvector** Q);
++		int         obb_disjoint	(const Fmatrix33& B, const Fvector& T, const Fvector& a, const Fvector& b);
++		// raypick
++		void        add_raypick			(const raypick_info& rp_inf);
++		void        raypick_fast		(const box *B, const Fvector& C, const Fvector& D);
++		void        raypick_fast_nearest(const box *B, const Fvector& C, const Fvector& D);
++		// collide model
++		void		add_collision   (int id1, int id2);
++		void		tri_contact     (const box *b1, const box *b2);
++		void        collide_recursive(const box *b1, const box *b2, const Fmatrix33& R, const Fvector& T, float s);
++		// collide bbox
++		void		add_bboxcollide	(const bboxpick_info& bb_inf);
++		void        bbox_contact	(const box *b, const bbox *bb);
++		void		bbox_recursive	(const box *b, const bbox *bb, const Fmatrix33& R, const Fvector& T, float s);
++	protected:
++		// flags
++		DWORD		ray_flags;
++		DWORD		collide_flags;
++		DWORD		bbox_flags;
++		int			min_raypick_id;
++	public:
++		// last collide info
++		CList<collision_pair>   ModelContact;
++		CList<raypick_info>     RayContact;
++		CList<bboxpick_info>	BBoxContact;
++	public:
++		XRCollide();
++		~XRCollide();
++		
++		IC const raypick_info*	GetMinRayPickInfo(){return (min_raypick_id>=0)?&(RayContact[min_raypick_id]):NULL;}
++		IC bool GetMinRayPickDistance(float& d){
++			if (min_raypick_id>=0){
++				VERIFY(min_raypick_id<(int)RayContact.size());
++				d = RayContact[min_raypick_id].range;
++				return true;
++			}else return false;
++		}
++		
++		IC DWORD  GetModelContactCount()  {return ModelContact.size();}
++		IC DWORD  GetRayContactCount  ()  {return RayContact.size();}
++		IC DWORD  GetBBoxContactCount ()  {return BBoxContact.size();}
++		
++		void Collide	(const Fmatrix33& R1, const Fvector& T1, float s1, const Model *o1, const Fmatrix33& R2, const Fvector& T2, float s2, const Model *o2);
++		void Collide	(const Fmatrix33& R1, const Fvector& T1, const Model *o1, const Fmatrix33& R2, const Fvector& T2, const Model *o2)
++		{	Collide(R1,T1,1.f,o1,R2,T2,1.f,o2); }
++		void RayPick	(const Fmatrix* parent, const Model *o, const Fvector& start,  const Fvector& dir, float max_range = MAX_RAYPICK_RANGE);
++		void BBoxCollide(const Fmatrix& parent, const Model *o, const Fmatrix& P_bbox, const Fvector& bbox_center, const Fvector& bbox_radius);
++		void BBoxCollide(const Fmatrix& parent, const Model *o, const Fmatrix& P_bbox, const Fbox& s_box)
++		{
++			Fvector bbox_center, bbox_radius;
++			s_box.getcenter(bbox_center); 
++			s_box.getsize(bbox_radius); 
++			bbox_radius.mul(.5f);
++			BBoxCollide(parent,o,P_bbox,bbox_center,bbox_radius);
++		}
++		
++		void	RayMode		(DWORD m)	{ray_flags = m;		}
++		DWORD	GetRayMode	()			{return ray_flags;	}
++		void	CollideMode	(DWORD m)	{collide_flags = m;	}
++		void	BBoxMode	(DWORD m)	{bbox_flags = m;	}
++	};
++};
++
++ENGINE_API extern RAPID::XRCollide XRC;
++
++/****************************************************************************/
++#endif
+diff --git a/xr_3da/Collide/cl_bboxcollide.cpp b/xr_3da/Collide/cl_bboxcollide.cpp
+new file mode 100644
+index 0000000000..66dee9e96f
+--- /dev/null
++++ b/xr_3da/Collide/cl_bboxcollide.cpp
+@@ -0,0 +1,145 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_RAPID.h"
++#include "cl_defs.h"
++
++#ifdef ENGINE_BUILD
++#define B_BEGIN Device.Statistic.clBOX.Begin()
++#define B_END Device.Statistic.clBOX.End()
++#else
++#define B_BEGIN
++#define B_END
++#endif
++
++// add rapick info to list
++namespace RAPID {
++	void XRCollide::add_bboxcollide(const bboxpick_info& bb_inf)
++	{
++		BBoxContact.push_back(bb_inf);
++	}
++
++	void XRCollide::bbox_contact(const box *b, const bbox *bb)
++	{
++		// the vertices of the tris in b2 are in model1 C.S.  The vertices of
++		// the other triangles are in model2 CS.  Use XR_mR, XR_mT, and XR_ms
++		// to transform into model2 CS.
++        bboxpick_info bb_inf;
++		for(int i=0; i<b->num_tris; i++){
++			bb_inf.id = b->tri_index[i];
++			if(bbox_flags&BBOX_TRITEST) {
++				XR_mR.sMxVpV(bb_inf.p[0], XR_ms, *(model1->tris[bb_inf.id].verts[0]), XR_mT);
++				XR_mR.sMxVpV(bb_inf.p[1], XR_ms, *(model1->tris[bb_inf.id].verts[1]), XR_mT);
++				XR_mR.sMxVpV(bb_inf.p[2], XR_ms, *(model1->tris[bb_inf.id].verts[2]), XR_mT);
++
++				Fvector*	PTR[3] = { bb_inf.p+0, bb_inf.p+1, bb_inf.p+2 };
++				if (Intersect_BBoxTri(*bb,PTR))
++					add_bboxcollide(bb_inf);
++			}else
++				add_bboxcollide(bb_inf);
++		}
++	}
++	
++	void XRCollide::bbox_recursive(const box *b, const bbox *bb, const Fmatrix33& R, const Fvector& T, float s)
++	{
++		Fvector d;
++		if ((bbox_flags&BBOX_ONLYFIRST) && (BBoxContact.size()>0)) return;
++
++		// test top level
++		int f1;
++		d.mul(bb->d,s);
++		f1 = obb_disjoint(R, T, b->d, d);
++		if (f1 != 0)  return;	// stop processing this test, go to top of loop
++		// contact between boxes
++		if (b->leaf()){
++			// it is a leaf pair - compare the polygons therein
++			// tri_contact uses the model-to-model transforms stored in
++			// RAPID_mR, RAPID_mT, RAPID_ms.
++			// this will pass along any OUT_OF_MEMORY return codes which
++			// may be generated.
++			bbox_contact(b, bb);
++			return;
++		}
++		
++		Fvector U;
++		Fmatrix33 cR;
++		float cs;
++		Fvector cT;
++		
++		// Currently, the transform from model 2 to model 1 space is
++		// given by [B T s], where y = [B T s].x = s.B.x + T.
++		// here we descend to children of b.  The transform from
++		// a child of b1 to b1 is stored in [b1->N->pR,b1->N->pT],
++		// but we will denote it [B1 T1 1] for short.  Notice that
++		// children boxes always have same scaling as parent, so s=1
++		// for such nested transforms.
++		// Here, we compute [B1 T1 1]'[B T s] = [B1'B B1'(T-T1) s]
++		// for each child, and store the transform into the collision
++		// test queue.
++		
++		cR.MTxM(b->N->pR, R);
++		U.sub(T, b->N->pT); b->N->pR.MTxV(cT, U);
++		cs = s;
++		
++		bbox_recursive(b->N, bb, cR, cT, cs);
++		
++		cR.MTxM(b->P->pR, R);
++		U.sub(T, b->P->pT); b->P->pR.MTxV(cT, U);
++		cs = s;
++		
++		bbox_recursive(b->P, bb, cR, cT, cs);
++	}
++	
++	void XRCollide::BBoxCollide( const Fmatrix& P_object, const Model *o,
++		const Fmatrix& P_bbox,	 const Fvector& bbox_center, const Fvector& bbox_radius )
++	{
++		B_BEGIN;
++
++		bbox bb;
++		
++		Fmatrix33   		R1;
++		Fvector             T1;
++		
++		P_object.get_rapid    (R1);
++		P_object.get_translate(T1);
++		
++		bb.set_bbox			(P_bbox,bbox_center,bbox_radius);
++		
++		//---------------------------------------------------
++		box *b = o->b;
++		
++		Fmatrix33 tR1, R;
++		Fvector tT1, U;
++		Fvector T;
++		
++		// [R1,T1,s1] and [R2,T2,s2] are how the two triangle sets
++		// (i.e. models) are positioned in world space.  [tR1,tT1,s1] and
++		// [tR2,tT2,s2] are how the top level boxes are positioned in world
++		// space
++		
++		tR1.MxM   (R1, b->pR);			// tR1 = R1 * b->pR;
++		R1.MxVpV  (tT1, b->pT, T1);		// tT1 = s1 * R1 * b->pT + T1;
++		
++		// (R,T,s) is the placement of b2's top level box within
++		// the coordinate system of b's top level box.
++		
++		R.MTxM(tR1, bb.pR);					// R = tR1.T()*tR2;
++		U.sub(bb.pT, tT1);  tR1.MTxV(T, U);	// T = tR1.T()*(tT2-tT1)/s1;
++		
++		// To transform tri's from model1's CS to ray(world) CS use this:
++		//    x2 = ms . mR . x1 + mT
++		
++		XR_mR.set(R1);
++		XR_mT.set(T1);
++		XR_ms = 1.f;
++		
++		// reset the report fields
++		model1 = o;
++		BBoxContact.clear();
++		
++		// make the call
++		bbox_recursive(b, &bb, R, T, 1.f);
++
++		B_END;
++	}
++};
+diff --git a/xr_3da/Collide/cl_build.cpp b/xr_3da/Collide/cl_build.cpp
+new file mode 100644
+index 0000000000..998963379a
+--- /dev/null
++++ b/xr_3da/Collide/cl_build.cpp
+@@ -0,0 +1,541 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_RAPID.h"
++#include "cl_moments.h"
++#include "cl_defs.h"
++
++namespace RAPID {
++	void Model::BuildModel( Fvector* V, int Vcnt, tri* T, int Tcnt)
++	{
++		R_ASSERT(V && Vcnt && T && Tcnt);
++		R_ASSERT(sizeof(tri)==32);
++
++		// verts
++		num_verts	= Vcnt;
++		verts		= new Fvector	[num_verts];
++		CopyMemory	(verts,V,num_verts*sizeof(Fvector));
++
++		// tris
++		num_tris	= Tcnt;
++		tris		= new tri		[num_tris];
++		CopyMemory	(tris,T,num_tris*sizeof(tri));
++
++		// convert tris to 'pointer' form
++		for (int i=0; i<num_tris; i++)
++			tris[i].convert_I2P(verts,tris);
++
++		// build hierrarhy
++    #ifdef M_BORLAND
++		int myrc = build_hierarchy();
++    #else
++		FPU::m64r();
++		int myrc = build_hierarchy();
++		FPU::m24r();
++    #endif
++		R_ASSERT	(myrc);
++	}
++
++	DWORD Model::MemoryUsage()
++	{
++		DWORD V = num_verts*sizeof(Fvector);
++		DWORD T = num_tris *sizeof(tri);
++		DWORD B = num_boxes_alloced*sizeof(box);
++		return V+T+B+sizeof(this);
++	}
++	
++	// not a full sort -- just makes column 1 the largest
++	int eigen_and_sort1(Fmatrix33& evecs, Fmatrix33& cov)
++	{
++		float t;
++		Fvector evals;
++		int n;
++		
++		n = evecs.Meigen( evals, cov);
++		
++		if (evals.z > evals.x){
++			if (evals.z > evals.y){
++				// 2 is largest, swap with column 0
++				t = evecs.m[0][2];
++				evecs.m[0][2] = evecs.m[0][0];
++				evecs.m[0][0] = t;
++				t = evecs.m[1][2];
++				evecs.m[1][2] = evecs.m[1][0];
++				evecs.m[1][0] = t;
++				t = evecs.m[2][2];
++				evecs.m[2][2] = evecs.m[2][0];
++				evecs.m[2][0] = t;
++			}else{
++				// 1 is largest, swap with column 0
++				t = evecs.m[0][1];
++				evecs.m[0][1] = evecs.m[0][0];
++				evecs.m[0][0] = t;
++				t = evecs.m[1][1];
++				evecs.m[1][1] = evecs.m[1][0];
++				evecs.m[1][0] = t;
++				t = evecs.m[2][1];
++				evecs.m[2][1] = evecs.m[2][0];
++				evecs.m[2][0] = t;
++			}
++		}else{
++			if (evals.x > evals.y){
++				// 0 is largest, do nothing
++			}else{
++				// 1 is largest
++				t = evecs.m[0][1];
++				evecs.m[0][1] = evecs.m[0][0];
++				evecs.m[0][0] = t;
++				t = evecs.m[1][1];
++				evecs.m[1][1] = evecs.m[1][0];
++				evecs.m[1][0] = t;
++				t = evecs.m[2][1];
++				evecs.m[2][1] = evecs.m[2][0];
++				evecs.m[2][0] = t;
++			}
++		}
++		
++		// we are returning the number of iterations Meigen took.
++		// too many iterations means our chosen orientation is bad.
++		return n;
++	}
++	
++	
++	IC void minmax(float &mn, float &mx, float v)
++	{	if (v < mn) mn = v;	else if (v > mx) mx = v; }
++	
++	static moment	*RAPID_moment			= 0;
++	static tri		*RAPID_tri				= 0;
++	static box		*RAPID_boxes			= 0;
++	static int		RAPID_boxes_inited		= 0;
++	static Model	*RAPID_building_model	= 0;
++	
++	/*
++	
++	  There are <n> tri structures in an array starting at <t>.
++	  
++		We are told that the mean point is <mp> and the orientation
++		for the parent box will be <or>.  The split axis is to be the
++		vector given by <ax>.
++		
++		  <or>, <ax>, and <mp> are model space coordinates.
++		  
++	*/
++	
++	int Model::build_hierarchy()
++	{
++		// allocate the boxes and set the box list globals
++		num_boxes_alloced	= num_tris * 4 / build_opt_num_tris_per_leaf;
++		RAPID_boxes			= b = new box[num_boxes_alloced];
++		RAPID_boxes_inited	= 1;      // we are in process of initializing b[0].
++		RAPID_building_model= this;   // this is the model under construction
++		ZeroMemory			(b,sizeof(box)*num_boxes_alloced);
++		
++		// Determine initial orientation, mean point, and splitting axis.
++		int			i;
++		accum		M;
++		
++		Fmatrix33	C;
++		
++		RAPID_moment		= new moment[num_tris];
++		compute_moments		(RAPID_moment, tris, num_tris);
++		
++		clear_accum			(M);
++		for(i=0; i<num_tris; i++)
++			accum_moment(M, RAPID_moment[i]);
++		
++		mean_from_accum		(b[0].pT, M);
++		covariance_from_accum(C, M);
++		
++		eigen_and_sort1		(b[0].pR, C);
++		
++		// create the index list
++		tri_index = new int[num_tris];
++		for(i=0; i<num_tris; i++) tri_index[i] = i;
++		
++		// set the tri pointer
++		RAPID_tri			= tris;
++		
++		// do the build
++		int rc = b[0].split_recurse(tri_index, num_tris, 0);
++		R_ASSERT(rc);
++		
++		// free the moment list
++		_DELETEARRAY(RAPID_moment);
++		
++		// null the tri pointer
++		RAPID_tri = 0;
++		
++		// null the model pointer
++		RAPID_building_model = 0;
++		
++		Msg("* Alloc: %d, Init: %d, TPL: %d",num_boxes_alloced,RAPID_boxes_inited,build_opt_num_tris_per_leaf);
++
++		return TRUE;
++	}
++	
++	IC void reaccum_moments(accum &A, int *t, int n)
++	{
++		clear_accum(A);
++		for(int i=0; i<n; i++)
++			accum_moment(A, RAPID_moment[t[i]]);
++	}
++	
++	
++	BOOL box::split_recurse(int *t, int n, int level)
++	{
++		// t refers to some subarray of length n of Model->tri_index
++		
++		// The orientation for this box is already assigned to this->pR.
++		// The axis along which to split it will be column 0 of this->pR.
++		// The mean point is passed in on this->pT.
++		
++		// When this routine completes, the position and orientation in model
++		// space will be established, as well as its dimensions.  Child boxes
++		// will be constructed and placed in the parent's CS.
++		
++		if (n == 1){
++			return split_recurse(t);
++		}
++		
++		// walk along the tris for the box, and do the following:
++		//   1. collect the max and min of the vertices along the axes of <or>.
++		//   2. decide which group the triangle goes in, performing appropriate swap.
++		//   3. accumulate the mean point and covariance data for that triangle.
++		
++		accum M1, M2;
++		Fmatrix33 C;
++		Fvector c;
++		Fvector minval, maxval;
++		
++		P = N = 0;
++		tri_index = t;
++		num_tris = n;
++		
++		int in;
++		tri *ptr;
++		int i;
++		float axdmp;
++		int n1 = 0;  // The number of tris in group 1.
++		// Group 2 will have n - n1 tris.
++		
++		// project approximate mean point onto splitting axis, and get coord.
++		axdmp = (pR.m[0][0] * pT[0] + pR.m[1][0] * pT[1] + pR.m[2][0] * pT[2]);
++		
++		clear_accum(M1);
++		clear_accum(M2);
++		
++		pR.MTxV(c, *RAPID_tri[t[0]].verts[0]);
++		minval.set(c);
++		maxval.set(c);
++		for(i=0; i<n; i++){
++			in = t[i];
++			ptr = RAPID_tri + in;
++			
++			pR.MTxV(c, *(ptr->verts[0]));
++			minmax(minval.x, maxval.x, c.x);
++			minmax(minval.y, maxval.y, c.y);
++			minmax(minval.z, maxval.z, c.z);
++			
++			pR.MTxV(c, *(ptr->verts[1]));
++			minmax(minval.x, maxval.x, c.x);
++			minmax(minval.y, maxval.y, c.y);
++			minmax(minval.z, maxval.z, c.z);
++			
++			pR.MTxV(c, *(ptr->verts[2]));
++			minmax(minval.x, maxval.x, c.x);
++			minmax(minval.y, maxval.y, c.y);
++			minmax(minval.z, maxval.z, c.z);
++			
++			// grab the mean point of the in'th triangle, project
++			// it onto the splitting axis (1st column of pR) and
++			// see where it lies with respect to axdmp.
++			mean_from_moment(c, RAPID_moment[in]);
++			
++			if (((pR.m[0][0]*c[0] + pR.m[1][0]*c[1] + pR.m[2][0]*c[2]) < axdmp) && ((n!=2)) || ((n==2) && (i==0))){
++				// accumulate first and second order moments for group 1
++				accum_moment(M1, RAPID_moment[in]);
++				
++				// put it in group 1 by swapping t[i] with t[n1]
++				int temp = t[i];
++				t[i] = t[n1];
++				t[n1] = temp;
++				n1++;
++			}else{
++				// accumulate first and second order moments for group 2
++				accum_moment(M2, RAPID_moment[in]);
++				
++				// leave it in group 2
++				// do nothing...it happens by default
++			}
++		}
++		
++		// done using this->pT as a mean point.
++		
++		
++		// error check!
++		if ((n1 == 0) || (n1 == n)){
++			// our partitioning has failed: all the triangles fell into just
++			// one of the groups.  So, we arbitrarily partition them into
++			// equal parts, and proceed.
++			
++			n1 = n/2;
++			
++			// now recompute accumulated stuff
++			reaccum_moments(M1, t, n1);
++			reaccum_moments(M2, t + n1, n - n1);
++		}
++		
++		// With the max and min data, determine the center point and dimensions
++		// of the parent box.
++		
++		c.add(minval,maxval);
++		c.mul(0.5f);
++		
++		pT.x = c[0] * pR.m[0][0] + c[1] * pR.m[0][1] + c[2] * pR.m[0][2];
++		pT.y = c[0] * pR.m[1][0] + c[1] * pR.m[1][1] + c[2] * pR.m[1][2];
++		pT.z = c[0] * pR.m[2][0] + c[1] * pR.m[2][1] + c[2] * pR.m[2][2];
++		d.sub(maxval,minval);
++		d.mul(0.5f);
++		
++		// here, if we exit, we don't create the children, but this box is
++		// complete (we just finished computing position, orientation, and size,
++		// but the children are still null pointers).
++		
++		if (RAPID_building_model->build_opt_max_levels_deep <= (level+1)){
++			return TRUE;
++		}
++		if (RAPID_building_model->build_opt_num_tris_per_leaf > n){
++			return TRUE;
++		}
++		
++		// get new boxes for children
++		P = RAPID_boxes + RAPID_boxes_inited++;
++		N = RAPID_boxes + RAPID_boxes_inited++;
++		R_ASSERT(RAPID_boxes_inited<=RAPID_building_model->num_boxes_alloced);
++		
++		// Compute the orienations for the child boxes (eigenvectors of
++		// covariance matrix).  Select the direction of maximum spread to be
++		// the split axis for each child.
++		
++		Fmatrix33 tR;
++		
++		// do the P child
++		
++		if (n1 > 1){
++			mean_from_accum(P->pT, M1);
++			covariance_from_accum(C, M1);
++			
++			if (eigen_and_sort1(tR, C) > 30){
++				// unable to find an orientation.  We'll just pick identity.
++				tR.identity();
++			}
++			
++			P->pR.set(tR);
++			if (!P->split_recurse(t, n1, level+1))	return FALSE;
++		}else{
++			if (!P->split_recurse(t))				return FALSE;
++		}
++		C.set(P->pR);  P->pR.MTxM(pR, C);			// and F1
++		c.sub(P->pT, pT);  pR.MTxV(P->pT, c);
++		
++		// do the N child
++		
++		if ((n-n1) > 1){
++			mean_from_accum(N->pT, M2);
++			covariance_from_accum (C, M2);
++			
++			if (eigen_and_sort1(tR, C) > 30){
++				// unable to find an orientation.  We'll just pick identity.
++				tR.identity();
++			}
++			
++			N->pR.set(tR);
++			if (!N->split_recurse(t + n1, n - n1, level+1))	return FALSE;
++		}else{
++			if (!N->split_recurse(t+n1))					return FALSE;
++		}
++		C.set(N->pR);       N->pR.MTxM(pR, C);
++		c.sub(N->pT, pT);   pR.MTxV(N->pT, c);
++		
++		return TRUE;
++	}
++	
++	BOOL box::split_recurse(int *t)
++	{
++		// For a single triangle, orientation is easily determined.
++		// The major axis is parallel to the longest edge.
++		// The minor axis is normal to the triangle.
++		// The in-between axis is determine by these two.
++		
++		// this->pR, this->d, and this->pT are set herein.
++		
++		P = N = 0;
++		tri_index = t;
++		
++		tri *ptr = RAPID_tri + t[0];
++		
++		// Find the major axis: parallel to the longest edge.
++		Fvector u12, u23, u31;
++		
++		// First compute the squared-lengths of each edge
++		u12.sub(*ptr->verts[0], *ptr->verts[1]);
++		float d12 = u12.dotproduct(u12);
++		u23.sub(*ptr->verts[1], *ptr->verts[2]);
++		float d23 = u23.dotproduct(u23);
++		u31.sub(*ptr->verts[2], *ptr->verts[0]);
++		float d31 = u31.dotproduct(u31);
++		
++		// Find the edge of longest squared-length, normalize it to
++		// unit length, and put result into a0.
++		Fvector a0;
++		float l;
++		if (d12 > d23){
++			if (d12 > d31){
++				l = 1.0f / sqrtf(d12);
++				a0.mul(u12,l);
++			}else{
++				l = 1.0f / sqrtf(d31);
++				a0.mul(u31,l);
++			}
++		}else{
++			if (d23 > d31){
++				l = 1.0f / sqrtf(d23);
++				a0.mul(u23,l);
++			}else{
++				l = 1.0f / sqrtf(d31);
++				a0.mul(u31,l);
++			}
++		}
++		
++		// Now compute unit normal to triangle, and put into a2.
++		Fvector a2;
++		a2.crossproduct(u12, u23);
++		l = 1.0f / a2.magnitude();  a2.mul(l);
++		
++		// a1 is a2 cross a0.
++		Fvector a1;
++		a1.crossproduct(a2, a0);
++		
++		// Now make the columns of this->pR the vectors a0, a1, and a2.
++		pR.m[0][0] = a0.x;  pR.m[0][1] = a1.x;  pR.m[0][2] = a2.x;
++		pR.m[1][0] = a0.y;  pR.m[1][1] = a1.y;  pR.m[1][2] = a2.y;
++		pR.m[2][0] = a0.z;  pR.m[2][1] = a1.z;  pR.m[2][2] = a2.z;
++		
++		// Now compute the maximum and minimum extents of each vertex
++		// along each of the box axes.  From this we will compute the
++		// box center and box dimensions.
++		Fvector minval, maxval;
++		Fvector c;
++		
++		pR.MTxV(c, *ptr->verts[0]);
++		minval.set(c);
++		maxval.set(c);
++		
++		pR.MTxV(c, *ptr->verts[1]);
++		minmax(minval.x, maxval.x, c.x);
++		minmax(minval.y, maxval.y, c.y);
++		minmax(minval.z, maxval.z, c.z);
++		
++		pR.MTxV(c, *ptr->verts[2]);
++		minmax(minval.x, maxval.x, c.x);
++		minmax(minval.y, maxval.y, c.y);
++		minmax(minval.z, maxval.z, c.z);
++		
++		// With the max and min data, determine the center point and dimensions
++		// of the box
++		c.add(minval,maxval);
++		c.mul(0.5f);
++		
++		pT.x = c[0] * pR.m[0][0] + c[1] * pR.m[0][1] + c[2] * pR.m[0][2];
++		pT.y = c[0] * pR.m[1][0] + c[1] * pR.m[1][1] + c[2] * pR.m[1][2];
++		pT.z = c[0] * pR.m[2][0] + c[1] * pR.m[2][1] + c[2] * pR.m[2][2];
++		
++		d.sub(maxval, minval);
++		d.mul(0.5f);
++		
++		// Assign the one triangle to this box
++		num_tris = 1;
++		
++		return TRUE;
++	}
++	
++	int ray::set_ray(const Fvector& start, const Fvector& dir, float _range)
++	{
++		C.set		(start);
++		D.normalize	(dir);
++		range		= _range;
++		
++		// make axis (a0-long, a1-right, a2-normal)
++		Fvector a0, a1, a2;
++		a0.set(D);
++		if (1-fabsf(a0.y)<EPS)	a2.set(1,0,0);
++		else            		a2.set(0,1,0);
++		
++		a1.crossproduct(a2,a0);	a1.normalize();
++		a2.crossproduct(a0,a1);	a2.normalize();
++		
++		// Now make the columns of this->pR the vectors a0, a1, and a2.
++		pR.m[0][0] = a0.x;  pR.m[0][1] = a1.x;  pR.m[0][2] = a2.x;
++		pR.m[1][0] = a0.y;  pR.m[1][1] = a1.y;  pR.m[1][2] = a2.y;
++		pR.m[2][0] = a0.z;  pR.m[2][1] = a1.z;  pR.m[2][2] = a2.z;
++		
++		// Now compute the maximum and minimum extents of each vertex
++		// along each of the box axes.  From this we will compute the
++		// box center and box dimensions.
++		pT.set( D.x*range*.5f+C.x,
++			D.y*range*.5f+C.y,
++			D.z*range*.5f+C.z);
++		d.set(range/2, 0.001f, 0.001f);
++		
++		return TRUE;
++	}
++	
++	void bbox::set_bbox(const Fmatrix& R, const Fvector& box_center, const Fvector& box_radius ){
++		pR.transpose		(R);
++		R.transform_tiny	(pT,box_center);
++		d.set				(box_radius);
++	}
++	/*
++	int bbox::set_bbox(const Fvector& size, const Fvector& center)
++	{
++	pR.identity();
++	pT.set(center);
++	d.mul(size,.5f);
++	/*
++	int i=0;
++	int	j, k;
++	int	nxt[3] = {1, 2, 0};
++	
++	  //	if (R.m[1] > R.m[0]) i = 1;
++	  //	if (R.m[2] > R.m[i]) i = 2;
++	  j = nxt[i];
++	  k = nxt[j];
++	  
++		// make axis (a0-long, a1-right, a2-normal)
++		Fvector a0, a1, a2;
++		a0.set(parent.m[i][0],parent.m[i][1],parent.m[i][2]);
++		a1.set(parent.m[j][0],parent.m[j][1],parent.m[j][2]);
++		a2.set(parent.m[k][0],parent.m[k][1],parent.m[k][2]);
++		
++		  // Now make the columns of this->pR the vectors a0, a1, and a2.
++		  pR.m[0][0] = a0.x;  pR.m[0][1] = a1.x;  pR.m[0][2] = a2.x;
++		  pR.m[1][0] = a0.y;  pR.m[1][1] = a1.y;  pR.m[1][2] = a2.y;
++		  pR.m[2][0] = a0.z;  pR.m[2][1] = a1.z;  pR.m[2][2] = a2.z;
++		  
++			// Now compute the maximum and minimum extents of each vertex
++			// along each of the box axes.  From this we will compute the
++			// box center and box dimensions.
++			//    pT.set( a0.x*R.m[i]*.5f+parent.c.x,
++			//            a0.y*R.m[i]*.5f+parent.c.y,
++			//            a0.z*R.m[i]*.5f+parent.c.z);
++			pT.set( parent.c.x+R.x,
++			parent.c.y+R.y,
++			parent.c.z+R.z);
++			d.set(R.m[i],R.m[j],R.m[k]);
++			d.mul(.5f);
++			//*
++			return RAPID_OK;
++			}
++	*/
++	
++};
+diff --git a/xr_3da/Collide/cl_collector.cpp b/xr_3da/Collide/cl_collector.cpp
+new file mode 100644
+index 0000000000..459c03f358
+--- /dev/null
++++ b/xr_3da/Collide/cl_collector.cpp
+@@ -0,0 +1,57 @@
++// cl_collector.cpp: implementation of the Collector class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_collector.h"
++
++//////////////////////////////////////////////////////////////////////
++// Construction/Destruction
++//////////////////////////////////////////////////////////////////////
++namespace RAPID {
++	DWORD	CollectorPacked::VPack(Fvector& V)
++	{
++		DWORD P = 0xffffffff;
++		
++		DWORD ix,iy,iz;
++		ix = iFloor(float(V.x-VMmin.x)/VMscale.x*clpMX);
++		iy = iFloor(float(V.y-VMmin.y)/VMscale.y*clpMY);
++		iz = iFloor(float(V.z-VMmin.z)/VMscale.z*clpMZ);
++		R_ASSERT(ix<=clpMX && iy<=clpMY && iz<=clpMZ);
++		
++		{
++			DWORDList* vl; 
++			vl = &(VM[ix][iy][iz]);
++			for(DWORDIt it=vl->begin();it!=vl->end(); it++)
++				if( verts[*it].similar(V) )	{
++					P = *it;
++					break;
++				}
++		}
++		if (0xffffffff==P)
++		{
++			P = verts.size();
++			verts.push_back(V);
++			
++			VM[ix][iy][iz].push_back(P);
++			
++			DWORD ixE,iyE,izE;
++			ixE = iFloor(float(V.x+VMeps.x-VMmin.x)/VMscale.x*clpMX);
++			iyE = iFloor(float(V.y+VMeps.y-VMmin.y)/VMscale.y*clpMY);
++			izE = iFloor(float(V.z+VMeps.z-VMmin.z)/VMscale.z*clpMZ);
++			
++			R_ASSERT(ixE<=clpMX && iyE<=clpMY && izE<=clpMZ);
++			
++			if (ixE!=ix)							VM[ixE][iy][iz].push_back	(P);
++			if (iyE!=iy)							VM[ix][iyE][iz].push_back	(P);
++			if (izE!=iz)							VM[ix][iy][izE].push_back	(P);
++			if ((ixE!=ix)&&(iyE!=iy))				VM[ixE][iyE][iz].push_back	(P);
++			if ((ixE!=ix)&&(izE!=iz))				VM[ixE][iy][izE].push_back	(P);
++			if ((iyE!=iy)&&(izE!=iz))				VM[ix][iyE][izE].push_back	(P);
++			if ((ixE!=ix)&&(iyE!=iy)&&(izE!=iz))	VM[ixE][iyE][izE].push_back	(P);
++		}
++		return P;
++	}
++};
+diff --git a/xr_3da/Collide/cl_collector.h b/xr_3da/Collide/cl_collector.h
+new file mode 100644
+index 0000000000..cc7564a518
+--- /dev/null
++++ b/xr_3da/Collide/cl_collector.h
+@@ -0,0 +1,126 @@
++// cl_collector.h: interface for the Collector class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_CL_COLLECTOR_H__F107ABA0_E877_4C5A_8EFF_DAB3A86ABDB6__INCLUDED_)
++#define AFX_CL_COLLECTOR_H__F107ABA0_E877_4C5A_8EFF_DAB3A86ABDB6__INCLUDED_
++#pragma once
++
++#include "cl_defs.h"
++
++namespace RAPID {
++	const DWORD edge_open = 0xffffffff;
++
++	class Collector  
++	{
++		vector<Fvector>	verts;
++		vector<tri>		faces;
++
++		IC DWORD		VPack(Fvector& V)
++		{
++			vector<Fvector>::iterator I,E;
++			I=verts.begin(); E=verts.end();
++			for (;I!=E;I++) if (I->similar(V,EPS_S)) return (I-verts.begin());
++			verts.push_back(V);
++			return verts.size()-1;
++		}
++	public:
++		void			add_face(
++			Fvector& v0, Fvector& v1, Fvector& v2,	// vertices
++			DWORD e01, DWORD e12, DWORD e20,		// edges
++			WORD material, WORD sector, DWORD dummy	// misc
++			)
++		{
++			tri T;
++			T.IDverts()	[0] = verts.size();
++			T.IDverts()	[1] = verts.size()+1;
++			T.IDverts()	[2] = verts.size()+2;
++			T.IDadj()	[0]	= e01;
++			T.IDadj()	[1]	= e12;
++			T.IDadj()	[2]	= e20;
++			T.material		= material;
++			T.sector		= sector;
++			T.dummy			= dummy;
++
++			verts.push_back(v0);
++			verts.push_back(v1);
++			verts.push_back(v2);
++			faces.push_back(T);
++		}
++		void			add_face_packed(
++			Fvector& v0, Fvector& v1, Fvector& v2,	// vertices
++			DWORD e01, DWORD e12, DWORD e20,		// edges
++			WORD material, WORD sector, DWORD dummy	// misc
++			)
++		{
++			tri T;
++			T.IDverts()	[0] = VPack(v0);
++			T.IDverts()	[1] = VPack(v1);
++			T.IDverts()	[2] = VPack(v2);
++			T.IDadj()	[0]	= e01;
++			T.IDadj()	[1]	= e12;
++			T.IDadj()	[2]	= e20;
++			T.material		= material;
++			T.sector		= sector;
++			T.dummy			= dummy;
++			faces.push_back(T);
++		}
++		Fvector*		getV()	{ return verts.begin();	}
++		int				getVS()	{ return verts.size();	}
++		tri*			getT()	{ return faces.begin();	}
++		int				getTS() { return faces.size();	}
++	};
++
++	const int clpMX = 28, clpMY=16, clpMZ=28;
++
++	class CollectorPacked
++	{
++		typedef vector<DWORD>		DWORDList;
++		typedef DWORDList::iterator	DWORDIt;
++
++		vector<Fvector>	verts;
++		vector<tri>		faces;
++
++		Fvector			VMmin, VMscale;
++		DWORDList		VM[clpMX+1][clpMY+1][clpMZ+1];
++		Fvector			VMeps;
++
++		DWORD			VPack(Fvector& V);
++	public:
++		CollectorPacked(const Fbox &bb)
++		{
++			VMscale.set	(bb.max.x-bb.min.x, bb.max.y-bb.min.y, bb.max.z-bb.min.z);
++			VMmin.set	(bb.min);
++			VMeps.set	(VMscale.x/clpMX/2,VMscale.y/clpMY/2,VMscale.z/clpMZ/2);
++			VMeps.x		= (VMeps.x<EPS_L)?VMeps.x:EPS_L;
++			VMeps.y		= (VMeps.y<EPS_L)?VMeps.y:EPS_L;
++			VMeps.z		= (VMeps.z<EPS_L)?VMeps.z:EPS_L;
++		}
++		
++		void			add_face(
++			Fvector& v0, Fvector& v1, Fvector& v2,	// vertices
++			DWORD e01, DWORD e12, DWORD e20,		// edges
++			WORD material, WORD sector, DWORD dummy	// misc
++			)
++		{
++			tri T;
++			T.IDverts()	[0] = VPack(v0);
++			T.IDverts()	[1] = VPack(v1);
++			T.IDverts()	[2] = VPack(v2);
++			T.IDadj()	[0]	= e01;
++			T.IDadj()	[1]	= e12;
++			T.IDadj()	[2]	= e20;
++			T.material		= material;
++			T.sector		= sector;
++			T.dummy			= dummy;
++			faces.push_back(T);
++		}
++		vector<Fvector>& getV_Vec()	{ return verts;	}
++		Fvector*		getV()	{ return verts.begin();	}
++		int				getVS()	{ return verts.size();	}
++		tri*			getT()	{ return faces.begin();	}
++		int				getTS() { return faces.size();	}
++	};
++};
++
++#endif // !defined(AFX_CL_COLLECTOR_H__F107ABA0_E877_4C5A_8EFF_DAB3A86ABDB6__INCLUDED_)
+diff --git a/xr_3da/Collide/cl_collide.cpp b/xr_3da/Collide/cl_collide.cpp
+new file mode 100644
+index 0000000000..2ec2c4e29e
+--- /dev/null
++++ b/xr_3da/Collide/cl_collide.cpp
+@@ -0,0 +1,158 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_RAPID.h"
++#include "cl_defs.h"
++
++namespace RAPID {
++	void XRCollide::add_collision(int id1, int id2)
++	{
++		collision_pair cp;
++		cp.id1 = id1;
++		cp.id2 = id2;
++		ModelContact.push_back(cp);
++	}
++	
++	void XRCollide::tri_contact(const box *b1, const box *b2)
++	{
++		// the vertices of the tris in b2 are in model1 C.S.  The vertices of
++		// the other triangles are in model2 CS.  Use RAPID_mR, RAPID_mT, and
++		// RAPID_ms to transform into model2 CS.
++		
++		Fvector p[3];
++		int i,j;
++		
++		for(i=0; i<b1->num_tris; i++){
++			int in1 = b1->tri_index[i];
++			
++			XR_mR.sMxVpV(p[0], XR_ms, *model1->tris[in1].verts[0], XR_mT);
++			XR_mR.sMxVpV(p[1], XR_ms, *model1->tris[in1].verts[1], XR_mT);
++			XR_mR.sMxVpV(p[2], XR_ms, *model1->tris[in1].verts[2], XR_mT);
++			
++			for(j=0; j<b2->num_tris; j++){
++				int in2 = b2->tri_index[j];
++				
++				if (tri_contact(p, model2->tris[in2].verts))
++					add_collision(in1, in2);
++			}
++		}
++	}
++	
++	void XRCollide::collide_recursive(const box *b1, const box *b2, const Fmatrix33& R, const Fvector& T, float s)
++	{
++		Fvector d; // temp storage for scaled dimensions of box b2.
++		
++		if ((collide_flags & CL_ONLYFIRST) && (ModelContact.size() > 0)) return;
++		
++		// test top level
++		int f1;
++		d.mul(b2->d,s);
++		f1 = obb_disjoint(R, T, b1->d, d);
++		
++		if (f1 != 0)  return;  // stop processing this test, go to top of loop
++		
++		// contact between boxes
++		if (b1->leaf() && b2->leaf()){
++			// it is a leaf pair - compare the polygons therein
++			// tri_contact uses the model-to-model transforms stored in
++			// RAPID_mR, RAPID_mT, RAPID_ms.
++			// this will pass along any OUT_OF_MEMORY return codes which
++			// may be generated.
++			tri_contact(b1, b2);
++			return;
++		}
++		
++		Fvector		U;
++		
++		Fmatrix33	cR;
++		Fvector		cT;
++		float		cs;
++		
++		// Currently, the transform from model 2 to model 1 space is
++		// given by [B T s], where y = [B T s].x = s.B.x + T.
++		
++		if (b2->leaf() || (!b1->leaf() && (b1->size() > b2->size()))){
++			// here we descend to children of b1.  The transform from
++			// a child of b1 to b1 is stored in [b1->N->pR,b1->N->pT],
++			// but we will denote it [B1 T1 1] for short.  Notice that
++			// children boxes always have same scaling as parent, so s=1
++			// for such nested transforms.
++			
++			// Here, we compute [B1 T1 1]'[B T s] = [B1'B B1'(T-T1) s]
++			// for each child, and store the transform into the collision
++			// test queue.
++			
++			cR.MTxM(b1->N->pR, R);
++			U.sub(T, b1->N->pT); b1->N->pR.MTxV(cT, U);
++			cs = s;
++			
++			collide_recursive(b1->N, b2, cR, cT, cs);
++			
++			cR.MTxM(b1->P->pR, R);
++			U.sub(T, b1->P->pT); b1->P->pR.MTxV(cT, U);
++			cs = s;
++			
++			collide_recursive(b1->P, b2, cR, cT, cs);
++		}else{
++			// here we descend to the children of b2.  See comments for
++			// other 'if' clause for explanation.
++			
++			cR.MxM(R, b2->N->pR); R.sMxVpV(cT, s, b2->N->pT, T); 
++			cs = s;
++			
++			collide_recursive(b1, b2->N, cR, cT, cs);
++			
++			cR.MxM(R, b2->P->pR); R.sMxVpV(cT, s, b2->P->pT, T);
++			cs = s;
++			
++			collide_recursive(b1, b2->P, cR, cT, cs);
++		}
++	}
++	
++	void XRCollide::Collide( const Fmatrix33& R1, const Fvector& T1, float s1, const Model *o1,
++		const Fmatrix33& R2, const Fvector& T2, float s2, const Model *o2)
++	{
++		box *b1 = o1->b;
++		box *b2 = o2->b;
++		
++		Fmatrix33 tR1, tR2, R;
++		Fvector tT1, tT2, T, U;
++		float s;
++		
++		// [R1,T1,s1] and [R2,T2,s2] are how the two triangle sets
++		// (i.e. models) are positioned in world space.  [tR1,tT1,s1] and
++		// [tR2,tT2,s2] are how the top level boxes are positioned in world
++		// space
++		
++		tR1.MxM   (R1, b1->pR);               // tR1 = R1 * b1->pR;
++		R1.sMxVpV (tT1,s1, b1->pT, T1);       // tT1 = s1 * R1 * b1->pT + T1;
++		tR2.MxM   (R2, b2->pR);               // tR2 = R2 * b2->pR;
++		R2.sMxVpV (tT2,s2, b2->pT, T2);       // tT2 = s2 * R2 * b2->pT + T2;
++		
++		// (R,T,s) is the placement of b2's top level box within
++		// the coordinate system of b1's top level box.
++		
++		R.MTxM(tR1, tR2);                            // R = tR1.T()*tR2;
++		U.sub(tT2, tT1);  tR1.sMTxV(T, 1.0f/s1, U);  // T = tR1.T()*(tT2-tT1)/s1;
++		
++		s = s2/s1;
++		
++		// To transform tri's from model1's CS to model2's CS use this:
++		//    x2 = ms . mR . x1 + mT
++		
++		XR_mR.MTxM(R2, R1);
++		U.sub(T1, T2);  R2.sMTxV(XR_mT, 1.0f/s2, U);
++		XR_ms = s1/s2;
++		
++		// reset the report fields
++		ModelContact.clear();
++		model1 = o1;
++		model2 = o2;
++		
++		// make the call
++		collide_recursive(b1, b2, R, T, s);
++	}
++	
++	
++	
++};
+diff --git a/xr_3da/Collide/cl_defs.h b/xr_3da/Collide/cl_defs.h
+new file mode 100644
+index 0000000000..b5856a670f
+--- /dev/null
++++ b/xr_3da/Collide/cl_defs.h
+@@ -0,0 +1,98 @@
++#ifndef CL_DEFS_H
++#define CL_DEFS_H
++#pragma once
++
++namespace RAPID {
++#pragma pack(push,4)
++	struct ENGINE_API tri {
++		Fvector*	verts	[3];	// 3*4 = 12b
++		tri*		adj		[3];	// 3*4 = 12b	(24b)
++		WORD		material;		// 2b			(26b)
++		WORD		sector;			// 2b			(28b)
++		DWORD		dummy;			// 4b			(32b)
++		
++		IC Fvector&	V(int id)		{ return *(verts[id]); }
++		
++		IC DWORD*	IDverts()	{ return (DWORD*)	verts;	}
++		IC DWORD*	IDadj()		{ return (DWORD*)	adj;	}
++		IC void		convert_I2P(Fvector* pBaseV, tri* pBaseTri)	
++		{
++			DWORD*	pVertsID= (DWORD*)	verts;	// as indexed form
++			verts[0] = pBaseV+pVertsID[0];
++			verts[1] = pBaseV+pVertsID[1];
++			verts[2] = pBaseV+pVertsID[2];
++			DWORD*	pAdjID	= (DWORD*)	adj;	// as indexed form (take care about open-edges)
++			adj	 [0] = (0xffffffff==pAdjID[0])?0:pBaseTri+pAdjID[0];
++			adj	 [1] = (0xffffffff==pAdjID[1])?0:pBaseTri+pAdjID[1];
++			adj	 [2] = (0xffffffff==pAdjID[2])?0:pBaseTri+pAdjID[2];
++		}
++		IC void		convert_P2I(Fvector* pBaseV, tri* pBaseTri)	
++		{
++			DWORD*	pVertsID= (DWORD*)	verts;	// as indexed form
++			pVertsID[0] = verts[0]-pBaseV;
++			pVertsID[1] = verts[1]-pBaseV;
++			pVertsID[2] = verts[2]-pBaseV;
++			DWORD*	pAdjID	= (DWORD*)	adj;	// as indexed form (take care about open-edges)
++			pAdjID	[0]	= (adj[0])?adj[0]-pBaseTri:0xffffffff;
++			pAdjID	[1]	= (adj[1])?adj[1]-pBaseTri:0xffffffff;
++			pAdjID	[2]	= (adj[2])?adj[2]-pBaseTri:0xffffffff;
++		}
++	};
++	
++	class ENGINE_API box
++	{
++	public:
++		// placement in parent's space
++		// box to parent space: x_m = pR*x_b + pT
++		// parent to box space: x_b = pR.T()*(x_m - pT)
++		Fmatrix33	pR;
++		Fvector		pT;
++		
++		// dimensions
++		Fvector		d;			// this is "radius", that is,
++								// half the measure of a side length
++		
++		box			*P;			// points to but does not "own".
++		box			*N;
++		
++		int			*tri_index;	// points to an array of integers, m->tri_index, which refer to m->trp
++		int			num_tris;
++		
++		int			leaf() const { return (!P && !N); }
++		float		size() const { return d.x; }
++		
++		int			split_recurse(int *t, int n, int level);
++		int			split_recurse(int *t);               // specialized for leaf nodes
++	};
++	
++	class ENGINE_API ray
++	{
++	public:
++		
++		// placement in parent's space
++		// box to parent space: x_m = pR*x_b + pT
++		// parent to box space: x_b = pR.T()*(x_m - pT)
++		Fmatrix33	pR;
++		Fvector		pT;
++		// dimensions
++		Fvector		d;      // this is "radius", that is,
++							// half the measure of a side length
++		Fvector		C;
++		Fvector		D;
++		float		range;
++		
++		int set_ray(const Fvector& C, const Fvector& D, float range);
++	};
++
++	class ENGINE_API bbox
++	{
++	public:
++		Fmatrix33	pR;
++		Fvector		pT;
++		Fvector		d;
++		void set_bbox(const Fmatrix& P, const Fvector& box_center, const Fvector& box_radius );
++	};
++};
++#pragma pack(pop)
++
++#endif
+diff --git a/xr_3da/Collide/cl_intersect.cpp b/xr_3da/Collide/cl_intersect.cpp
+new file mode 100644
+index 0000000000..c841c837b7
+--- /dev/null
++++ b/xr_3da/Collide/cl_intersect.cpp
+@@ -0,0 +1,890 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_RAPID.h"
++#include "cl_intersect.h"
++
++namespace RAPID {
++bool XRCollide::Intersect_RayTri(const ray& rp, Fvector** p, raypick_info& rp_inf){
++	return TestRayTri(rp.C,rp.D,p,rp_inf.u,rp_inf.v,rp_inf.range,ray_flags&RAY_CULL);
++}
++bool XRCollide::Intersect_RayTri(const ray& rp, Fvector* p, raypick_info& rp_inf){
++	return TestRayTri(rp.C,rp.D,p,rp_inf.u,rp_inf.v,rp_inf.range,ray_flags&RAY_CULL);
++}
++
++bool XRCollide::Intersect_BBoxTri(const bbox& bb,Fvector** p){
++	return TestBBoxTri(bb,p,bbox_flags&BBOX_CULL);
++}
++
++
++//---------------------------------------------------------------------------
++/*
++static enum
++{
++    INTERSECTION,
++    AXIS_N,
++    AXIS_A0,
++    AXIS_A1,
++    AXIS_A2,
++    AXIS_A0xE0,
++    AXIS_A0xE1,
++    AXIS_A0xE2,
++    AXIS_A1xE0,
++    AXIS_A1xE1,
++    AXIS_A1xE2,
++    AXIS_A2xE0,
++    AXIS_A2xE1,
++    AXIS_A2xE2
++};
++
++char* tr3bx3Axis[14] =
++{
++    "intersection",
++    "N",
++    "A0",
++    "A1",
++    "A2",
++    "A0xE0",
++    "A0xE1",
++    "A0xE2",
++    "A1xE0",
++    "A1xE1",
++    "A1xE2",
++    "A2xE0",
++    "A2xE1",
++    "A2xE2"
++};
++
++//---------------------------------------------------------------------------
++// macros for fast arithmetic
++//---------------------------------------------------------------------------
++#define COMBO(combo,p,t,q) \
++{ \
++    combo.m[0] = p.m[0]+t*q.m[0]; \
++    combo.m[1] = p.m[1]+t*q.m[1]; \
++    combo.m[2] = p.m[2]+t*q.m[2]; \
++}
++//---------------------------------------------------------------------------
++
++//---------------------------------------------------------------------------
++// compare [-r,r] to [NdD+dt*NdW]
++#define FIND0(NdD,R,t,N,W,tmax,type,side,axis) \
++{ \
++    float tmp, NdW; \
++    if ( NdD > R ) \
++    { \
++        NdW = N.dotproduct(W); \
++        if ( NdD+t*NdW > R ) \
++            return axis; \
++        tmp = t*(R-NdD)/NdW; \
++        if ( tmp > tmax ) \
++        { \
++            tmax = tmp; \
++            type = axis; \
++            side = +1; \
++        } \
++    } \
++    else if ( NdD < -R ) \
++    { \
++        NdW = N.dotproduct(W); \
++        if ( NdD+t*NdW < -R ) \
++            return axis; \
++        tmp = -t*(R+NdD)/NdW; \
++        if ( tmp > tmax ) \
++        { \
++            tmax = tmp; \
++            type = axis; \
++            side = -1; \
++        } \
++    } \
++}
++//---------------------------------------------------------------------------
++// compare [-r,r] to [min{p,p+d0,p+d1},max{p,p+d0,p+d1}]+t*w where t >= 0
++#define FIND1(p,t,w,d0,d1,r,tmax,type,extr,side,axis) \
++{ \
++    float tmp; \
++    if ( (p) > (r) ) \
++    { \
++        float min; \
++        if ( (d0) >= 0.0f ) \
++        { \
++            if ( (d1) >= 0.0f ) \
++            { \
++                if ( (p)+(t)*(w) > (r) ) \
++                    return axis; \
++                tmp = (t)*((r)-(p))/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 0; \
++                    side = +1; \
++                } \
++            } \
++            else \
++            { \
++                min = (p)+(d1); \
++                if ( min > (r) ) \
++                { \
++                    if ( min+(t)*(w) > (r) ) \
++                        return axis; \
++                    tmp = (t)*((r)-min)/(w); \
++                    if ( tmp > tmax ) \
++                    { \
++                        tmax = tmp; \
++                        type = axis; \
++                        extr = 2; \
++                        side = +1; \
++                    } \
++                } \
++            } \
++        } \
++        else if ( (d1) <= (d0) ) \
++        { \
++            min = (p)+(d1); \
++            if ( min > (r) ) \
++            { \
++                if ( min+(t)*(w) > (r) ) \
++                    return axis; \
++                tmp = (t)*((r)-min)/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 2; \
++                    side = +1; \
++                } \
++            } \
++        } \
++        else \
++        { \
++            min = (p)+(d0); \
++            if ( min > (r) ) \
++            { \
++                if ( min+(t)*(w) > (r) ) \
++                    return axis; \
++                tmp = (t)*((r)-min)/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 1; \
++                    side = +1; \
++                } \
++            } \
++        } \
++    } \
++    else if ( (p) < -(r) ) \
++    { \
++        float max; \
++        if ( (d0) <= 0.0f ) \
++        { \
++            if ( (d1) <= 0.0f ) \
++            { \
++                if ( (p)+(t)*(w) < -(r) ) \
++                    return axis; \
++                tmp = -(t)*((r)+(p))/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 0; \
++                    side = -1; \
++                } \
++            } \
++            else \
++            { \
++                max = (p)+(d1); \
++                if ( max < -(r) ) \
++                { \
++                    if ( max+(t)*(w) < -(r) ) \
++                        return axis; \
++                    tmp = -(t)*((r)+max)/(w); \
++                    if ( tmp > tmax ) \
++                    { \
++                        tmax = tmp; \
++                        type = axis; \
++                        extr = 2; \
++                        side = -1; \
++                    } \
++                } \
++            } \
++        } \
++        else if ( (d1) >= (d0) ) \
++        { \
++            max = (p)+(d1); \
++            if ( max < -(r) ) \
++            { \
++                if ( max+(t)*(w) < -(r) ) \
++                    return axis; \
++                tmp = -(t)*((r)+max)/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 2; \
++                    side = -1; \
++                } \
++            } \
++        } \
++        else \
++        { \
++            max = (p)+(d0); \
++            if ( max < -(r) ) \
++            { \
++                if ( max+(t)*(w) < -(r) ) \
++                    return axis; \
++                tmp = -(t)*((r)+max)/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 1; \
++                    side = -1; \
++                } \
++            } \
++        } \
++    } \
++}
++//---------------------------------------------------------------------------
++// compare [-r,r] to [min{p,p+d},max{p,p+d}]+t*q where t >= 0
++#define FIND2(p,t,w,d,r,tmax,type,extr,side,axis) \
++{ \
++    float tmp; \
++    if ( (p) > (r) ) \
++    { \
++        if ( (d) >= 0.0f ) \
++        { \
++            if ( (p)+(t)*(w) > (r) ) \
++                return axis; \
++            tmp = (t)*((r)-(p))/(w); \
++            if ( tmp > tmax ) \
++            { \
++                tmax = tmp; \
++                type = axis; \
++                extr = 0; \
++                side = +1; \
++            } \
++        } \
++        else \
++        { \
++            float min = (p)+(d); \
++            if ( min > (r) ) \
++            { \
++                if ( min+(t)*(w) > (r) ) \
++                    return axis; \
++                tmp = (t)*((r)-min)/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 1; \
++                    side = +1; \
++                } \
++            } \
++        } \
++    } \
++    else if ( (p) < -(r) ) \
++    { \
++        if ( (d) <= 0.0f ) \
++        { \
++            if ( (p)+(t)*(w) < -(r) ) \
++                return axis; \
++            tmp = -(t)*((r)+(p))/(w); \
++            if ( tmp > tmax ) \
++            { \
++                tmax = tmp; \
++                type = axis; \
++                extr = 0; \
++                side = -1; \
++            } \
++        } \
++        else \
++        { \
++            float max = (p)+(d); \
++            if ( max < -(r) ) \
++            { \
++                if ( max+(t)*(w) < -(r) ) \
++                    return axis; \
++                tmp = -(t)*((r)+max)/(w); \
++                if ( tmp > tmax ) \
++                { \
++                    tmax = tmp; \
++                    type = axis; \
++                    extr = 1; \
++                    side = -1; \
++                } \
++            } \
++        } \
++    } \
++}
++//---------------------------------------------------------------------------
++#define GET_COEFF(coeff,sign0,sign1,side,cmat,ext) \
++{ \
++    if ( cmat > 0.0f ) \
++    { \
++        coeff = sign0##side*ext; \
++    } \
++    else if ( cmat < 0.0f ) \
++    { \
++        coeff = sign1##side*ext; \
++    } \
++    else \
++    { \
++        coeff = 0.0f; \
++    } \
++}
++//---------------------------------------------------------------------------
++	// = box.GetWorldCenter();
++	// = box.GetWorldAxis(); 
++#define GET_POINT(P,center,axis,T,V,x) \
++{ \
++    for (int k = 0; k < 3; k++) \
++    { \
++        P.m[k] = center.m[k] + T*V.m[k] + x[0]*axis.m[0][k] + \
++            x[1]*axis.m[1][k] + x[2]*axis.m[2][k]; \
++    } \
++}
++//---------------------------------------------------------------------------
++DWORD XRCollide::Intersect_BBoxTri(const bbox& bb,const Fvector& p0,const Fvector& p1,const Fvector& p2, Fvector& P){
++	float dt =0.1f;
++	Fvector W;
++	W.set(1,0,0);
++
++	Fvector boxVel, triVel;
++	boxVel.set(0,0,0);
++	triVel.set(1,0,0);
++
++    // convenience variables
++	Fmatrix33 A;
++	Fvector extA;
++
++	A.transpose(bb.pR);
++	extA.set(bb.d);
++
++    // construct triangle normal, difference of center and vertex (18 ops)
++    Fvector D, E[2], N;
++	E[0].sub(p1,p0);
++	E[1].sub(p2,p0);
++	N.crossproduct(E[0],E[1]);
++
++//	if ((bbox_flags&BBOX_CULL)&&(A.k.dotproduct(N)>0)) return false;
++
++	D.sub(p0,bb.pT);
++
++    // track maximum time of projection-intersection
++    unsigned int type = INTERSECTION, extr = 0;
++    int side = 0;
++    float T = 0.f;
++
++    // axis C+t*N
++    float AN[3];
++    AN[0] = A.i.dotproduct(N);
++    AN[1] = A.j.dotproduct(N);
++    AN[2] = A.k.dotproduct(N);
++    float R = extA.x*fabsf(AN[0])+extA.y*fabsf(AN[1])+extA.z*fabsf(AN[2]);
++    float NdD = N.dotproduct(D);
++    FIND0(NdD,R,dt,N,W,T,type,side,AXIS_N);
++
++    // axis C+t*A0
++    float AD[3], AE[3][3];
++    AD[0] = A.i.dotproduct(D);
++    AE[0][0] = A.i.dotproduct(E[0]);
++    AE[0][1] = A.i.dotproduct(E[1]);
++    float A0dW = A.i.dotproduct(W);
++    FIND1(AD[0],dt,A0dW,AE[0][0],AE[0][1],extA.x,T,type,extr,side,AXIS_A0);
++
++    // axis C+t*A1
++    AD[1] = A.j.dotproduct(D);
++    AE[1][0] = A.j.dotproduct(E[0]);
++    AE[1][1] = A.j.dotproduct(E[1]);
++    float A1dW = A.j.dotproduct(W);
++    FIND1(AD[1],dt,A1dW,AE[1][0],AE[1][1],extA.y,T,type,extr,side,AXIS_A1);
++
++    // axis C+t*A2
++    AD[2] = A.k.dotproduct(D);
++    AE[2][0] = A.k.dotproduct(E[0]);
++    AE[2][1] = A.k.dotproduct(E[1]);
++    float A2dW = A.k.dotproduct(W);
++    FIND1(AD[2],dt,A2dW,AE[2][0],AE[2][1],extA.z,T,type,extr,side,AXIS_A2);
++
++    // axis C+t*A0xE0
++    Fvector A0xE0;
++    A0xE0.crossproduct(A.i,E[0]);
++    float A0xE0dD = A0xE0.dotproduct(D);
++    float A0xE0dW = A0xE0.dotproduct(W);
++    R = extA.y*fabsf(AE[2][0])+extA.z*fabsf(AE[1][0]);
++    FIND2(A0xE0dD,dt,A0xE0dW,AN[0],R,T,type,extr,side,AXIS_A0xE0);
++
++    // axis C+t*A0xE1
++    Fvector A0xE1;
++    A0xE1.crossproduct(A.i,E[1]);
++    float A0xE1dD = A0xE1.dotproduct(D);
++    float A0xE1dW = A0xE1.dotproduct(W);
++    R = extA.y*fabsf(AE[2][1])+extA.z*fabsf(AE[1][1]);
++    FIND2(A0xE1dD,dt,A0xE1dW,-AN[0],R,T,type,extr,side,AXIS_A0xE1);
++
++    // axis C+t*A0xE2
++    AE[1][2] = AE[1][1]-AE[1][0];
++    AE[2][2] = AE[2][1]-AE[2][0];
++    float A0xE2dD = A0xE1dD-A0xE0dD;
++    float A0xE2dW = A0xE1dW-A0xE0dW;
++    R = extA.y*fabsf(AE[2][2])+extA.z*fabsf(AE[1][2]);
++    FIND2(A0xE2dD,dt,A0xE2dW,-AN[0],R,T,type,extr,side,AXIS_A0xE2);
++
++    // axis C+t*A1xE0
++    Fvector A1xE0;
++    A1xE0.crossproduct(A.j,E[0]);
++    float A1xE0dD = A1xE0.dotproduct(D);
++    float A1xE0dW = A1xE0.dotproduct(W);
++    R = extA.x*fabsf(AE[2][0])+extA.z*fabsf(AE[0][0]);
++    FIND2(A1xE0dD,dt,A1xE0dW,AN[1],R,T,type,extr,side,AXIS_A1xE0);
++
++    // axis C+t*A1xE1
++    Fvector A1xE1;
++    A1xE1.crossproduct(A.j,E[1]);
++    float A1xE1dD = A1xE1.dotproduct(D);
++    float A1xE1dW = A1xE1.dotproduct(W);
++    R = extA.x*fabsf(AE[2][1])+extA.z*fabsf(AE[0][1]);
++    FIND2(A1xE1dD,dt,A1xE1dW,-AN[1],R,T,type,extr,side,AXIS_A1xE1);
++
++    // axis C+t*A1xE2
++    AE[0][2] = AE[0][1]-AE[0][0];
++    float A1xE2dD = A1xE1dD-A1xE0dD;
++    float A1xE2dW = A1xE1dW-A1xE0dW;
++    R = extA.x*fabsf(AE[2][2])+extA.z*fabsf(AE[0][2]);
++    FIND2(A1xE2dD,dt,A1xE2dW,-AN[1],R,T,type,extr,side,AXIS_A1xE2);
++
++    // axis C+t*A2xE0
++    Fvector A2xE0;
++    A2xE0.crossproduct(A.k,E[0]);
++    float A2xE0dD = A2xE0.dotproduct(D);
++    float A2xE0dW = A2xE0.dotproduct(W);
++    R = extA.x*fabsf(AE[1][0])+extA.y*fabsf(AE[0][0]);
++    FIND2(A2xE0dD,dt,A2xE0dW,AN[2],R,T,type,extr,side,AXIS_A2xE0);
++
++    // axis C+t*A2xE1
++    Fvector A2xE1;
++    A2xE1.crossproduct(A.k,E[1]);
++    float A2xE1dD = A2xE1.dotproduct(D);
++    float A2xE1dW = A2xE1.dotproduct(W);
++    R = extA.x*fabsf(AE[1][1])+extA.y*fabsf(AE[0][1]);
++    FIND2(A2xE1dD,dt,A2xE1dW,-AN[2],R,T,type,extr,side,AXIS_A2xE1);
++
++    // axis C+t*A2xE2
++    float A2xE2dD = A2xE1dD-A2xE0dD;
++    float A2xE2dW = A2xE1dW-A2xE0dW;
++    R = extA.x*fabsf(AE[1][2])+extA.y*fabsf(AE[0][2]);
++    FIND2(A2xE2dD,dt,A2xE2dW,-AN[2],R,T,type,extr,side,AXIS_A2xE2);
++
++    // determine the point of intersection
++    int i;
++    float x[3], numer, NDE[3], NAE[3][3];
++    Fvector DxE[3], A0xE2, A1xE2, A2xE2;
++
++    switch ( type )
++    {
++        case AXIS_N:
++        {
++            for (i = 0; i < 3; i++)
++            {
++                GET_COEFF(x[i],+,-,side,AN[i],extA.m[i]);
++            }
++            GET_POINT(P,bb.pT,A,T,boxVel,x);
++            break;
++        }
++        case AXIS_A0:
++        case AXIS_A1:
++        case AXIS_A2:
++        {
++            if ( extr == 0 )
++            {
++                // y0 = 0, y1 = 0
++                for (i = 0; i < 3; i++)
++                    P.m[i] = p0.m[i]+T*triVel.m[i];
++            }
++            else if ( extr == 1 )
++            {
++                // y0 = 1, y1 = 0
++                for (i = 0; i < 3; i++)
++                    P.m[i] = p0.m[i]+T*triVel.m[i]+E[0].m[i];
++            }
++            else  // extr == 2
++            {
++                // y0 = 0, y1 = 1
++                for (i = 0; i < 3; i++)
++                    P.m[i] = p0.m[i]+T*triVel.m[i]+E[1].m[i];
++            }
++            break;
++        }
++        case AXIS_A0xE0:
++        {
++            GET_COEFF(x[1],-,+,side,AE[2][0],extA.y);
++            GET_COEFF(x[2],+,-,side,AE[1][0],extA.z);
++            COMBO(D,D,T,W);
++            DxE[0].crossproduct(D,E[0]);
++            NDE[0] = N.dotproduct(DxE[0]);
++            NAE[0][0] = N.dotproduct(A0xE0);
++            NAE[1][0] = N.dotproduct(A1xE0);
++            NAE[2][0] = N.dotproduct(A2xE0);
++            numer = NDE[0]-NAE[1][0]*x[1]-NAE[2][0]*x[2];
++            if ( extr == 0 )
++            {
++                // y1 = 0
++                x[0] = numer/NAE[0][0];
++            }
++            else  // extr == 1
++            {
++                // y1 = 1
++                x[0] = (numer-N.dotproduct(N))/NAE[0][0];
++            }
++            GET_POINT(P,bb.pT,A,T,boxVel,x);
++            break;
++        }
++        case AXIS_A0xE1:
++        {
++            GET_COEFF(x[1],-,+,side,AE[2][1],extA.y);
++            GET_COEFF(x[2],+,-,side,AE[1][1],extA.z);
++            COMBO(D,D,T,W);
++            DxE[1].crossproduct(D,E[1]);
++            NDE[1] = N.dotproduct(DxE[1]);
++            NAE[0][1] = N.dotproduct(A0xE1);
++            NAE[1][1] = N.dotproduct(A1xE1);
++            NAE[2][1] = N.dotproduct(A2xE1);
++            numer = NDE[1]-NAE[1][1]*x[1]-NAE[2][1]*x[2];
++            if ( extr == 0 )
++            {
++                // y0 = 0
++                x[0] = numer/NAE[0][1];
++            }
++            else  // extr == 1
++            {
++                // y0 = 1
++                x[0] = (numer+N.dotproduct(N))/NAE[0][1];
++            }
++            GET_POINT(P,bb.pT,A,T,boxVel,x);
++            break;
++        }
++        case AXIS_A0xE2:
++        {
++            E[2].sub(E[1],E[0]);
++            A0xE2.crossproduct(A.i,E[2]);
++            A1xE2.crossproduct(A.j,E[2]);
++            A2xE2.crossproduct(A.k,E[2]);
++
++            GET_COEFF(x[1],-,+,side,AE[2][2],extA.y);
++            GET_COEFF(x[2],+,-,side,AE[1][2],extA.z);
++            COMBO(D,D,T,W);
++            DxE[2].crossproduct(D,E[2]);
++            NDE[2] = N.dotproduct(DxE[2]);
++            NAE[0][2] = N.dotproduct(A0xE2);
++            NAE[1][2] = N.dotproduct(A1xE2);
++            NAE[2][2] = N.dotproduct(A2xE2);
++            numer = NDE[2]-NAE[1][2]*x[1]-NAE[2][2]*x[2];
++            if ( extr == 0 )
++            {
++                // y0+y1 = 0
++                x[0] = numer/NAE[0][2];
++            }
++            else  // extr == 1
++            {
++                // y0+y1 = 1
++                x[0] = (numer+N.dotproduct(N))/NAE[0][2];
++            }
++            GET_POINT(P,bb.pT,A,T,boxVel,x);
++            break;
++        }
++        case AXIS_A1xE0:
++        {
++            GET_COEFF(x[0],+,-,side,AE[2][0],extA.x);
++            GET_COEFF(x[2],-,+,side,AE[0][0],extA.z);
++            COMBO(D,D,T,W);
++            DxE[0].crossproduct(D,E[0]);
++            NDE[0] = N.dotproduct(DxE[0]);
++            NAE[0][0] = N.dotproduct(A0xE0);
++            NAE[1][0] = N.dotproduct(A1xE0);
++            NAE[2][0] = N.dotproduct(A2xE0);
++            numer = NDE[0]-NAE[0][0]*x[0]-NAE[2][0]*x[2];
++            if ( extr == 0 )
++            {
++                // y1 = 0
++                x[1] = numer/NAE[1][0];
++            }
++            else  // extr == 1
++            {
++                // y1 = 1
++                x[1] = (numer-N.dotproduct(N))/NAE[1][0];
++            }
++            GET_POINT(P,bb.pT,A,T,boxVel,x);
++            break;
++        }
++        case AXIS_A1xE1:
++        {
++            GET_COEFF(x[0],+,-,side,AE[2][1],extA.x);
++            GET_COEFF(x[2],-,+,side,AE[0][1],extA.z);
++            COMBO(D,D,T,W);
++            DxE[1].crossproduct(D,E[1]);
++            NDE[1] = N.dotproduct(DxE[1]);
++            NAE[0][1] = N.dotproduct(A0xE1);
++            NAE[1][1] = N.dotproduct(A1xE1);
++            NAE[2][1] = N.dotproduct(A2xE1);
++            numer = NDE[1]-NAE[0][1]*x[0]-NAE[2][1]*x[2];
++            if ( extr == 0 )
++            {
++                // y0 = 0
++                x[1] = numer/NAE[1][1];
++            }
++            else  // extr == 1
++            {
++                // y0 = 1
++                x[1] = (numer+N.dotproduct(N))/NAE[1][1];
++            }
++            GET_POINT(P,bb.pT,A,T,boxVel,x);
++            break;
++        }
++        case AXIS_A1xE2:
++        {
++            E[2].sub(E[1],E[0]);
++            A0xE2.crossproduct(A.i,E[2]);
++            A1xE2.crossproduct(A.j,E[2]);
++            A2xE2.crossproduct(A.k,E[2]);
++
++            GET_COEFF(x[0],+,-,side,AE[2][2],extA.x);
++            GET_COEFF(x[2],-,+,side,AE[0][2],extA.z);
++            COMBO(D,D,T,W);
++            DxE[2].crossproduct(D,E[2]);
++            NDE[2] = N.dotproduct(DxE[2]);
++            NAE[0][2] = N.dotproduct(A0xE2);
++            NAE[1][2] = N.dotproduct(A1xE2);
++            NAE[2][2] = N.dotproduct(A2xE2);
++            numer = NDE[2]-NAE[0][2]*x[0]-NAE[2][2]*x[2];
++            if ( extr == 0 )
++            {
++                // y0+y1 = 0
++                x[1] = numer/NAE[1][2];
++            }
++            else  // extr == 1
++            {
++                // y0+y1 = 1
++                x[1] = (numer+N.dotproduct(N))/NAE[1][2];
++            }
++            GET_POINT(P,bb.pT,A,,T,boxVel,x);
++            break;
++        }
++        case AXIS_A2xE0:
++        {
++            GET_COEFF(x[0],-,+,side,AE[1][0],extA.x);
++            GET_COEFF(x[1],+,-,side,AE[0][0],extA.y);
++            COMBO(D,D,T,W);
++            DxE[0].crossproduct(D,E[0]);
++            NDE[0] = N.dotproduct(DxE[0]);
++            NAE[0][0] = N.dotproduct(A0xE0);
++            NAE[1][0] = N.dotproduct(A1xE0);
++            NAE[2][0] = N.dotproduct(A2xE0);
++            numer = NDE[0]-NAE[0][0]*x[0]-NAE[1][0]*x[1];
++            if ( extr == 0 )
++            {
++                // y1 = 0
++                x[2] = numer/NAE[2][0];
++            }
++            else  // extr == 1
++            {
++                // y1 = 1
++                x[2] = (numer-N.dotproduct(N))/NAE[2][0];
++            }
++            GET_POINT(P,bb.pT,A,,T,boxVel,x);
++            break;
++        }
++        case AXIS_A2xE1:
++        {
++            GET_COEFF(x[0],-,+,side,AE[1][1],extA.x);
++            GET_COEFF(x[1],+,-,side,AE[0][1],extA.y);
++            COMBO(D,D,T,W);
++            DxE[1].crossproduct(D,E[1]);
++            NDE[1] = N.dotproduct(DxE[1]);
++            NAE[0][1] = N.dotproduct(A0xE1);
++            NAE[1][1] = N.dotproduct(A1xE1);
++            NAE[2][1] = N.dotproduct(A2xE1);
++            numer = NDE[1]-NAE[0][1]*x[0]-NAE[1][1]*x[1];
++            if ( extr == 0 )
++            {
++                // y0 = 0
++                x[2] = numer/NAE[2][1];
++            }
++            else  // extr == 1
++            {
++                // y0 = 1
++                x[2] = (numer+N.dotproduct(N))/NAE[2][1];
++            }
++            GET_POINT(P,bb.pT,A,,T,boxVel,x);
++            break;
++        }
++        case AXIS_A2xE2:
++        {
++            E[2].sub(E[1],E[0]);
++            A0xE2.crossproduct(A.i,E[2]);
++            A1xE2.crossproduct(A.j,E[2]);
++            A2xE2.crossproduct(A.k,E[2]);
++
++            GET_COEFF(x[0],-,+,side,AE[1][2],extA.x);
++            GET_COEFF(x[1],+,-,side,AE[0][2],extA.y);
++            COMBO(D,D,T,W);
++            DxE[2].crossproduct(D,E[2]);
++            NDE[2] = N.dotproduct(DxE[2]);
++            NAE[0][2] = N.dotproduct(A0xE2);
++            NAE[1][2] = N.dotproduct(A1xE2);
++            NAE[2][2] = N.dotproduct(A2xE2);
++            numer = NDE[2]-NAE[0][2]*x[0]-NAE[1][2]*x[1];
++            if ( extr == 0 )
++            {
++                // y0+y1 = 0
++                x[2] = numer/NAE[2][2];
++            }
++            else  // extr == 1
++            {
++                // y0+y1 = 1
++                x[2] = (numer+N.dotproduct(N))/NAE[2][2];
++            }
++            GET_POINT(P,bb.pT,A,T,boxVel,x);
++            break;
++        }
++    }
++
++//    VERIFY( type != 0 );
++
++    return 1;
++}
++*/
++//---------------------------------------------------------------------------
++//---------------------------------------------------------------------------
++/*
++bool PickFace(  Fvector& start, Fvector& direction,
++                Fvector& p0, Fvector& p1, Fvector& p2,
++                float *distance );
++
++bool PickFace(  Fvector& start, Fvector& direction,
++                Fvector& p0, Fvector& p1, Fvector& p2,
++                float *distance )
++{
++    Fvector facenormal;
++
++    Fvector t1,t2;
++    t1.sub(p1,p0);
++    t2.sub(p2,p1);
++    facenormal.crossproduct(t1,t2);
++    facenormal.normalize();
++
++	float clcheck = facenormal.dotproduct( direction );
++	if( clcheck != 0.f ){
++
++  		float d = - facenormal.dotproduct( p0 );
++  		(*distance) = - ( (d + facenormal.dotproduct(start)) / clcheck );
++		if( (*distance) <= 0 )
++			return false;
++
++  		Fvector hitpoint;
++  		hitpoint.x = start.x + direction.x * (*distance);
++  		hitpoint.y = start.y + direction.y * (*distance);
++  		hitpoint.z = start.z + direction.z * (*distance);
++
++  		Fvector np_from_p1;
++  		np_from_p1.sub( hitpoint, p1 );
++  		np_from_p1.normalize_safe();
++
++  		Fvector tridir_10;
++  		tridir_10.sub( p0, p1 );
++  		tridir_10.normalize_safe();
++
++  		Fvector tstn1;
++  		tstn1.crossproduct( tridir_10, facenormal );
++
++  		if( tstn1.dotproduct( np_from_p1 ) >= (-EPS) ){
++
++  			Fvector np_from_p2;
++  			np_from_p2.sub( hitpoint, p2 );
++  			np_from_p2.normalize_safe();
++
++  			Fvector tridir_21;
++  			tridir_21.sub(p1,p2);
++  			tridir_21.normalize_safe();
++
++  			Fvector tstn2;
++  			tstn2.crossproduct( tridir_21, facenormal );
++
++  			if( tstn2.dotproduct( np_from_p2 ) >= (-EPS) ){
++
++  				Fvector np_from_p0;
++  				np_from_p0.sub( hitpoint, p0 );
++  				np_from_p0.normalize_safe();
++
++  				Fvector tridir_02;
++  				tridir_02.sub(p2,p0);
++  				tridir_02.normalize_safe();
++
++  				Fvector tstn0;
++  				tstn0.crossproduct( tridir_02, facenormal );
++
++  				if( tstn0.dotproduct( np_from_p0 ) >= (-EPS) ){
++  					return true;
++  				}
++  			}
++  		}
++	}
++	return false;
++};
++
++int intersect_triangle_barycentric(
++   float orig[3], float dir[3],
++   float vert0[3], float vert1[3], float vert2[3],
++   float planeq[4], int i1, int i2,
++   float *t, float *alpha, float *beta)
++{
++   float	dot, dot2;
++   float	point[2];
++   float	u0, v0, u1, v1, u2, v2;
++
++   // is ray parallel to plane?
++   dot = dir[0] * planeq[0] + dir[1] * planeq[1] + dir[2] * planeq[2];
++   if (dot < EPSILON && dot > -EPSILON)		// or use culling check
++      return 0;
++
++   // find distance to plane and intersection point
++   dot2 = orig[0] * planeq[0] +
++      orig[1] * planeq[1] + orig[2] * planeq[2];
++   *t = -(planeq[3] + dot2 ) / dot;
++   point[0] = orig[i1] + dir[i1] * *t;
++   point[1] = orig[i2] + dir[i2] * *t;
++
++   // begin barycentric intersection algorithm
++   u0 = point[0] - vert0[i1];
++   v0 = point[1] - vert0[i2];
++   u1 = vert1[i1] - vert0[i1];
++   u2 = vert2[i1] - vert0[i1];
++   v1 = vert1[i2] - vert0[i2];
++   v2 = vert2[i2] - vert0[i2];
++
++   // calculate and compare barycentric coordinates
++   if (u1 == 0) {		// uncommon case
++      *beta = u0 / u2;
++      if (*beta < 0 || *beta > 1)
++	       return 0;
++      *alpha = (v0 - *beta * v2) / v1;
++   }
++   else {			// common case, used for this analysis
++      *beta = (v0 * u1 - u0 * v1) / (v2 * u1 - u2 * v1);
++      if (*beta < 0 || *beta > 1)
++	       return 0;
++      *alpha = (u0 - *beta * u2) / u1;
++   }
++
++   if (*alpha < 0 || (*alpha + *beta) > 1.0)
++      return 0;
++
++   return 1;
++}
++*/
++
++
++
++
++};
+diff --git a/xr_3da/Collide/cl_intersect.h b/xr_3da/Collide/cl_intersect.h
+new file mode 100644
+index 0000000000..c4ab3d6d3a
+--- /dev/null
++++ b/xr_3da/Collide/cl_intersect.h
+@@ -0,0 +1,599 @@
++//---------------------------------------------------------------------------
++#ifndef intersectH
++#define intersectH
++#include "cl_defs.h"
++
++namespace RAPID {
++//----------------------------------------------------------------------
++// Name  : intersectRaySphere()
++// Input : rO - origin of ray in world space
++//         rV - vector describing direction of ray in world space
++//         sO - Origin of sphere 
++//         sR - radius of sphere
++// Notes : Normalized directional vectors expected
++// -----------------------------------------------------------------------  
++IC bool IntersectRaySphere(const Fvector& rO, const Fvector& rV, const Fvector& sO, float sR) 
++{
++	Fvector Q;
++	Q.sub(sO,rO);
++	
++	float c = Q.magnitude();
++	float v = Q.dotproduct(rV);
++	float d = sR*sR - (c*c - v*v);
++	
++	// If there was no intersection, return -1
++	return (d > 0.0);
++}
++
++//-- Ray-Triangle : 2nd level of indirection --------------------------------
++IC bool TestRayTri(const Fvector& C, const Fvector& D, Fvector** p, float& u, float& v, float& range, bool bCull)
++{
++    Fvector edge1, edge2, tvec, pvec, qvec;
++    float det,inv_det;
++    // find vectors for two edges sharing vert0
++    edge1.sub(*p[1], *p[0]);
++    edge2.sub(*p[2], *p[0]);
++    // begin calculating determinant - also used to calculate U parameter
++    pvec.crossproduct(D, edge2);
++    // if determinant is near zero, ray lies in plane of triangle
++    det = edge1.dotproduct(pvec);
++    if (bCull){						// define TEST_CULL if culling is desired
++        if (det < EPS)  return false;
++        tvec.sub(C, *p[0]);							// calculate distance from vert0 to ray origin
++        u = tvec.dotproduct(pvec);			// calculate U parameter and test bounds
++        if (u < 0.0 || u > det) return false;
++        qvec.crossproduct(tvec, edge1);				// prepare to test V parameter
++        v = D.dotproduct(qvec);			// calculate V parameter and test bounds
++        if (v < 0.0 || u + v > det) return false;
++        range = edge2.dotproduct(qvec);		// calculate t, scale parameters, ray intersects triangle
++        inv_det = 1.0f / det;
++        range *= inv_det;
++        u *= inv_det;
++        v *= inv_det;
++    }else{											// the non-culling branch
++        if (det > -EPS && det < EPS) return false;
++        inv_det = 1.0f / det;
++        tvec.sub(C, *p[0]);							// calculate distance from vert0 to ray origin
++        u = tvec.dotproduct(pvec)*inv_det;	// calculate U parameter and test bounds
++        if (u < 0.0f || u > 1.0f)    return false;
++        qvec.crossproduct(tvec, edge1);				// prepare to test V parameter
++        v = D.dotproduct(qvec)*inv_det;	// calculate V parameter and test bounds
++        if (v < 0.0f || u + v > 1.0f) return false;
++        range = edge2.dotproduct(qvec)*inv_det;// calculate t, ray intersects triangle
++    }
++    return true;
++}
++//-- Ray-Triangle : 1st level of indirection --------------------------------
++IC bool TestRayTri(const Fvector& C, const Fvector& D, Fvector* p, float& u, float& v, float& range, bool bCull)
++{
++    Fvector edge1, edge2, tvec, pvec, qvec;
++    float det,inv_det;
++    // find vectors for two edges sharing vert0
++    edge1.sub(p[1], p[0]);
++    edge2.sub(p[2], p[0]);
++    // begin calculating determinant - also used to calculate U parameter
++    pvec.crossproduct(D, edge2);
++    // if determinant is near zero, ray lies in plane of triangle
++    det = edge1.dotproduct(pvec);
++    if (bCull){						// define TEST_CULL if culling is desired
++        if (det < EPS)  return false;
++        tvec.sub(C, p[0]);							// calculate distance from vert0 to ray origin
++        u = tvec.dotproduct(pvec);			// calculate U parameter and test bounds
++        if (u < 0.0f || u > det) return false;
++        qvec.crossproduct(tvec, edge1);				// prepare to test V parameter
++        v = D.dotproduct(qvec);			// calculate V parameter and test bounds
++        if (v < 0.0f || u + v > det) return false;
++        range = edge2.dotproduct(qvec);		// calculate t, scale parameters, ray intersects triangle
++        inv_det = 1.0f / det;
++        range *= inv_det;
++        u *= inv_det;
++        v *= inv_det;
++    }else{											// the non-culling branch
++        if (det > -EPS && det < EPS) return false;
++        inv_det = 1.0f / det;
++        tvec.sub(C, p[0]);							// calculate distance from vert0 to ray origin
++        u = tvec.dotproduct(pvec)*inv_det;	// calculate U parameter and test bounds
++        if (u < 0.0f || u > 1.0f)    return false;
++        qvec.crossproduct(tvec, edge1);				// prepare to test V parameter
++        v = D.dotproduct(qvec)*inv_det;	// calculate V parameter and test bounds
++        if (v < 0.0f || u + v > 1.0f) return false;
++        range = edge2.dotproduct(qvec)*inv_det;// calculate t, ray intersects triangle
++    }
++    return true;
++}
++
++//-- Ray-Triangle(always return range) : 1st level of indirection --------------------------------
++IC bool TestRayTri2(const Fvector& C, const Fvector& D, Fvector* p, float& range)
++{
++    Fvector edge1, edge2, tvec, pvec, qvec;
++    float det,inv_det,u,v;
++	
++    // find vectors for two edges sharing vert0
++    edge1.sub(p[1], p[0]);
++    edge2.sub(p[2], p[0]);
++    // begin calculating determinant - also used to calculate U parameter
++    pvec.crossproduct(D, edge2);
++    // if determinant is near zero, ray lies in plane of triangle
++    det = edge1.dotproduct(pvec);
++	
++	if (fabsf(det) < EPS_S)		{ range=-1; return false; }
++	inv_det = 1.0f / det;
++	tvec.sub(C, p[0]);					// calculate distance from vert0 to ray origin
++	u = tvec.dotproduct(pvec)*inv_det;	// calculate U parameter and test bounds
++	qvec.crossproduct(tvec, edge1);		// prepare to test V parameter
++	range = edge2.dotproduct(qvec)*inv_det;// calculate t, ray intersects plane
++	if (u < 0.0f || u > 1.0f)		return false;
++	v = D.dotproduct(qvec)*inv_det;		// calculate V parameter and test bounds
++	if (v < 0.0f || u + v > 1.0f) return false;
++    return true;
++}
++
++//---------------------------------------------------------------------------
++// macros for fast arithmetic
++//---------------------------------------------------------------------------
++//---------------------------------------------------------------------------
++// compare [-r,r] to [NdD+dt*NdW]
++#define TESTV0(NdD, R) \
++    if		(NdD> R) return false;\
++    else if	(NdD<-R) return false;
++//---------------------------------------------------------------------------
++// compare [-r,r] to [min{p,p+d0,p+d1},max{p,p+d0,p+d1}]
++#define TESTV1(p,d0,d1,r){ \
++    if ( (p) > (r) ){ \
++        if ( (d0) >= 0.0f ){ \
++			if ( (d1) >= 0.0f ){ \
++				return false; \
++            }else{ \
++                if ( (p)+(d1) > (r) ) \
++                    return false; \
++            } \
++        }else if ( (d1) <= (d0) ){ \
++            if ( (p)+(d1) > (r) ) \
++                return false; \
++        }else{ \
++            if ( (p)+(d0) > (r) ) \
++                return false; \
++        } \
++    }else if ( (p) < -(r) ){ \
++        if ( (d0) <= 0.0f ){ \
++            if ( (d1) <= 0.0f ){ \
++				return false; \
++            }else{ \
++                if ( (p)+(d1) < -(r) ) \
++                    return false; \
++            } \
++        }else if ( (d1) >= (d0) ){ \
++            if ( (p)+(d1) < -(r) ) \
++                return false; \
++        }else{ \
++            if ( (p)+(d0) < -(r) ) \
++                return false; \
++        } \
++    } \
++}
++//---------------------------------------------------------------------------
++// compare [-r,r] to [min{p,p+d},max{p,p+d}]
++#define TESTV2(p,d,r){ \
++    if ( (p) > (r) ){ \
++		if ( (d) >= 0.0f ){ return false; \
++        }else{ if ( (p)+(d) > (r) ) return false; } \
++    }else if ( (p) < -(r) ){ \
++		if ( (d) <= 0.0f ){ return false; \
++        }else{ if ( (p)+(d) < -(r) ) return false; } \
++    } \
++}
++//---------------------------------------------------------------------------
++
++IC bool TestBBoxTri(const Fmatrix33& A, const Fvector& T, const Fvector& extA, Fvector** p, BOOL bCulling){
++    // construct triangle normal, difference of center and vertex (18 ops)
++    Fvector D, E[2], N;
++	E[0].sub(*p[1],*p[0]);
++	E[1].sub(*p[2],*p[0]);
++	N.crossproduct(E[0],E[1]);
++
++	if (bCulling&&(A.k.dotproduct(N)>=0)) return false;
++
++	D.sub(*p[0],T);
++
++    // axis C+t*N
++    float A0dN = A.i.dotproduct(N);
++    float A1dN = A.j.dotproduct(N);
++    float A2dN = A.k.dotproduct(N);
++    float R = fabsf(extA.x*A0dN)+fabsf(extA.y*A1dN)+fabsf(extA.z*A2dN);
++    float NdD = N.dotproduct(D);
++    TESTV0(NdD,R); //AXIS_N
++
++    // axis C+t*A0
++    float A0dD = A.i.dotproduct(D);
++    float A0dE0 = A.i.dotproduct(E[0]);
++    float A0dE1 = A.i.dotproduct(E[1]);
++    TESTV1(A0dD,A0dE0,A0dE1,extA.x); //AXIS_A0
++
++    // axis C+t*A1
++    float A1dD	= A.j.dotproduct(D);
++    float A1dE0 = A.j.dotproduct(E[0]);
++    float A1dE1 = A.j.dotproduct(E[1]);
++    TESTV1(A1dD,A1dE0,A1dE1,extA.y); //AXIS_A1
++
++    // axis C+t*A2
++    float A2dD	= A.k.dotproduct(D);
++    float A2dE0 = A.k.dotproduct(E[0]);
++    float A2dE1 = A.k.dotproduct(E[1]);
++    TESTV1(A2dD,A2dE0,A2dE1,extA.z); //AXIS_A2
++
++    // axis C+t*A0xE0
++	Fvector A0xE0;
++	A0xE0.crossproduct(A.i,E[0]);
++    float A0xE0dD = A0xE0.dotproduct(D);
++    R = fabsf(extA.y*A2dE0)+fabsf(extA.z*A1dE0);
++    TESTV2(A0xE0dD,A0dN,R); //AXIS_A0xE0
++
++    // axis C+t*A0xE1
++	Fvector A0xE1;
++	A0xE1.crossproduct(A.i,E[1]);
++    float A0xE1dD = A0xE1.dotproduct(D);
++    R = fabsf(extA.y*A2dE1)+fabsf(extA.z*A1dE1);
++    TESTV2(A0xE1dD,-A0dN,R); //AXIS_A0xE1
++
++    // axis C+t*A0xE2
++    float A1dE2 = A1dE1-A1dE0;
++    float A2dE2 = A2dE1-A2dE0;
++    float A0xE2dD = A0xE1dD-A0xE0dD;
++    R = fabsf(extA.y*A2dE2)+fabsf(extA.z*A1dE2);
++    TESTV2(A0xE2dD,-A0dN,R); //AXIS_A0xE2
++
++    // axis C+t*A1xE0
++	Fvector A1xE0;
++	A1xE0.crossproduct(A.j,E[0]);
++    float A1xE0dD = A1xE0.dotproduct(D);
++    R = fabsf(extA.x*A2dE0)+fabsf(extA.z*A0dE0);
++    TESTV2(A1xE0dD,A1dN,R); //AXIS_A1xE0
++
++    // axis C+t*A1xE1
++	Fvector A1xE1;
++	A1xE1.crossproduct(A.j,E[1]);
++    float A1xE1dD = A1xE1.dotproduct(D);
++    R = fabsf(extA.x*A2dE1)+fabsf(extA.z*A0dE1);
++    TESTV2(A1xE1dD,-A1dN,R); //AXIS_A1xE1
++
++    // axis C+t*A1xE2
++    float A0dE2 = A0dE1-A0dE0;
++    float A1xE2dD = A1xE1dD-A1xE0dD;
++    R = fabsf(extA.x*A2dE2)+fabsf(extA.z*A0dE2);
++    TESTV2(A1xE2dD,-A1dN,R); //AXIS_A1xE2
++
++    // axis C+t*A2xE0
++	Fvector A2xE0;
++	A2xE0.crossproduct(A.k,E[0]);
++    float A2xE0dD = A2xE0.dotproduct(D);
++    R = fabsf(extA.x*A1dE0)+fabsf(extA.y*A0dE0);
++    TESTV2(A2xE0dD,A2dN,R); //AXIS_A2xE0
++
++    // axis C+t*A2xE1
++	Fvector A2xE1;
++	A2xE1.crossproduct(A.k,E[1]);
++    float A2xE1dD = A2xE1.dotproduct(D);
++    R = fabsf(extA.x*A1dE1)+fabsf(extA.y*A0dE1);
++    TESTV2(A2xE1dD,-A2dN,R); //AXIS_A2xE1
++
++    // axis C+t*A2xE2
++    float A2xE2dD = A2xE1dD-A2xE0dD;
++    R = fabsf(extA.x*A1dE2)+fabsf(extA.y*A0dE2);
++    TESTV2(A2xE2dD,-A2dN,R); //AXIS_A2xE2
++
++    // intersection occurs
++    return true;
++}
++IC bool TestBBoxTri(const Fmatrix33& A, const Fvector& T, const Fvector& extA, Fvector* p, BOOL bCulling){
++    // construct triangle normal, difference of center and vertex (18 ops)
++    Fvector D, E[2], N;
++	E[0].sub(p[1],p[0]);
++	E[1].sub(p[2],p[0]);
++	N.crossproduct(E[0],E[1]);
++
++	if (bCulling&&(A.k.dotproduct(N)>=0)) return false;
++
++	D.sub(p[0],T);
++
++    // axis C+t*N
++    float A0dN = A.i.dotproduct(N);
++    float A1dN = A.j.dotproduct(N);
++    float A2dN = A.k.dotproduct(N);
++    float R = fabsf(extA.x*A0dN)+fabsf(extA.y*A1dN)+fabsf(extA.z*A2dN);
++    float NdD = N.dotproduct(D);
++    TESTV0(NdD,R); //AXIS_N
++
++    // axis C+t*A0
++    float A0dD = A.i.dotproduct(D);
++    float A0dE0 = A.i.dotproduct(E[0]);
++    float A0dE1 = A.i.dotproduct(E[1]);
++    TESTV1(A0dD,A0dE0,A0dE1,extA.x); //AXIS_A0
++
++    // axis C+t*A1
++    float A1dD	= A.j.dotproduct(D);
++    float A1dE0 = A.j.dotproduct(E[0]);
++    float A1dE1 = A.j.dotproduct(E[1]);
++    TESTV1(A1dD,A1dE0,A1dE1,extA.y); //AXIS_A1
++
++    // axis C+t*A2
++    float A2dD	= A.k.dotproduct(D);
++    float A2dE0 = A.k.dotproduct(E[0]);
++    float A2dE1 = A.k.dotproduct(E[1]);
++    TESTV1(A2dD,A2dE0,A2dE1,extA.z); //AXIS_A2
++
++    // axis C+t*A0xE0
++	Fvector A0xE0;
++	A0xE0.crossproduct(A.i,E[0]);
++    float A0xE0dD = A0xE0.dotproduct(D);
++    R = fabsf(extA.y*A2dE0)+fabsf(extA.z*A1dE0);
++    TESTV2(A0xE0dD,A0dN,R); //AXIS_A0xE0
++
++    // axis C+t*A0xE1
++	Fvector A0xE1;
++	A0xE1.crossproduct(A.i,E[1]);
++    float A0xE1dD = A0xE1.dotproduct(D);
++    R = fabsf(extA.y*A2dE1)+fabsf(extA.z*A1dE1);
++    TESTV2(A0xE1dD,-A0dN,R); //AXIS_A0xE1
++
++    // axis C+t*A0xE2
++    float A1dE2 = A1dE1-A1dE0;
++    float A2dE2 = A2dE1-A2dE0;
++    float A0xE2dD = A0xE1dD-A0xE0dD;
++    R = fabsf(extA.y*A2dE2)+fabsf(extA.z*A1dE2);
++    TESTV2(A0xE2dD,-A0dN,R); //AXIS_A0xE2
++
++    // axis C+t*A1xE0
++	Fvector A1xE0;
++	A1xE0.crossproduct(A.j,E[0]);
++    float A1xE0dD = A1xE0.dotproduct(D);
++    R = fabsf(extA.x*A2dE0)+fabsf(extA.z*A0dE0);
++    TESTV2(A1xE0dD,A1dN,R); //AXIS_A1xE0
++
++    // axis C+t*A1xE1
++	Fvector A1xE1;
++	A1xE1.crossproduct(A.j,E[1]);
++    float A1xE1dD = A1xE1.dotproduct(D);
++    R = fabsf(extA.x*A2dE1)+fabsf(extA.z*A0dE1);
++    TESTV2(A1xE1dD,-A1dN,R); //AXIS_A1xE1
++
++    // axis C+t*A1xE2
++    float A0dE2 = A0dE1-A0dE0;
++    float A1xE2dD = A1xE1dD-A1xE0dD;
++    R = fabsf(extA.x*A2dE2)+fabsf(extA.z*A0dE2);
++    TESTV2(A1xE2dD,-A1dN,R); //AXIS_A1xE2
++
++    // axis C+t*A2xE0
++	Fvector A2xE0;
++	A2xE0.crossproduct(A.k,E[0]);
++    float A2xE0dD = A2xE0.dotproduct(D);
++    R = fabsf(extA.x*A1dE0)+fabsf(extA.y*A0dE0);
++    TESTV2(A2xE0dD,A2dN,R); //AXIS_A2xE0
++
++    // axis C+t*A2xE1
++	Fvector A2xE1;
++	A2xE1.crossproduct(A.k,E[1]);
++    float A2xE1dD = A2xE1.dotproduct(D);
++    R = fabsf(extA.x*A1dE1)+fabsf(extA.y*A0dE1);
++    TESTV2(A2xE1dD,-A2dN,R); //AXIS_A2xE1
++
++    // axis C+t*A2xE2
++    float A2xE2dD = A2xE1dD-A2xE0dD;
++    R = fabsf(extA.x*A1dE2)+fabsf(extA.y*A0dE2);
++    TESTV2(A2xE2dD,-A2dN,R); //AXIS_A2xE2
++
++    // intersection occurs
++    return true;
++}
++
++IC bool TestBBoxTri(const bbox& bb,Fvector** p, BOOL bCulling){
++    // convenience variables
++	Fmatrix33 T;
++	T.transpose(bb.pR);
++	return TestBBoxTri(T, bb.pT, bb.d, p, bCulling);
++}
++//---------------------------------------------------------------------------}
++
++//----------------------------------------------------------------------------
++IC float MgcSqrDistance (const Fvector& rkPoint, const Fvector& orig, const Fvector& e0,const Fvector& e1){
++
++    Fvector kDiff;
++	kDiff.sub(orig,rkPoint);
++
++    float fA00 = e0.square_magnitude();
++    float fA01 = e0.dotproduct(e1);
++    float fA11 = e1.square_magnitude();
++    float fB0 = kDiff.dotproduct(e0);
++    float fB1 = kDiff.dotproduct(e1);
++    float fC = kDiff.square_magnitude();
++    float fDet = fabsf(fA00*fA11-fA01*fA01);
++    float fS = fA01*fB1-fA11*fB0;
++    float fT = fA01*fB0-fA00*fB1;
++    float fSqrDist;
++
++    if ( fS + fT <= fDet ){
++        if ( fS < 0.0f ){
++            if ( fT < 0.0f ){  // region 4
++                if ( fB0 < 0.0f ){
++                    fT = 0.0f;
++                    if ( -fB0 >= fA00 ){
++                        fS = 1.0f;
++                        fSqrDist = fA00+2.0f*fB0+fC;
++                    }else{
++                        fS = -fB0/fA00;
++                        fSqrDist = fB0*fS+fC;
++                    }
++                }else{
++                    fS = 0.0f;
++                    if ( fB1 >= 0.0f ){
++                        fT = 0.0f;
++                        fSqrDist = fC;
++                    }else if ( -fB1 >= fA11 ){
++                        fT = 1.0f;
++                        fSqrDist = fA11+2.0f*fB1+fC;
++                    }else{
++                        fT = -fB1/fA11;
++                        fSqrDist = fB1*fT+fC;
++                    }
++                }
++            }else{  // region 3
++                fS = 0.0f;
++                if ( fB1 >= 0.0f ){
++                    fT = 0.0f;
++                    fSqrDist = fC;
++                }else if ( -fB1 >= fA11 ){
++                    fT = 1;
++                    fSqrDist = fA11+2.0f*fB1+fC;
++                }else{
++                    fT = -fB1/fA11;
++                    fSqrDist = fB1*fT+fC;
++                }
++            }
++        }else if ( fT < 0.0f ){  // region 5
++            fT = 0.0f;
++            if ( fB0 >= 0.0f ){
++                fS = 0.0f;
++                fSqrDist = fC;
++            }else if ( -fB0 >= fA00 ){
++                fS = 1.0;
++                fSqrDist = fA00+2.0f*fB0+fC;
++            }else{
++                fS = -fB0/fA00;
++                fSqrDist = fB0*fS+fC;
++            }
++        }else{  // region 0
++            // minimum at interior point
++            float fInvDet = 1.0f/fDet;
++            fS *= fInvDet;
++            fT *= fInvDet;
++            fSqrDist = fS*(fA00*fS+fA01*fT+2.0f*fB0) +
++                fT*(fA01*fS+fA11*fT+2.0f*fB1)+fC;
++        }
++    }else{
++        float fTmp0, fTmp1, fNumer, fDenom;
++
++        if ( fS < 0.0f ){  // region 2
++            fTmp0 = fA01 + fB0;
++            fTmp1 = fA11 + fB1;
++            if ( fTmp1 > fTmp0 ){
++                fNumer = fTmp1 - fTmp0;
++                fDenom = fA00-2.0f*fA01+fA11;
++                if ( fNumer >= fDenom ){
++                    fS = 1.0f;
++                    fT = 0.0f;
++                    fSqrDist = fA00+2.0f*fB0+fC;
++                }else{
++                    fS = fNumer/fDenom;
++                    fT = 1.0f - fS;
++                    fSqrDist = fS*(fA00*fS+fA01*fT+2.0f*fB0) +
++                        fT*(fA01*fS+fA11*fT+2.0f*fB1)+fC;
++                }
++            }else{
++                fS = 0.0f;
++                if ( fTmp1 <= 0.0f ){
++                    fT = 1.0f;
++                    fSqrDist = fA11+2.0f*fB1+fC;
++                }else if ( fB1 >= 0.0f ){
++                    fT = 0.0f;
++                    fSqrDist = fC;
++                }else{
++                    fT = -fB1/fA11;
++                    fSqrDist = fB1*fT+fC;
++                }
++            }
++        }else if ( fT < 0.0 ){  // region 6
++            fTmp0 = fA01 + fB1;
++            fTmp1 = fA00 + fB0;
++            if ( fTmp1 > fTmp0 ){
++                fNumer = fTmp1 - fTmp0;
++                fDenom = fA00-2.0f*fA01+fA11;
++                if ( fNumer >= fDenom ){
++                    fT = 1.0f;
++                    fS = 0.0f;
++                    fSqrDist = fA11+2.0f*fB1+fC;
++                }else{
++                    fT = fNumer/fDenom;
++                    fS = 1.0f - fT;
++                    fSqrDist = fS*(fA00*fS+fA01*fT+2.0f*fB0) +
++                        fT*(fA01*fS+fA11*fT+2.0f*fB1)+fC;
++                }
++            }else{
++                fT = 0.0f;
++                if ( fTmp1 <= 0.0f ){
++                    fS = 1.0f;
++                    fSqrDist = fA00+2.0f*fB0+fC;
++                }else if ( fB0 >= 0.0f ){
++                    fS = 0.0f;
++                    fSqrDist = fC;
++                }else{
++                    fS = -fB0/fA00;
++                    fSqrDist = fB0*fS+fC;
++                }
++            }
++        }else{  // region 1
++            fNumer = fA11 + fB1 - fA01 - fB0;
++            if ( fNumer <= 0.0f ){
++                fS = 0.0f;
++                fT = 1.0f;
++                fSqrDist = fA11+2.0f*fB1+fC;
++            }else{
++                fDenom = fA00-2.0f*fA01+fA11;
++                if ( fNumer >= fDenom ){
++                    fS = 1.0f;
++                    fT = 0.0f;
++                    fSqrDist = fA00+2.0f*fB0+fC;
++                }else{
++                    fS = fNumer/fDenom;
++                    fT = 1.0f - fS;
++                    fSqrDist = fS*(fA00*fS+fA01*fT+2.0f*fB0) +
++                        fT*(fA01*fS+fA11*fT+2.0f*fB1)+fC;
++                }
++            }
++        }
++    }
++
++    return fabsf(fSqrDist);
++}
++
++IC bool TestSphereTri(const Fvector& sphereOrigin, float sphereRadius, 
++					  const Fvector& orig, const Fvector& e0,const Fvector& e1)
++{
++
++    float fRSqr = sphereRadius*sphereRadius;
++    Fvector kV0mC;
++	kV0mC.sub(orig, sphereOrigin);
++
++    // count the number of triangle vertices inside the sphere
++    int iInside = 0;
++
++    // test if v0 is inside the sphere
++    if ( kV0mC.square_magnitude() <= fRSqr )
++        iInside++;
++
++    // test if v1 is inside the sphere
++    Fvector kDiff;
++	kDiff.add(kV0mC, e0);
++    if ( kDiff.square_magnitude() <= fRSqr )
++        iInside++;
++
++    // test if v2 is inside the sphere
++    kDiff.add(kV0mC, e1);
++    if ( kDiff.square_magnitude() <= fRSqr )
++        iInside++;
++
++    // triangle does not traversely intersect sphere
++	if ( iInside == 3 ) return false;
++
++	// triangle transversely intersects sphere
++    if ( iInside > 0 ) return true;
++
++    // All vertices are outside the sphere, but the triangle might still
++    // intersect the sphere.  This is the case when the distance from the
++    // sphere center to the triangle is smaller than the radius.
++    float fSqrDist = MgcSqrDistance(sphereOrigin,orig,e0,e1);
++    return fSqrDist < fRSqr;
++}
++//---------------------------------------------------------------------------
++
++};
++
++#endif
+diff --git a/xr_3da/Collide/cl_moments.h b/xr_3da/Collide/cl_moments.h
+new file mode 100644
+index 0000000000..a51aba9dba
+--- /dev/null
++++ b/xr_3da/Collide/cl_moments.h
+@@ -0,0 +1,159 @@
++#ifndef MOMENTS_H
++#define MOMENTS_H
++
++#include "cl_defs.h"
++
++namespace RAPID {
++	struct moment
++	{
++		float     A;
++		Fvector   m;
++		Fmatrix33 s;
++	};
++	
++	struct accum
++	{
++		float     A;
++		Fvector   m;
++		Fmatrix33 s;
++	};
++	
++	IC void clear_accum(accum &a)
++	{
++		a.m.set(0,0,0);
++		a.s.m[0][0] = a.s.m[0][1] = a.s.m[0][2] = 0.0;
++		a.s.m[1][0] = a.s.m[1][1] = a.s.m[1][2] = 0.0;
++		a.s.m[2][0] = a.s.m[2][1] = a.s.m[2][2] = 0.0;
++		a.A = 0.0;
++	}
++	
++	IC void accum_moment(accum &a, moment &b)
++	{
++		a.m.x += b.m.x * b.A;
++		a.m.y += b.m.y * b.A;
++		a.m.z += b.m.z * b.A;
++		
++		a.s.m[0][0] += b.s.m[0][0];
++		a.s.m[0][1] += b.s.m[0][1];
++		a.s.m[0][2] += b.s.m[0][2];
++		a.s.m[1][0] += b.s.m[1][0];
++		a.s.m[1][1] += b.s.m[1][1];
++		a.s.m[1][2] += b.s.m[1][2];
++		a.s.m[2][0] += b.s.m[2][0];
++		a.s.m[2][1] += b.s.m[2][1];
++		a.s.m[2][2] += b.s.m[2][2];
++		
++		a.A += b.A;
++	}
++	
++	IC void mean_from_moment(Fvector& M, moment &m)
++	{
++		M.set(m.m);
++	}
++	
++	IC void mean_from_accum(Fvector& M, accum &a)
++	{
++		M.div(a.m, a.A);
++	}
++	
++	IC void covariance_from_accum(Fmatrix33& C, accum &a)
++	{
++		int i,j;
++		for(i=0; i<3; i++)
++			for(j=0; j<3; j++)
++				C.m[i][j] = a.s.m[i][j] - a.m[i]*a.m[j]/a.A;
++	}
++	
++	IC void compute_moment(moment &M, Fvector& p, Fvector& q, Fvector& r)
++	{
++		Fvector u, v, w;
++		
++		// compute the area of the triangle
++		u.sub(q,p);
++		v.sub(r,p);
++		w.crossproduct(u,v);
++		M.A = 0.5f * w.magnitude();
++		
++		if (M.A == 0.0f){
++			// This triangle has zero area.  The second order components
++			// would be eliminated with the usual formula, so, for the
++			// sake of robustness we use an alternative form.  These are the
++			// centroid and second-order components of the triangle's vertices.
++			
++			// centroid
++			M.m.x = (p.x + q.x + r.x) /3;
++			M.m.y = (p.y + q.y + r.y) /3;
++			M.m.z = (p.z + q.z + r.z) /3;
++			
++			// second-order components
++			M.s.m[0][0] = (p.x*p.x + q.x*q.x + r.x*r.x);
++			M.s.m[0][1] = (p.x*p.y + q.x*q.y + r.x*r.y);
++			M.s.m[0][2] = (p.x*p.z + q.x*q.z + r.x*r.z);
++			M.s.m[1][1] = (p.y*p.y + q.y*q.y + r.y*r.y);
++			M.s.m[1][2] = (p.y*p.z + q.y*q.z + r.y*r.z);
++			M.s.m[2][2] = (p.z*p.z + q.z*q.z + r.z*r.z);
++			M.s.m[2][1] = M.s.m[1][2];
++			M.s.m[1][0] = M.s.m[0][1];
++			M.s.m[2][0] = M.s.m[0][2];
++			
++			return;
++		}
++		
++		// get the centroid
++		M.m.x = (p.x + q.x + r.x)/3;
++		M.m.y = (p.y + q.y + r.y)/3;
++		M.m.z = (p.z + q.z + r.z)/3;
++		
++		// get the second order components -- note the weighting by the area
++		M.s.m[0][0] = M.A*(9*M.m[0]*M.m[0]+p[0]*p[0]+q[0]*q[0]+r[0]*r[0])/12;
++		M.s.m[0][1] = M.A*(9*M.m[0]*M.m[1]+p[0]*p[1]+q[0]*q[1]+r[0]*r[1])/12;
++		M.s.m[1][1] = M.A*(9*M.m[1]*M.m[1]+p[1]*p[1]+q[1]*q[1]+r[1]*r[1])/12;
++		M.s.m[0][2] = M.A*(9*M.m[0]*M.m[2]+p[0]*p[2]+q[0]*q[2]+r[0]*r[2])/12;
++		M.s.m[1][2] = M.A*(9*M.m[1]*M.m[2]+p[1]*p[2]+q[1]*q[2]+r[1]*r[2])/12;
++		M.s.m[2][2] = M.A*(9*M.m[2]*M.m[2]+p[2]*p[2]+q[2]*q[2]+r[2]*r[2])/12;
++		M.s.m[2][1] = M.s.m[1][2];
++		M.s.m[1][0] = M.s.m[0][1];
++		M.s.m[2][0] = M.s.m[0][2];
++	}
++	
++	IC void compute_moments(moment *M, tri *tris, int num_tris)
++	{
++		int i;
++		
++		// first collect all the moments, and obtain the area of the
++		// smallest nonzero area triangle.
++		
++		float Amin = 0.0f;
++		int zero = 0;
++		int nonzero = 0;
++		for(i=0; i<num_tris; i++){
++			compute_moment(M[i], 
++				*tris[i].verts[0], 
++				*tris[i].verts[1], 
++				*tris[i].verts[2]);
++
++			if (M[i].A == 0.0f){
++				zero = 1;
++			}else{
++				nonzero = 1;
++				if (Amin == 0.0f) Amin = M[i].A;
++				else if (M[i].A < Amin) Amin = M[i].A;
++			}
++		}
++		
++		if (zero){
++			// if there are any zero area triangles, go back and set their area
++			
++			// if ALL the triangles have zero area, then set the area thingy
++			// to some arbitrary value.
++			if (Amin == 0.0f) Amin = 1.0f;
++			
++			for(i=0; i<num_tris; i++){
++				if (M[i].A == 0.0f) M[i].A = Amin;
++			}
++		}
++	}
++	
++};
++
++#endif
+diff --git a/xr_3da/Collide/cl_overlap.cpp b/xr_3da/Collide/cl_overlap.cpp
+new file mode 100644
+index 0000000000..6d464b41cb
+--- /dev/null
++++ b/xr_3da/Collide/cl_overlap.cpp
+@@ -0,0 +1,323 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_RAPID.h"
++
++namespace RAPID {
++	IC float fmax(float a, float b, float c)
++	{
++		float t = a;
++		if (b > t) t = b;
++		if (c > t) t = c;
++		return t;
++	}
++	
++	IC float fmin(float a, float b, float c)
++	{
++		float t = a;
++		if (b < t) t = b;
++		if (c < t) t = c;
++		return t;
++	}
++	
++	
++	int project6(	Fvector& ax,
++		Fvector& p1, Fvector& p2, Fvector& p3,
++		Fvector& q1, Fvector& q2, Fvector& q3)
++	{
++		float P1 = ax.dotproduct(p1);
++		float P2 = ax.dotproduct(p2);
++		float P3 = ax.dotproduct(p3);
++		float Q1 = ax.dotproduct(q1);
++		float Q2 = ax.dotproduct(q2);
++		float Q3 = ax.dotproduct(q3);
++		
++		float mx1 = fmax(P1, P2, P3);
++		float mn1 = fmin(P1, P2, P3);
++		float mx2 = fmax(Q1, Q2, Q3);
++		float mn2 = fmin(Q1, Q2, Q3);
++		
++		if (mn1 > mx2) return 0;
++		if (mn2 > mx1) return 0;
++		return 1;
++	}
++	
++	
++	// very robust triangle intersection test
++	// uses no divisions
++	// works on coplanar triangles
++	
++	int XRCollide::tri_contact (Fvector* P, Fvector** Q)
++	{
++		
++		Fvector& _Q0 = *(Q[0]);
++		Fvector& _Q1 = *(Q[1]);
++		Fvector& _Q2 = *(Q[2]);
++		
++		/*
++		One triangle is (p1,p2,p3).  Other is (q1,q2,q3).
++		Edges are (e1,e2,e3) and (f1,f2,f3).
++		Normals are n1 and m1
++		Outwards are (g1,g2,g3) and (h1,h2,h3).
++		
++		  We assume that the triangle vertices are in the same coordinate system.
++		  
++			First thing we do is establish a new c.s. so that p1 is at (0,0,0).
++			
++		*/
++		
++		Fvector p1, p2, p3;
++		Fvector q1, q2, q3;
++		Fvector e1, e2, e3;
++		Fvector f1, f2, f3;
++		Fvector g1, g2, g3;
++		Fvector h1, h2, h3;
++		Fvector n1, m1;
++		Fvector z;
++		
++		Fvector ef11, ef12, ef13;
++		Fvector ef21, ef22, ef23;
++		Fvector ef31, ef32, ef33;
++		
++		z.set(0.f,0.f,0.f);
++		
++		p1.x = P[0].x - P[0].x;  p1.y = P[0].y - P[0].y;  p1.z = P[0].z - P[0].z;
++		p2.x = P[1].x - P[0].x;  p2.y = P[1].y - P[0].y;  p2.z = P[1].z - P[0].z;
++		p3.x = P[2].x - P[0].x;  p3.y = P[2].y - P[0].y;  p3.z = P[2].z - P[0].z;
++		
++		q1.x = _Q0.x - P[0].x;  q1.y = _Q0.y - P[0].y;  q1.z = _Q0.z - P[0].z;
++		q2.x = _Q1.x - P[0].x;  q2.y = _Q1.y - P[0].y;  q2.z = _Q1.z - P[0].z;
++		q3.x = _Q2.x - P[0].x;  q3.y = _Q2.y - P[0].y;  q3.z = _Q2.z - P[0].z;
++		
++		e1.x = p2.x - p1.x;  e1.y = p2.y - p1.y;  e1.z = p2.z - p1.z;
++		e2.x = p3.x - p2.x;  e2.y = p3.y - p2.y;  e2.z = p3.z - p2.z;
++		e3.x = p1.x - p3.x;  e3.y = p1.y - p3.y;  e3.z = p1.z - p3.z;
++		
++		f1.x = q2.x - q1.x;  f1.y = q2.y - q1.y;  f1.z = q2.z - q1.z;
++		f2.x = q3.x - q2.x;  f2.y = q3.y - q2.y;  f2.z = q3.z - q2.z;
++		f3.x = q1.x - q3.x;  f3.y = q1.y - q3.y;  f3.z = q1.z - q3.z;
++		
++		n1.crossproduct(e1, e2);
++		m1.crossproduct(f1, f2);
++		
++		g1.crossproduct(e1, n1);
++		g2.crossproduct(e2, n1);
++		g3.crossproduct(e3, n1);
++		h1.crossproduct(f1, m1);
++		h2.crossproduct(f2, m1);
++		h3.crossproduct(f3, m1);
++		
++		ef11.crossproduct(e1, f1);
++		ef12.crossproduct(e1, f2);
++		ef13.crossproduct(e1, f3);
++		ef21.crossproduct(e2, f1);
++		ef22.crossproduct(e2, f2);
++		ef23.crossproduct(e2, f3);
++		ef31.crossproduct(e3, f1);
++		ef32.crossproduct(e3, f2);
++		ef33.crossproduct(e3, f3);
++		
++		// now begin the series of tests
++		
++		if (!project6(n1, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(m1, p1, p2, p3, q1, q2, q3)) return 0;
++		
++		if (!project6(ef11, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef12, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef13, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef21, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef22, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef23, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef31, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef32, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(ef33, p1, p2, p3, q1, q2, q3)) return 0;
++		
++		if (!project6(g1, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(g2, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(g3, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(h1, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(h2, p1, p2, p3, q1, q2, q3)) return 0;
++		if (!project6(h3, p1, p2, p3, q1, q2, q3)) return 0;
++		
++		return 1;
++	}
++	
++	
++	
++	/*
++	int  obb_disjoint(float B[3][3], float T[3], float a[3], float b[3]);
++	  
++	This is a test between two boxes, box A and box B.  It is assumed that
++	the coordinate system is aligned and centered on box A.  The 3x3
++	matrix B specifies box B's orientation with respect to box A.
++	Specifically, the columns of B are the basis vectors (axis vectors) of
++	box B.  The center of box B is located at the vector T.  The
++	dimensions of box B are given in the array b.  The orientation and
++	placement of box A, in this coordinate system, are the identity matrix
++	and zero vector, respectively, so they need not be specified.  The
++	dimensions of box A are given in array a.
++		
++	This test operates in two modes, depending on how the library is
++	compiled.  It indicates whether the two boxes are overlapping, by
++	returning a boolean.
++	  
++	The second version of the routine will return a conservative bounds on
++	the distance between the polygon sets which the boxes enclose.  It is
++	used when RAPID is being used to estimate the distance between two
++	models.
++	
++	*/
++	  
++	  
++	int XRCollide::obb_disjoint(const Fmatrix33& B, const Fvector& T, const Fvector& a, const Fvector& b)
++	  {
++		  register float t, s;
++		  register int r;
++		  Fmatrix33 Bf;
++		  const float reps = 0.000001f;
++		  
++		  // Bf = fabs(B)
++		  Bf.m[0][0] = fabsf(B.m[0][0]) + reps;
++		  Bf.m[0][1] = fabsf(B.m[0][1]) + reps;
++		  Bf.m[0][2] = fabsf(B.m[0][2]) + reps;
++		  Bf.m[1][0] = fabsf(B.m[1][0]) + reps;
++		  Bf.m[1][1] = fabsf(B.m[1][1]) + reps;
++		  Bf.m[1][2] = fabsf(B.m[1][2]) + reps;
++		  Bf.m[2][0] = fabsf(B.m[2][0]) + reps;
++		  Bf.m[2][1] = fabsf(B.m[2][1]) + reps;
++		  Bf.m[2][2] = fabsf(B.m[2][2]) + reps;
++		  
++		  // if any of these tests are one-sided, then the polyhedra are disjoint
++		  r = 1;
++		  
++		  // A1 x A2 = A0
++		  t = fabsf(T.x);
++		  
++		  r &= (t <=
++			  (a.x + b.x * Bf.m[0][0] + b.y * Bf.m[0][1] + b.z * Bf.m[0][2]));
++		  if (!r) return 1;
++		  
++		  // B1 x B2 = B0
++		  s = T.x*B.m[0][0] + T.y*B.m[1][0] + T.z*B.m[2][0];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (b.x + a.x * Bf.m[0][0] + a.y * Bf.m[1][0] + a.z * Bf.m[2][0]));
++		  if (!r) return 2;
++		  
++		  // A2 x A0 = A1
++		  t = fabsf(T.y);
++		  
++		  r &= ( t <=
++			  (a.y + b.x * Bf.m[1][0] + b.y * Bf.m[1][1] + b.z * Bf.m[1][2]));
++		  if (!r) return 3;
++		  
++		  // A0 x A1 = A2
++		  t = fabsf(T.z);
++		  
++		  r &= ( t <=
++			  (a.z + b.x * Bf.m[2][0] + b.y * Bf.m[2][1] + b.z * Bf.m[2][2]));
++		  if (!r) return 4;
++		  
++		  // B2 x B0 = B1
++		  s = T.x*B.m[0][1] + T.y*B.m[1][1] + T.z*B.m[2][1];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (b.y + a.x * Bf.m[0][1] + a.y * Bf.m[1][1] + a.z * Bf.m[2][1]));
++		  if (!r) return 5;
++		  
++		  // B0 x B1 = B2
++		  s = T.x*B.m[0][2] + T.y*B.m[1][2] + T.z*B.m[2][2];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (b.z + a.x * Bf.m[0][2] + a.y * Bf.m[1][2] + a.z * Bf.m[2][2]));
++		  if (!r) return 6;
++		  
++		  // A0 x B0
++		  s = T.z * B.m[1][0] - T.y * B.m[2][0];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (a.y * Bf.m[2][0] + a.z * Bf.m[1][0] +
++			  b.y * Bf.m[0][2] + b.z * Bf.m[0][1]));
++		  if (!r) return 7;
++		  
++		  // A0 x B1
++		  s = T.z * B.m[1][1] - T.y * B.m[2][1];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (a.y * Bf.m[2][1] + a.z * Bf.m[1][1] +
++			  b.x * Bf.m[0][2] + b.z * Bf.m[0][0]));
++		  if (!r) return 8;
++		  
++		  // A0 x B2
++		  s = T.z * B.m[1][2] - T.y * B.m[2][2];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (a.y * Bf.m[2][2] + a.z * Bf.m[1][2] +
++			  b.x * Bf.m[0][1] + b.y * Bf.m[0][0]));
++		  if (!r) return 9;
++		  
++		  // A1 x B0
++		  s = T.x * B.m[2][0] - T.z * B.m[0][0];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (a.x * Bf.m[2][0] + a.z * Bf.m[0][0] +
++			  b.y * Bf.m[1][2] + b.z * Bf.m[1][1]));
++		  if (!r) return 10;
++		  
++		  // A1 x B1
++		  s = T.x * B.m[2][1] - T.z * B.m[0][1];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (a.x * Bf.m[2][1] + a.z * Bf.m[0][1] +
++			  b.x * Bf.m[1][2] + b.z * Bf.m[1][0]));
++		  if (!r) return 11;
++		  
++		  // A1 x B2
++		  s = T.x * B.m[2][2] - T.z * B.m[0][2];
++		  t = fabsf(s);
++		  
++		  r &= (t <=
++			  (a.x * Bf.m[2][2] + a.z * Bf.m[0][2] +
++			  b.x * Bf.m[1][1] + b.y * Bf.m[1][0]));
++		  if (!r) return 12;
++		  
++		  // A2 x B0
++		  s = T.y * B.m[0][0] - T.x * B.m[1][0];
++		  t = fabsf(s);
++		  
++		  r &= (t <=
++			  (a.x * Bf.m[1][0] + a.y * Bf.m[0][0] +
++			  b.y * Bf.m[2][2] + b.z * Bf.m[2][1]));
++		  if (!r) return 13;
++		  
++		  // A2 x B1
++		  s = T.y * B.m[0][1] - T.x * B.m[1][1];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (a.x * Bf.m[1][1] + a.y * Bf.m[0][1] +
++			  b.x * Bf.m[2][2] + b.z * Bf.m[2][0]));
++		  if (!r) return 14;
++		  
++		  // A2 x B2
++		  s = T.y * B.m[0][2] - T.x * B.m[1][2];
++		  t = fabsf(s);
++		  
++		  r &= ( t <=
++			  (a.x * Bf.m[1][2] + a.y * Bf.m[0][2] +
++			  b.x * Bf.m[2][1] + b.y * Bf.m[2][0]));
++		  if (!r) return 15;
++		  
++		  return 0;  // should equal 0
++	}
++
++
++};
+diff --git a/xr_3da/Collide/cl_raypick.cpp b/xr_3da/Collide/cl_raypick.cpp
+new file mode 100644
+index 0000000000..f56cc16148
+--- /dev/null
++++ b/xr_3da/Collide/cl_raypick.cpp
+@@ -0,0 +1,242 @@
++#include "stdafx.h"
++#pragma hdrstop
++
++#include "cl_RAPID.h"
++#include "cl_defs.h"
++#include "cl_intersect.h"
++
++#ifdef ENGINE_BUILD
++#define R_BEGIN Device.Statistic.clRAY.Begin()
++#define R_END Device.Statistic.clRAY.End()
++#else
++#define R_BEGIN
++#define R_END
++#endif
++
++
++namespace RAPID {
++	// add rapick info to list
++	void XRCollide::add_raypick(const raypick_info& rp_inf)
++	{
++		RayContact.push_back(rp_inf);
++		if (min_raypick_id>=0){
++			VERIFY(min_raypick_id<int(RayContact.size()));
++			if (RayContact[min_raypick_id].range>rp_inf.range) min_raypick_id = RayContact.size()-1;
++		}else{
++			min_raypick_id = RayContact.size()-1;
++		}
++	}
++	
++	//----------------------------------------------------------------------------
++	IC DWORD& IR(float &x) { return (DWORD&)x; }
++	IC BOOL TestAABB(const Fvector& bMax, const Fvector& rP, const Fvector& rD, Fvector& coord)
++	{
++    #ifdef M_BORLAND
++    	Fbox		BB;
++        BB.set		(-bMax.x,-bMax.y,-bMax.z,bMax.x,bMax.y,bMax.z);
++        return 		BB.Pick2(rP,rD,coord);
++    #else
++		BOOL		Inside = TRUE;
++		Fvector		MaxT,bMin;
++		MaxT.set	(-1.f,-1.f,-1.f);
++		bMin.set	(-bMax.x,-bMax.y,-bMax.z);
++
++		// Find candidate planes.
++		if(rP[0] < bMin[0]) {
++			Inside		= FALSE;
++			coord[0]	= bMin[0];
++			MaxT[0]		= (bMin[0] - rP[0]) / rD[0];	// Calculate T distances to candidate planes
++		} else if(rP[0] > bMax[0]) {
++			Inside		= FALSE;
++			coord[0]	= bMax[0];
++			MaxT[0]		= (bMax[0] - rP[0]) / rD[0];	// Calculate T distances to candidate planes
++		}
++		if(rP[1] < bMin[1]) {
++			Inside		= FALSE;
++			coord[1]	= bMin[1];
++			MaxT[1]		= (bMin[1] - rP[1]) / rD[1];	// Calculate T distances to candidate planes
++		} else if(rP[1] > bMax[1]) {
++			Inside		= FALSE;
++			coord[1]	= bMax[1];
++			MaxT[1]		= (bMax[1] - rP[1]) / rD[1];	// Calculate T distances to candidate planes
++		}
++		if(rP[2] < bMin[2]) {
++			Inside		= FALSE;
++			coord[2]	= bMin[2];
++			MaxT[2]		= (bMin[2] - rP[2]) / rD[2];	// Calculate T distances to candidate planes
++		} else if(rP[2] > bMax[2]) {
++			Inside		= FALSE;
++			coord[2]	= bMax[2];
++			MaxT[2]		= (bMax[2] - rP[2]) / rD[2];	// Calculate T distances to candidate planes
++		}
++
++		// Ray rP inside bounding box
++		if(Inside)		{ coord.set	(rP); return true; }
++
++		// Get largest of the maxT's for final choice of intersection
++		DWORD WhichPlane = 0;
++		if(MaxT[1] > MaxT[0])			WhichPlane = 1;
++		if(MaxT[2] > MaxT[WhichPlane])	WhichPlane = 2;
++
++		// Check final candidate actually inside box
++		if(IR(MaxT[WhichPlane])&0x80000000) return false;
++
++		switch (WhichPlane) {
++		case 0:
++			// 1 & 2
++			coord[1] = rP[1] + MaxT[0] * rD[1];				// 1 1 0 1
++			if(fabsf(coord[1]) > bMax[1])	return false;
++			coord[2] = rP[2] + MaxT[0] * rD[2];				// 2 2 0 2
++			if(fabsf(coord[2]) > bMax[2])	return false;
++			return true;
++		case 1:
++			// 0 & 2
++			coord[0] = rP[0] + MaxT[1] * rD[0];				// 0 0 1 0
++			if(fabsf(coord[0]) > bMax[0])	return false;
++			coord[2] = rP[2] + MaxT[1] * rD[2];				// 2 2 1 2
++			if(fabsf(coord[2]) > bMax[2])	return false;
++			return true;
++		case 2:
++			// 0 & 1
++			coord[0] = rP[0] + MaxT[2] * rD[0];				// 0 0 2 0
++			if(fabsf(coord[0]) > bMax[0])	return false;
++			coord[1] = rP[1] + MaxT[2] * rD[1];				// 1 1 2 1
++			if(fabsf(coord[1]) > bMax[1])	return false;
++			return true;
++		default:
++			NODEFAULT;
++			#ifdef DEBUG
++			return false;
++			#endif
++		}
++	#endif
++	}
++
++	void XRCollide::raypick_fast		(const box *B, const Fvector& rC, const Fvector& rD)
++	{
++		if ((ray_flags&RAY_ONLYFIRST) && (RayContact.size()>1)) return;
++//		if (!B) return;
++
++		// 1. XForm ray from parent to local space
++		Fvector C,D,P;
++		B->pR.MTxV		(D,rD);
++		P.sub			(rC,B->pT);
++		B->pR.MTxV		(C,P);
++		
++		// 2. Actual ray/aabb test
++		if (TestAABB(B->d,C,D,P)) 
++		{
++			if (P.distance_to_sqr(C)<rmodel_range_sq)
++			{
++				if (B->leaf())
++				{
++					// 3. Test triangle(s)
++					for(int i=0; i<B->num_tris; i++)
++					{
++						raypick_info	rp_inf;
++						rp_inf.id		= B->tri_index[i];
++						rp_inf.range	= 0;
++						tri&			T = model1->tris[rp_inf.id];
++						if (TestRayTri(rmodel_C,rmodel_D, T.verts, rp_inf.u, rp_inf.v, rp_inf.range, ray_flags&RAY_CULL))
++						{
++							if (rp_inf.range>0) {
++								if (rmodel_L2W) {
++									rmodel_L2W->transform_tiny(rp_inf.p[0], *T.verts[0]);
++									rmodel_L2W->transform_tiny(rp_inf.p[1], *T.verts[1]);
++									rmodel_L2W->transform_tiny(rp_inf.p[2], *T.verts[2]);
++								} else {
++									rp_inf.p[0].set(*T.verts[0]);
++									rp_inf.p[1].set(*T.verts[1]);
++									rp_inf.p[2].set(*T.verts[2]);
++								}
++								add_raypick	(rp_inf);
++							}
++						}
++					}
++				} else {
++					// 4. Traverse chields
++					raypick_fast(B->P,C,D);
++					raypick_fast(B->N,C,D);
++				}
++			}
++		}
++	}
++	void XRCollide::raypick_fast_nearest(const box *B, const Fvector& rC, const Fvector& rD)
++	{
++		// 1. XForm ray from parent to local space
++		Fvector C,D,P;
++		B->pR.MTxV		(D,rD);
++		P.sub			(rC,B->pT);
++		B->pR.MTxV		(C,P);
++		
++		// 2. Actual ray/aabb test
++		if (TestAABB(B->d,C,D,P)) 
++		{
++			if (P.distance_to_sqr(C)<rmodel_range_sq)
++			{
++				if (B->leaf())
++				{
++					// 3. Test triangle(s)
++					for(int i=0; i<B->num_tris; i++){
++						raypick_info	rp_inf;
++						rp_inf.id		= B->tri_index[i];
++						rp_inf.range	= 0;
++						tri&			T = model1->tris[rp_inf.id];
++						if (TestRayTri(rmodel_C,rmodel_D, T.verts, rp_inf.u, rp_inf.v, rp_inf.range, ray_flags&RAY_CULL))
++						{
++							if (rp_inf.range>0) {
++								if (rmodel_L2W) {
++									rmodel_L2W->transform_tiny(rp_inf.p[0], *T.verts[0]);
++									rmodel_L2W->transform_tiny(rp_inf.p[1], *T.verts[1]);
++									rmodel_L2W->transform_tiny(rp_inf.p[2], *T.verts[2]);
++								} else {
++									rp_inf.p[0].set(*T.verts[0]);
++									rp_inf.p[1].set(*T.verts[1]);
++									rp_inf.p[2].set(*T.verts[2]);
++								}
++								if (rp_inf.range<rmodel_range)
++								{
++									min_raypick_id	= RayContact.size();
++									rmodel_range	= rp_inf.range;
++									rmodel_range_sq	= rp_inf.range*rp_inf.range;
++								}
++								RayContact.push_back(rp_inf);
++							}
++						}
++					}
++				} else {
++					// 4. Traverse chields
++					raypick_fast_nearest(B->P,C,D);
++					raypick_fast_nearest(B->N,C,D);
++				}
++			}
++		}
++	}
++	
++	void XRCollide::RayPick( const Fmatrix* parent, const Model *o1, const Fvector& C, const Fvector& D, float max_range)
++	{
++		R_BEGIN;
++		if (parent) {
++			Fmatrix					rXForm;
++			rXForm.invert			(*parent);		// create W2L xform
++			rXForm.transform_dir	(rmodel_D,D);	// convert ray W2L
++			rXForm.transform_tiny	(rmodel_C,C);
++		} else {
++			rmodel_D.set			(D);
++			rmodel_C.set			(C);
++		}
++		rmodel_range			= max_range;
++		rmodel_range_sq			= max_range*max_range;
++		rmodel_L2W				= (Fmatrix*)parent;
++		
++		// reset the report fields
++		min_raypick_id			= -1;
++		model1					= o1;
++		RayContact.clear		();
++		
++		// make the call
++		if (ray_flags&RAY_ONLYNEAREST)	raypick_fast_nearest(o1->b, rmodel_C, rmodel_D);
++		else							raypick_fast(o1->b, rmodel_C, rmodel_D);
++		R_END;
++	}
++}
+diff --git a/xr_3da/DebugKernel.cpp b/xr_3da/DebugKernel.cpp
+index 086b5f2858..6c2809b8a1 100644
+--- a/xr_3da/DebugKernel.cpp
++++ b/xr_3da/DebugKernel.cpp
+@@ -126,8 +126,7 @@ int __cdecl _out_of_memory(unsigned size)
+ //------------------------------------------------------------------------------------------------------------------------
+ typedef int (__cdecl * _PNH)( size_t );
+ 
+-_CRTIMP int		__cdecl _set_new_mode( int );
+-_CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the VC6 CRT)
+ 
+ BOOL	CDebugKernel::Start()
+ {
+diff --git a/xr_3da/DetailManager.cpp b/xr_3da/DetailManager.cpp
+index f40d6f77ee..31e6d32d95 100644
+--- a/xr_3da/DetailManager.cpp
++++ b/xr_3da/DetailManager.cpp
+@@ -5,6 +5,9 @@
+ #include "stdafx.h"
+ #include "DetailManager.h"
+ 
++// xrb: console variable rs_detail_density; its definition was in the lost detail-object code
++float	psDetailDensity	= 0.15f;
++
+ //////////////////////////////////////////////////////////////////////
+ // Construction/Destruction
+ //////////////////////////////////////////////////////////////////////
+diff --git a/xr_3da/DetailManager.h b/xr_3da/DetailManager.h
+index 8c31092dd7..14fab2b4ac 100644
+--- a/xr_3da/DetailManager.h
++++ b/xr_3da/DetailManager.h
+@@ -9,12 +9,19 @@
+ #pragma once
+ #endif // _MSC_VER > 1000
+ 
++// xrb: at build 1098 the archive holds only this empty class (DetailManager_*.cpp, DetailModel.*
++// are empty files: the detail-object code of January 2002 was lost). The renderer calls Load,
++// Unload and Render; the museum host draws no grass, so they do nothing.
+ class CDetailManager  
+ {
+ public:
+ 	CDetailManager();
+ 	virtual ~CDetailManager();
+ 
++	void	Load	()					{}
++	void	Unload	()					{}
++	void	Render	(Fvector& /*EYE*/)	{}
++
+ };
+ 
+ #endif // !defined(AFX_DETAILMANAGER_H__2C7B9CBD_4751_4D3E_8020_4792B800E4E2__INCLUDED_)
+diff --git a/xr_3da/Occluder.cpp b/xr_3da/Occluder.cpp
+index d30ad4ce59..39007d5e54 100644
+--- a/xr_3da/Occluder.cpp
++++ b/xr_3da/Occluder.cpp
+@@ -16,6 +16,7 @@
+ // Construction/Destruction
+ //////////////////////////////////////////////////////////////////////
+ const DWORD				 XR_MAX_PORTAL_VERTS	= 6;
++#pragma pack(push,1)	// xrb: 78 bytes in the levels of build 1114 (VC6 kept svector unaligned)
+ struct b_occluder
+ {
+ 	WORD				sector;				
+@@ -27,6 +28,7 @@ struct b_portal
+ 	WORD				sector_back;
+ 	svector<Fvector,XR_MAX_PORTAL_VERTS>	vertices;
+ };
++#pragma pack(pop)
+ //////////////////////////////////////////////////////////////////////
+ 
+ void COccluderSystem::Load(CStream *fs)
+diff --git a/xr_3da/ShadowController.h b/xr_3da/ShadowController.h
+new file mode 100644
+index 0000000000..aa6dd667a7
+--- /dev/null
++++ b/xr_3da/ShadowController.h
+@@ -0,0 +1,24 @@
++// ShadowController.h: interface for the CShadowController class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
++#define AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_
++#pragma once
++
++class FShadowForm;
++
++class CShadowController
++{
++	vector<FShadowForm*>	Shadows;
++	vector<Fmatrix*>		Transforms;
++	int						hSVTexture;
++public:
++	void				Add(FShadowForm* pForm, Fmatrix *mWorld);
++	void				Render(void);
++
++	CShadowController	();
++	~CShadowController	();
++};
++
++#endif // !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
+diff --git a/xr_3da/XR_3DA.dsp b/xr_3da/XR_3DA.dsp
+index 956d9dd7b6..eaba85a7bb 100644
+--- a/xr_3da/XR_3DA.dsp
++++ b/xr_3da/XR_3DA.dsp
+@@ -1089,51 +1089,55 @@ SOURCE=.\xrSyncronize.h
+ # PROP Default_Filter ""
+ # Begin Source File
+ 
+-SOURCE=.\cl_bboxcollide.cpp
++SOURCE=.\Collide\cl_bboxcollide.cpp
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_build.cpp
++SOURCE=.\Collide\cl_build.cpp
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_collector.cpp
++SOURCE=.\Collide\cl_collector.cpp
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_collector.h
++SOURCE=.\Collide\cl_collector.h
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_collide.cpp
++SOURCE=.\Collide\cl_collide.cpp
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_defs.h
++SOURCE=.\Collide\cl_defs.h
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_intersect.h
++SOURCE=.\Collide\cl_intersect.cpp
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_moments.h
++SOURCE=.\Collide\cl_intersect.h
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_overlap.cpp
++SOURCE=.\Collide\cl_moments.h
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_RAPID.cpp
++SOURCE=.\Collide\cl_overlap.cpp
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_RAPID.h
++SOURCE=.\Collide\cl_RAPID.cpp
+ # End Source File
+ # Begin Source File
+ 
+-SOURCE=.\cl_raypick.cpp
++SOURCE=.\Collide\cl_RAPID.h
++# End Source File
++# Begin Source File
++
++SOURCE=.\Collide\cl_raypick.cpp
+ # End Source File
+ # End Group
+ # Begin Group "LTX"
+diff --git a/xr_3da/_sphere.h b/xr_3da/_sphere.h
+index 56f919b089..3ccaf37e3b 100644
+--- a/xr_3da/_sphere.h
++++ b/xr_3da/_sphere.h
+@@ -106,8 +106,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -242,7 +242,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -260,13 +260,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -278,13 +278,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -294,7 +294,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xr_3da/iq.h b/xr_3da/iq.h
+new file mode 100644
+index 0000000000..962f306fc8
+--- /dev/null
++++ b/xr_3da/iq.h
+@@ -0,0 +1,38 @@
++#ifndef _BRAIN_H
++#define _BRAIN_H
++namespace IQ {
++
++// Target class
++enum TCLASS
++{
++	TCLASS_Primary	=0,
++	TCLASS_Secondary=1,
++	TCLASS_Optional	=2
++};
++
++// Main interface (note <*> means 'controlled' )
++struct IQ_Brain 
++{
++	float		EyeFOV;			// <*> field-of-view
++	float		EyeRange;		// <*> smaller - better performance
++
++	Object*		Target;			// <*> selected target or NULL (default)
++	Vector		TargetPoint;	// <*> for directed movements
++	int			TargetGroup;	// group of target
++	float		TargetCost;		// distance to target (only if target valid)
++
++	int			NaviMode;		// <*> Navigation mode
++	float		NaviPrediction;	// <*> 0..1  - coeff. of prediction of target movement
++	float		NaviSpeed;		// <*> speed of movement
++	float		NaviJumpPower;
++	Vector		NaviDir;		// <*> direction of model. Only in NAVI_STAY mode
++
++	float		AuralPerception;// <*> 0..1  - coeff. of aural perception
++
++	// Subclasses
++	IQ_Timer	Timers	[6];
++	IQ_Visible	Visible	[4];	// 4 groups max (primary,secondary,optional)
++};
++
++};
++#endif
+\ No newline at end of file
+diff --git a/xr_3da/occluder.h b/xr_3da/occluder.h
+new file mode 100644
+index 0000000000..3d9c9c38b8
+--- /dev/null
++++ b/xr_3da/occluder.h
+@@ -0,0 +1,60 @@
++// Occluder.h: interface for the COccluderSystem class.
++//
++// xrb: this header is missing from the VSS archive at build 1114 (the only surviving copy is an
++// older one with another interface). Reconstructed from Occluder.cpp of the same date and from its
++// callers (Portal.cpp, FStaticRender_SceneGraph.cpp); the implementation is the original one.
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_)
++#define AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_
++#pragma once
++
++#include "frustum.h"
++
++class ENGINE_API FBasicVisual;
++class ENGINE_API CStream;
++
++// frustum test masks: [0] = view frustum of the sector, [1..7] = selected occluders
++struct CVisiCache
++{
++	BYTE			cache[8];
++};
++
++struct SOccluder
++{
++	DWORD			id;
++	float			area;
++	CFrustum		F;
++	IC bool operator < (const SOccluder& O) const { return area > O.area; }	// largest first
++};
++
++// 17 May 2002: vertices in place and a bounding sphere for the early-out. Load() resizes the list and then appends,
++// so the first half stays empty: zero it
++struct SOccluderDef
++{
++	svector<Fvector,8>	verts;
++	Fsphere				sphere;
++	SOccluderDef()		{ sphere.P.set(0,0,0); sphere.R = 0; }
++};
++
++class ENGINE_API COccluderSystem
++{
++private:
++	CFrustum*					baseF;
++	vector<SOccluderDef>		occluders;
++	vector<CFrustum>			selected;
++public:
++	void		Load			(CStream* fs);
++	void		Select			(CFrustum& F);
++	IC void		InitCache		(CVisiCache& T)
++	{
++		T.cache[0]	= baseF->getMask();
++		for (DWORD i=0; i<7; i++)	T.cache[i+1] = (i<selected.size())?selected[i].getMask():0;
++	}
++	EFC_Visible	visibleVisual	(CVisiCache& T, FBasicVisual* pVisual);
++	EFC_Visible	visibleSphere	(CVisiCache& T, Fvector &C, float r);
++	EFC_Visible	visibleSphereNC	(Fvector &C, float r);
++	sPoly*		clipPortal		(sPoly& S, sPoly& D);
++};
++
++#endif // !defined(AFX_OCCLUDER_H__DE651E37_23E6_4DBD_9B57_45586359DA4A__INCLUDED_)
+diff --git a/xr_3da/pure.h b/xr_3da/pure.h
+index a8f496ad9c..b6ed8afcc8 100644
+--- a/xr_3da/pure.h
++++ b/xr_3da/pure.h
+@@ -32,7 +32,7 @@ struct _REG_INFO {
+ 
+ ENGINE_API extern int	__cdecl	_REG_Compare(const void *, const void *);
+ 
+-template <class ENGINE_API T> class ENGINE_API CRegistrator		// the registrator itself
++template <class T> class ENGINE_API CRegistrator		// the registrator itself
+ {
+ 	friend ENGINE_API int	__cdecl	_REG_Compare(const void *, const void *);
+ public:
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index 556573b9e2..54efa9d881 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -81,7 +81,7 @@
+ 
+ #ifndef DEBUG
+ #pragma inline_depth	( 254 )
+-#pragma inline_recursion( on )
++#pragma inline_recursion( off )	// xrb: VC6 stopped earlier; a current compiler expands FixedMap.h 16 levels deep for many minutes
+ #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+ #define inline			__forceinline
+ #define _inline			__forceinline
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 444e492d5b..e5065193ba 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -52,6 +52,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xr_func.cpp b/xr_3da/xr_func.cpp
+new file mode 100644
+index 0000000000..8daf27532b
+--- /dev/null
++++ b/xr_3da/xr_func.cpp
+@@ -0,0 +1,69 @@
++#include "stdafx.h"
++#include "xr_func.h"
++
++//----------------------------------------------------------------------
++// Function	:
++// Purpose	:
++//----------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest)
++{
++	strcpy						(dest, name);
++    char						*sTmpName = dest;
++
++    // Find the extension
++    while((sTmpName[0] != '.') && sTmpName[0] )	sTmpName ++;
++    strcpy						(sTmpName, ext);
++	return						dest;
++}
++
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name )
++{
++	strcpy						( name, full );
++	char *ext					= name;
++    // Find the extension
++    while((*ext != '.') && *ext )	ext++;
++	*ext						= 0;
++	return						name;
++}
++/*
++LPSTR							_GetFileExt				( LPCSTR name, LPSTR ext )
++{
++	char *temp;
++	ext[0]						= 0;
++    if (temp = _tcsrchr(name, _T('.'))) strcpy			( ext, temp );
++	return						temp;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta()
++// Purpose	:	Returns angle between vectors (gradus)
++// Note		:	vectors must be normalized
++//----------------------------------------------------------------------
++float   						_GetTheta( Fvector* vector1, Fvector* vector2 )
++{
++	float   					angle					= 0;
++	float   					vector_dest				= VECTOR_RANGE(vector1, vector2);
++
++//	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++
++	return angle;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta2()
++// Purpose	:	Returns angle between vectors (gradus)
++//----------------------------------------------------------------------
++float   						_GetThetaCos( Fvector* v1, Fvector* v2 )
++{
++	float   					angle					= 0;
++	float   					cosa					= 0;
++
++	cosa	=	v1->dotproduct(*v2)/			//(v1->x*v2->x + v1->y*v2->y + v1->z*v2->z) /
++				(v1->magnitude() * v2->magnitude());		//D3DVAL(sqrt((SQR(v1->x) + SQR(v1->y) + SQR(v1->z))*(SQR(v2->x) + SQR(v2->y) + SQR(v2->z))));
++
++	angle						= -cosa;
++
++	return angle;
++}
++*/
+diff --git a/xr_3da/xr_func.h b/xr_3da/xr_func.h
+new file mode 100644
+index 0000000000..8a226884c2
+--- /dev/null
++++ b/xr_3da/xr_func.h
+@@ -0,0 +1,29 @@
++#ifndef __XR_FUNC_H__
++#define __XR_FUNC_H__
++
++// xrb: xr_3da/xr_func.h is missing from the VSS archive at build 1098. Reconstructed from the shared
++// copy of the same date (Editor/Edit/xr_func.h: strconcat, strext), the signatures of the surviving
++// xr_func.cpp (const names)
++// (body as in the later engine's angle_normalize: angle into [0, 2*PI)).
++
++//-----------------------------------------------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest );
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name );
++
++// dest = S1+S2
++IC char*						strconcat				( char* dest, const char* S1, const char* S2)
++{	return strcat(strcpy(dest,S1),S2); }
++
++// dest = S1+S2+S3
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3)
++{	return strcat(strcat(strcpy(dest,S1),S2),S3); }
++
++// dest = S1+S2+S3+S4
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3, const char* S4)
++{	return strcat(strcat(strcat(strcpy(dest,S1),S2),S3),S4); }
++
++// return pointer to ".ext"
++IC char*						strext					( const char* S )
++{	return strchr(const_cast<char*> (S),'.'); }
++
++#endif //__XR_FUNC_H__
+diff --git a/xr_3da/xr_mac.h b/xr_3da/xr_mac.h
+new file mode 100644
+index 0000000000..3f3474a6d5
+--- /dev/null
++++ b/xr_3da/xr_mac.h
+@@ -0,0 +1,8 @@
++#ifndef __XR_MAC_H__
++#define __XR_MAC_H__
++
++//макросы
++
++// MACROS
++
++#endif //__XR_MAC_H__
