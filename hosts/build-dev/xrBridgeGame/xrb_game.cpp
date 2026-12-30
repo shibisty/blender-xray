@@ -142,9 +142,13 @@ void CXrbLevel::load(LPCSTR name)
 
 	m_viewer	= new CXrbViewer();
 	SetEntity	(m_viewer);
-	Render.level_Load			();
-	Device.seqDevDestroy.Add	(&Render);
-	Device.seqDevCreate.Add		(&Render);
+#if XRB_DATE >= 20020726			// вместе с уровнем — цель постобработки, тени и лампы
+	XRB_RENDER.OnDeviceCreate	();
+#else
+	XRB_RENDER.level_Load			();
+#endif
+	Device.seqDevDestroy.Add	(&XRB_RENDER);
+	Device.seqDevCreate.Add		(&XRB_RENDER);
 	pApp->LoadEnd				();
 
 	bReady						= true;
@@ -171,32 +175,36 @@ void CXrbLevel::OnRender()
 	bool post = g_xrb && g_xrb->post_begin();
 	Environment.RenderFirst		();
 #if XRB_DATE >= 20020605			// заслонители HOM загружены от чужого уровня: они скрыли бы сцену Blender
-	CDB::MODEL* hom = Render.HOM.m_pModel;
-	if (m_stage) Render.HOM.m_pModel = 0;
+	CDB::MODEL* hom = XRB_RENDER.HOM.m_pModel;
+	if (m_stage) XRB_RENDER.HOM.m_pModel = 0;
 #endif
-	Render.Calculate			();
+	XRB_RENDER.Calculate			();
 	if (g_xrb) g_xrb->add_scene	();
 	// CRender::Render выводит модели только вместе со статикой приоритета 1: на пустой подставке её нет, и модели
 	// остались бы в очереди. Рисуем их сами — той же функцией движка.
-	Render.flush_Models			();
-	Render.Lights.BeginStatic	();
+#if XRB_DATE >= 20020726
+	XRB_RENDER.flush				();
+#else
+	XRB_RENDER.flush_Models			();
+	XRB_RENDER.Lights.BeginStatic	();
+#endif
 #if XRB_DATE >= 20020519			// небо и солнце выводит сам CRender::Render — поверх уже нарисованных моделей: прячем их от него
 	FBasicVisual* sky = Environment.pSkydome; Environment.pSkydome = 0;
 	auto suns = Environment.Suns; Environment.Suns.clear();
 #if XRB_DATE >= 20020527			// на подставке — трава чужого уровня: без потока данных менеджер её не рисует
-	CStream* grass = Render.Details.dtFS;
-	if (m_stage) Render.Details.dtFS = 0;
-	Render.Render				();
-	Render.Details.dtFS = grass;
+	CStream* grass = XRB_RENDER.Details.dtFS;
+	if (m_stage) XRB_RENDER.Details.dtFS = 0;
+	XRB_RENDER.Render				();
+	XRB_RENDER.Details.dtFS = grass;
 #else
-	Render.Render				();
+	XRB_RENDER.Render				();
 #endif
 	Environment.pSkydome = sky; Environment.Suns = suns;
 #else
-	Render.Render				();
+	XRB_RENDER.Render				();
 #endif
 #if XRB_DATE >= 20020605
-	Render.HOM.m_pModel = hom;
+	XRB_RENDER.HOM.m_pModel = hom;
 #endif
 	if (post) g_xrb->post_end	();
 	Environment.RenderLast		();

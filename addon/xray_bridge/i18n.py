@@ -392,21 +392,21 @@ T = {
     "Development builds": (
         "Билды разработки", "Білди розробки", "Entwicklungsbuilds", "Builds de développement", "Builds de desarrollo",
         "開発ビルド", "开发版"),
-    "Folder with the hosts of the 2002 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109) made by build.bat -Exhibit <build>. "
+    "Folder with the hosts of the 2002 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121) made by build.bat -Exhibit <build>. "
     "Empty: next to the SoC host": (
-        "Папка с хостами билдов 2002 года (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109) из build.bat -Exhibit <билд>. "
+        "Папка с хостами билдов 2002 года (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121) из build.bat -Exhibit <билд>. "
         "Пусто — рядом с хостом ТЧ",
-        "Папка з хостами білдів 2002 року (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109) з build.bat -Exhibit <білд>. "
+        "Папка з хостами білдів 2002 року (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121) з build.bat -Exhibit <білд>. "
         "Порожньо — поруч з хостом ТЧ",
-        "Ordner mit den Hosts der Builds von 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109) aus build.bat -Exhibit <Build>. "
+        "Ordner mit den Hosts der Builds von 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121) aus build.bat -Exhibit <Build>. "
         "Leer: neben dem SoC-Host",
-        "Dossier des hôtes des builds de 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109) produits par build.bat -Exhibit <build>. "
+        "Dossier des hôtes des builds de 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121) produits par build.bat -Exhibit <build>. "
         "Vide : à côté de l'hôte SoC",
-        "Carpeta con los hosts de los builds de 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109) creados por "
+        "Carpeta con los hosts de los builds de 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121) creados por "
         "build.bat -Exhibit <build>. Vacío: junto al host de SoC",
-        "build.bat -Exhibit <ビルド> が作る2002年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109）のホストのフォルダー。"
+        "build.bat -Exhibit <ビルド> が作る2002年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121）のホストのフォルダー。"
         "空なら SoC ホストの隣",
-        "build.bat -Exhibit <版本> 生成的 2002 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109）宿主所在的文件夹。"
+        "build.bat -Exhibit <版本> 生成的 2002 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121）宿主所在的文件夹。"
         "留空：SoC 宿主旁边"),
     "Post-process: blur": (
         "Постобработка: размытие", "Постобробка: розмиття", "Nachbearbeitung: Unschärfe", "Post-traitement : flou",
@@ -1111,10 +1111,11 @@ _MONTHS = {2: ("February", "февраля", "лютого", "Februar", "févrie
            3: ("March", "марта", "березня", "März", "mars", "marzo"),
            4: ("April", "апреля", "квітня", "April", "avril", "abril"),
            5: ("May", "мая", "травня", "Mai", "mai", "mayo"),
-           6: ("June", "июня", "червня", "Juni", "juin", "junio")}
+           6: ("June", "июня", "червня", "Juni", "juin", "junio"),
+           7: ("July", "июля", "липня", "Juli", "juillet", "julio")}
 for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, False, 7, 3), (1105, False, 10, 4),
                              (1125, False, 30, 4), (1114, True, 19, 5), (1096, True, 1, 6),
-                             (1109, False, 14, 6)):
+                             (1109, False, 14, 6), (1121, False, 26, 7)):
     _en, _ru, _uk, _de, _fr, _es = _MONTHS[_m]
     if _official:
         T["Build %d (2002)" % _n] = (

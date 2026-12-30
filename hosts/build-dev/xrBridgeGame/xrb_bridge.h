@@ -44,6 +44,7 @@ private:
 	struct { bool active, drawn, gamma, linear; int id; DWORD w, h, target, t0; }	m_frame;
 
 	IDirect3DSurface8	*m_rt, *m_ds, *m_sys;
+	IDirect3DSurface8	*m_base_rt = 0, *m_base_ds = 0;		// цель движка, пока вместо неё стоит наша
 	DWORD				m_rt_w, m_rt_h;
 	bool				m_post_ready;		// CRenderTarget движка создан под текущую цель моста
 

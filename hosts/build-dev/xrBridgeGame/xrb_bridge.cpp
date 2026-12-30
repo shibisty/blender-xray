@@ -120,6 +120,11 @@ void CXrbBridge::OnFrame()
 		if (m_rt)
 		{
 			CHK_DX(HW.pDevice->SetRenderTarget(m_rt, m_ds));
+#if XRB_DATE >= 20020726			// CRender::Render сам ставит «основную» цель в начале и в конце кадра
+			if (!m_base_rt) { m_base_rt = HW.pBaseRT; m_base_ds = HW.pBaseZB; }
+			HW.pBaseRT = m_rt; HW.pBaseZB = m_ds;
+			Device.Shader.cache.pRT = m_rt; Device.Shader.cache.pZB = m_ds;
+#endif
 			// движок чистит только глубину: кадр закрывает небо. Купол 1097 ниже горизонта кончается — там цвет тумана
 			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
 			Device.dwWidth = m_rt_w; Device.dwHeight = m_rt_h;
@@ -202,6 +207,9 @@ bool CXrbBridge::load_level(LPCSTR name)
 	unload_level();
 	g_xrb_level = new CXrbLevel();
 	g_xrb_level->load(name);
+#if XRB_DATE >= 20020726			// цель постобработки создана под размер окна, а нужна под кадр
+	m_post_ready = true; post_free();
+#endif
 	level_textures(true);
 	++m_loads;
 	lights_rebuild();
@@ -220,7 +228,7 @@ void CXrbBridge::unload_level()
 #endif
 	delete L;
 	// модели движок тоже помнит по имени, а небо ($Sky) у каждого уровня своё: следующий получил бы небо этого
-	Render.Models.OnDeviceDestroy();
+	XRB_RENDER.Models.OnDeviceDestroy();
 	shaders_forget();
 	level_textures(false);
 	pCreator = 0;
@@ -352,7 +360,7 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 	F.write_chunk	(OGF_INDICES, (void*)i, ni);
 
 	CStream S(F.pointer(), F.size());
-	Fvisual* V = (Fvisual*)Render.Models.Instance_Create(MT_NORMAL);
+	Fvisual* V = (Fvisual*)XRB_RENDER.Models.Instance_Create(MT_NORMAL);
 	V->Load(0, &S, 0);
 	return V;
 }
@@ -405,20 +413,26 @@ void CXrbBridge::clear()
 
 void CXrbBridge::add_scene()
 {
+#if XRB_DATE >= 20020726			// список выбранных ламп CRender::Calculate собирает заново в каждом кадре
+	for (int k = 0; k < m_light_count; ++k) XRB_RENDER.L_DB.Selected.push_back(int(XRB_RENDER.L_DB.Lights.size()) - 1 - k);
+	XRB_RENDER.set_Nearer(FALSE);
+#endif
 	for (objects_t::iterator i = m_objects.begin(); i != m_objects.end(); ++i)
 	{
 		xrb_object* O = i->second;
 		// у 1097 и 1102 цвет вершин — свечение материала, уровень освещённости прибавился бы к нему
-		Render.set_LightLevel(O->lit ? 0 : m_ambient);
-		Render.set_Transform(&O->xform);
+		XRB_RENDER.set_LightLevel(O->lit ? 0 : m_ambient);
+		XRB_RENDER.set_Transform(&O->xform);
 		for (size_t k = 0; k < O->parts.size(); ++k)
 		{
 			Fvisual* V = O->parts[k].V;
 			Fvector C; O->xform.transform_tiny(C, V->bv_Position);
-#if XRB_DATE >= 20020605
-			if (Render.ViewBase.testSphere_dirty(C, V->bv_Radius)) Render.InsertSG_Dynamic(V, C);
+#if XRB_DATE >= 20020726
+			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.add_Visual(V);
+#elif XRB_DATE >= 20020605
+			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.InsertSG_Dynamic(V, C);
 #else
-			if (Render.ViewBase.testSphereDirty(C, V->bv_Radius)) Render.InsertSG_Dynamic(V, C);
+			if (XRB_RENDER.ViewBase.testSphereDirty(C, V->bv_Radius)) XRB_RENDER.InsertSG_Dynamic(V, C);
 #endif
 		}
 	}
@@ -427,11 +441,41 @@ void CXrbBridge::add_scene()
 // ---------------------------------------------------------------------------------------------
 // Свет: динамические источники CLightsController (аппаратный свет DirectX 8, до 8 на модель)
 
+#if XRB_DATE >= 20020726			// динамических источников больше нет: лампы моста — в конце списка ламп уровня
+
+static int light_add(const xrLIGHT& L)
+{
+	CLightDB_Static& C = XRB_RENDER.L_DB;
+	int n = int(C.Lights.size());
+	C.Lights.push_back(L); C.Enabled.push_back(FALSE); C.Distance.push_back(0);
+	CHK_DX(HW.pDevice->SetLight(n, C.Lights[n].d3d()));
+	return n;
+}
+
+static void lights_cut(int count)
+{
+	CLightDB_Static& C = XRB_RENDER.L_DB;
+	C.UnselectAll();
+	size_t n = C.Lights.size() - count;
+	C.Lights.resize(n); C.Enabled.resize(n); C.Distance.resize(n);
+}
+
+#else
+
+static int light_add(xrLIGHT& L)	{ return XRB_RENDER.Lights.Add(L); }
+
+static void lights_cut(int count)
+{
+	XRB_RENDER.Lights.UnselectAll();
+	while (count) XRB_RENDER.Lights.Remove(--count);
+}
+
+#endif
+
 void CXrbBridge::lights_rebuild()
 {
-	CLightsController& C = Render.Lights;
-	C.UnselectAll();
-	while (m_light_count) C.Remove(--m_light_count);		// все динамические источники — наши
+	lights_cut(m_light_count);			// все динамические источники — наши
+	m_light_count = 0;
 	m_sun_handle = -1;
 	if (m_sun)
 	{
@@ -442,9 +486,9 @@ void CXrbBridge::lights_rebuild()
 		L.direction.set(m_sun_dir);
 		L.position.set(m_cam_pos);
 		L.range		= 100000.f;
-		m_sun_handle = C.Add(L); ++m_light_count;
+		m_sun_handle = light_add(L); ++m_light_count;
 	}
-	for (lights_t::iterator i = m_lights.begin(); i != m_lights.end(); ++i) { i->second.handle = C.Add(i->second.L); ++m_light_count; }
+	for (lights_t::iterator i = m_lights.begin(); i != m_lights.end(); ++i) { i->second.handle = light_add(i->second.L); ++m_light_count; }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -460,6 +504,10 @@ bool CXrbBridge::set_target(DWORD w, DWORD h)
 		HW.pDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &bb);
 		HW.pDevice->SetRenderTarget(bb, 0);
 		_RELEASE(bb);
+#if XRB_DATE >= 20020726
+		if (m_base_rt) { HW.pBaseRT = m_base_rt; HW.pBaseZB = m_base_ds; }
+		Device.Shader.cache.pRT = 0; Device.Shader.cache.pZB = 0;
+#endif
 	}
 	_RELEASE(m_rt); _RELEASE(m_ds); _RELEASE(m_sys);
 	if (FAILED(HW.pDevice->CreateRenderTarget(w, h, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, FALSE, &m_rt)) ||
@@ -486,32 +534,55 @@ void CXrbBridge::post_make()	{}
 // Постобработка чекпоинта: сцена рисуется в текстуру CRenderTarget, потом прямоугольником на весь кадр — в цель моста.
 // Свои Begin/End внутри CRender::Render при нулевых параметрах ничего не делают, поэтому вызываем их вокруг кадра сами —
 // заодно в текстуру попадает и небо (в самом движке оно рисуется до Begin).
+#if XRB_DATE >= 20020726			// цели движок помнит по имени и отдаёт старую, даже если размер кадра уже другой
+static void target_forget()
+{
+	auto i = Device.Shader.rtargets.find(LPSTR("$user$rendertarget"));
+	if (i == Device.Shader.rtargets.end() || i->second->dwReference) return;
+	if (i->second->Valid()) i->second->Destroy();
+	delete i->second;
+	free(i->first);
+	Device.Shader.rtargets.erase(i);
+}
+#else
+static void target_forget()	{}
+#endif
+
 void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста
 {
 	// движок ждёт флаг «произвольный размер с ограничениями»; у нынешних карт ограничений нет, и флаг не ставится
 	D3DCAPS8 caps;
 	if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
-	Render.Target.OnDeviceCreate();
+	target_forget();
+	XRB_RENDER.Target.OnDeviceCreate();
 	m_post_ready = true;
-	if (!Render.Target.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
+	if (!XRB_RENDER.Target.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
 }
 
 bool CXrbBridge::post_begin()
 {
-	CRenderTarget& T = Render.Target;
+	CRenderTarget& T = XRB_RENDER.Target;
 	T.set_blur(s_blur); T.set_gray(s_gray);
 	if (!m_rt || !T.NeedPostProcess()) return false;
 	if (!m_post_ready) post_make();
 	if (!T.Available()) return false;
 	T.Begin();
+#if XRB_DATE >= 20020726			// для CRender::Render «основной» целью становится наша текстура, а своя постобработка выключена
+	IDirect3DSurface8* rt = 0;
+	HW.pDevice->GetRenderTarget(&rt); HW.pBaseRT = rt; _RELEASE(rt);
+	T.set_blur(0); T.set_gray(0);
+#endif
 	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
 	return true;
 }
 
 void CXrbBridge::post_end()
 {
-	Render.Target.set_blur(s_blur); Render.Target.set_gray(s_gray);		// CRender::Render их обнулил
-	Render.Target.End();
+#if XRB_DATE >= 20020726
+	HW.pBaseRT = m_rt;
+#endif
+	XRB_RENDER.Target.set_blur(s_blur); XRB_RENDER.Target.set_gray(s_gray);		// CRender::Render их обнулил
+	XRB_RENDER.Target.End();
 }
 
 void CXrbBridge::post_free()
@@ -519,7 +590,12 @@ void CXrbBridge::post_free()
 	if (!m_post_ready) return;
 	m_post_ready = false;
 	shaders_forget();
-	if (Render.Target.Available()) Render.Target.OnDeviceDestroy();
+#if XRB_DATE >= 20020726			// и неудавшаяся цель держит ссылки
+	XRB_RENDER.Target.OnDeviceDestroy();
+#else
+	if (XRB_RENDER.Target.Available()) XRB_RENDER.Target.OnDeviceDestroy();
+#endif
+	target_forget();
 }
 
 #endif
@@ -622,10 +698,10 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		w.i("id", id).b("ok", true).s("level", ready ? g_xrb_level->name() : "").b("level_ready", ready)
 		 .i("frame", int(Device.dwFrame)).i("w", int(Device.dwWidth)).i("h", int(Device.dwHeight))
 		 .i("objects", int(m_objects.size())).i("loads", m_loads);
-		if (ready && !g_xrb_level->stage() && Render.Visuals.size())
+		if (ready && !g_xrb_level->stage() && XRB_RENDER.Visuals.size())
 		{
 			Fbox B; B.invalidate();			// рамка уровня — по корням секторов
-			for (DWORD i = 0; i < Render.Visuals.size(); ++i) { B.modify(Render.Visuals[i]->bv_BBox.min); B.modify(Render.Visuals[i]->bv_BBox.max); }
+			for (DWORD i = 0; i < XRB_RENDER.Visuals.size(); ++i) { B.modify(XRB_RENDER.Visuals[i]->bv_BBox.min); B.modify(XRB_RENDER.Visuals[i]->bv_BBox.max); }
 			float b[6] = { B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z };
 			w.nums("bbox", b, 6);
 		}
@@ -642,7 +718,9 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		m_cam_near	= float(j.num("near", m_cam_near));
 		m_cam_far	= float(j.num("far", m_cam_far));
 		m_cam_dir.normalize(); m_cam_up.normalize();
-		if (m_sun_handle >= 0) Render.Lights.Get(m_sun_handle).position.set(m_cam_pos);
+#if XRB_DATE < 20020726			// лампы выбирались по расстоянию, солнце — тоже
+		if (m_sun_handle >= 0) XRB_RENDER.Lights.Get(m_sun_handle).position.set(m_cam_pos);
+#endif
 		reply_ok(id);
 	}
 	else if (!strcmp(cmd, "env"))

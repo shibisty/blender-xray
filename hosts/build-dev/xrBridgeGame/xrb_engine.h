@@ -18,6 +18,8 @@
 #	define XRB_DATE 20020601
 #elif XRB_BUILD == 1109
 #	define XRB_DATE 20020614
+#elif XRB_BUILD == 1121
+#	define XRB_DATE 20020726
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -41,6 +43,12 @@
 #include "frustum.h"
 class CTexture; class Shader; class CVertexStream;
 #include "hom.h"
+#if XRB_DATE >= 20020726
+#include "light.h"
+#define class struct				// у CLightDB_Static поля закрыты без слова private
+#include "flightscontroller.h"
+#undef class
+#endif
 #endif
 #undef private
 
@@ -54,7 +62,17 @@ class CTexture; class Shader; class CVertexStream;
 #include "xr_ioconsole.h"
 #include "xr_ioc_cmd.h"
 #include "xr_smallfont.h"
+#if XRB_DATE >= 20020726			// рендер — за интерфейсом CRender_interface; мосту нужен сам CRender и список ламп CLightDB_Static
+#define private public
 #include "fstaticrender.h"
+#undef private
+extern ENGINE_API CRender	Render_Implementation;
+#define XRB_RENDER			Render_Implementation
+typedef CVisual				FBasicVisual;
+#else
+#include "fstaticrender.h"
+#define XRB_RENDER			Render
+#endif
 #include "fvisual.h"
 #include "fmesh.h"
 #include "xrLevel.h"

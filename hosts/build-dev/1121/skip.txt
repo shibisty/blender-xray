@@ -1,0 +1,9 @@
+# XR_3DA.dsp sources left out of checkpoint 1121. The AI and screenshot ones are missing from the VSS archive at this
+# date; LightProjector.cpp is an unfinished second copy of LightShadows.cpp (same class).
+AI_Space.cpp
+AI_Utilities.cpp
+AI_qNode.cpp
+AI_qPath.cpp
+AI_qRange.cpp
+screenshot.cpp
+LightProjector.cpp

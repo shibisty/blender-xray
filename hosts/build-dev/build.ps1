@@ -20,6 +20,7 @@ $DevTable = @{
     'build-1114' = @{ Own = '1114'; Res = 'build-1114'; Sub = '' }
     'build-1096' = @{ Own = '1096'; Res = 'build-1096'; Sub = '' }
     'no-1109'    = @{ Own = '1109'; Res = 'build-1096' }
+    'no-1121'    = @{ Own = '1121'; Res = 'build-1154' }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -165,6 +166,7 @@ function Expand-DevGame($tag) {
     # user.ltx пишет аддон при каждом запуске; настройки разработчиков остаются рядом
     if (Test-Path (Join-Path $game 'user.ltx')) { Move-Item (Join-Path $game 'user.ltx') (Join-Path $game 'user_original.ltx') -Force }
     if (-not (Test-Path (Join-Path $game 'system.ltx'))) { Fail "в $game нет system.ltx: не тот архив?" }
+    New-Item -ItemType Directory -Force (Join-Path $game 'data') | Out-Null      # всё может быть в data.xrp; сюда аддон пишет текстуры
     return $game
 }
 $res = Expand-DevGame $DevInfo.Res
