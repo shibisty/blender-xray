@@ -21,6 +21,7 @@ def load(path):
 lzhuf = load(os.path.join(DEV, "lzhuf.py"))
 make = load(os.path.join(DEV, "1102", "make_shaders.py"))
 make_1105 = load(os.path.join(DEV, "1105", "make_shaders.py"))
+make_1125 = load(os.path.join(DEV, "1125", "make_shaders.py"))
 
 
 def stage(texture, channel, tcs=0, tcm=0):
@@ -122,6 +123,17 @@ class MakeShaders1105Test(unittest.TestCase):
         self.assertEqual(out["mark"], self.screen("mark", 4))       # MUL_2X (B^D) -> MUL_2X
         for new, old in make_1105.ALIASES.items():
             self.assertEqual(out[new][136:], out[old][136:])
+
+    def test_1125_keeps_lightmapped_detail(self):
+        """30 апреля LmBmmD уже есть и должен пройти без изменений, а BmmD появится только 8 мая."""
+        detail = make.param(make.TEXTURE, "Name", make.name64("det"))
+        lib = [self.screen(n, 1) for n in sorted(set(make_1105.ALIASES.values()))]
+        lib += [self.record(b"LmBmmD", "rock", 0, detail), self.record(b"BmmD", "land", 0, detail)]
+        data, _ = make_1125.april.convert(make_1105.pack([(0, b""), (1, b"m"), (2, make_1105.pack(enumerate(lib)))]),
+                                          make_1125.CLASSES)
+        out = {make_1105.text(b[8:136]): b for _, b in make_1105.chunks(dict(make_1105.chunks(data))[2])}
+        self.assertEqual(out["rock"], lib[-2])
+        self.assertEqual(out["land"], self.record(b"V", "land"))
 
 
 if __name__ == "__main__":

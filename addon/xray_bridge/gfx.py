@@ -101,11 +101,10 @@ def _slider(entry, text):
 
 
 # настройки, которых нет в меню игры: их добавляет мост (подписи — в i18n.py)
-BUILTIN = {
-    # постобработка чекпоинта: сам рендер 10 апреля 2002 её выключает
-    "no-1105": [_slider("xrb_blur", text="Post-process: blur"),
-                _slider("xrb_gray", text="Post-process: black and white")],
-}
+# постобработка DX8: сам рендер апреля 2002 её выключает
+_POST = [_slider("xrb_blur", text="Post-process: blur"),
+         _slider("xrb_gray", text="Post-process: black and white")]
+BUILTIN = {"no-1105": _POST, "no-1125": _POST}
 
 LANGS = {"ru": "rus", "uk": "ukr", "de": "ger", "fr": "fra", "es": "spa", "it": "ita", "pl": "pol", "cs": "cze"}
 

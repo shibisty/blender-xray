@@ -103,6 +103,7 @@ class XRB_SceneSettings(bpy.types.PropertyGroup):
                ("build-1098", "Build 1098 (2002)", "S.T.A.L.K.E.R. development build 1098 (3 February 2002), DX8"),
                ("no-1102", "Checkpoint 1102 (2002)", "Unofficial renderer checkpoint 1102 (7 March 2002), DX8"),
                ("no-1105", "Checkpoint 1105 (2002)", "Unofficial renderer checkpoint 1105 (10 April 2002), DX8"),
+               ("no-1125", "Checkpoint 1125 (2002)", "Unofficial renderer checkpoint 1125 (30 April 2002), DX8"),
                ("xray-2.0", "X-Ray 2.0", "S.T.A.L.K.E.R. 2 prototype engine (2011), DX11")],
         default="soc-1.0", update=_on_change)
     renderer: EnumProperty(

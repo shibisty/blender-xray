@@ -56,10 +56,10 @@ def base_size(b):
     return p
 
 
-def downgrade(b):
+def downgrade(b, classes):
     cls = class_name(b)
-    if cls in CLASSES:
-        return CLASSES[cls].ljust(8).encode()[::-1] + b[8:base_size(b)]
+    if cls in classes:
+        return classes[cls].ljust(8).encode()[::-1] + b[8:base_size(b)]
     if cls == 'S_SET':
         p = b.index(b'\0', base_size(b) + 4) + 1            # "Blending": selected, count, items
         if struct.unpack_from('<I', b, p)[0] == 6:
@@ -71,9 +71,9 @@ def rename(b, name):
     return b[:8] + name.encode('latin-1').ljust(128, b'\0') + b[136:]
 
 
-def convert(d):
+def convert(d, classes=CLASSES):
     src = dict(chunks(d))
-    lib = {text(b[8:136]): downgrade(b) for _, b in chunks(src[BLENDERS])}
+    lib = {text(b[8:136]): downgrade(b, classes) for _, b in chunks(src[BLENDERS])}
     for new, old in ALIASES.items():
         if new not in lib:
             lib[new] = rename(lib[old], new)
@@ -82,12 +82,12 @@ def convert(d):
     return pack([(CONSTANTS, constants), (MATRICES, src[MATRICES]), (BLENDERS, pack(enumerate(lib.values())))]), len(lib)
 
 
-def main(src, dst):
+def main(src, dst, classes=CLASSES):
     with open(src, 'rb') as f:
         b = f.read()
     if b[:8] != SIGN:
         sys.exit('%s: not a shader library of build 1114' % src)
-    data, count = convert(lzhuf.decompress(b[8:]))
+    data, count = convert(lzhuf.decompress(b[8:]), classes)
     with open(dst, 'wb') as f:
         f.write(SIGN + lzhuf.compress(data))
     print('%d shaders -> %s' % (count, dst))

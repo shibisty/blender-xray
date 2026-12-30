@@ -102,6 +102,7 @@ class LoadTest(unittest.TestCase):
         items = gfx.load(self.cli, "ru_RU", "no-1105")
         self.assertEqual([(i["entry"], i["label"], i["min"], i["max"]) for i in items],
                          [("xrb_blur", "Post-process: blur", 0.0, 1.0)])
+        self.assertEqual(gfx.load(self.cli, "ru_RU", "no-1125"), items)
         self.assertEqual(gfx.load(self.cli, "ru_RU", "no-1102"), [])
 
     def test_read_file_missing(self):

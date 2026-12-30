@@ -199,7 +199,13 @@ void CXrbBridge::unload_level()
 	clear();
 	m_sun = false; lights_rebuild();
 	CXrbLevel* L = g_xrb_level; g_xrb_level = 0;
+#if XRB_BUILD >= 1125		// с этого дня ~CCreator сам удаляет цель постобработки и считает, что она создана
+	if (!m_post_ready) post_make();
+	m_post_ready = false;
+#endif
 	delete L;
+	// модели движок тоже помнит по имени, а небо ($Sky) у каждого уровня своё: следующий получил бы небо этого
+	Render.Models.OnDeviceDestroy();
 	shaders_forget();
 	level_textures(false);
 	pCreator = 0;
@@ -409,26 +415,29 @@ bool CXrbBridge::set_target(DWORD w, DWORD h)
 bool CXrbBridge::post_begin()	{ return false; }
 void CXrbBridge::post_end()		{}
 void CXrbBridge::post_free()	{}
+void CXrbBridge::post_make()	{}
 
 #else
 
 // Постобработка чекпоинта: сцена рисуется в текстуру CRenderTarget, потом прямоугольником на весь кадр — в цель моста.
 // Свои Begin/End внутри CRender::Render при нулевых параметрах ничего не делают, поэтому вызываем их вокруг кадра сами —
 // заодно в текстуру попадает и небо (в самом движке оно рисуется до Begin).
+void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста
+{
+	// движок ждёт флаг «произвольный размер с ограничениями»; у нынешних карт ограничений нет, и флаг не ставится
+	D3DCAPS8 caps;
+	if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
+	Render.Target.OnDeviceCreate();
+	m_post_ready = true;
+	if (!Render.Target.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
+}
+
 bool CXrbBridge::post_begin()
 {
 	CRenderTarget& T = Render.Target;
 	T.set_blur(s_blur); T.set_gray(s_gray);
 	if (!m_rt || !T.NeedPostProcess()) return false;
-	if (!m_post_ready)				// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста
-	{
-		// движок ждёт флаг «произвольный размер с ограничениями»; у нынешних карт ограничений нет, и флаг не ставится
-		D3DCAPS8 caps;
-		if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
-		T.OnDeviceCreate();
-		m_post_ready = true;
-		if (!T.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
-	}
+	if (!m_post_ready) post_make();
 	if (!T.Available()) return false;
 	T.Begin();
 	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));

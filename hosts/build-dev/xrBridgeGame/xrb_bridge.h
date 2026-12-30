@@ -63,6 +63,7 @@ private:
 	void				apply_camera	();
 	bool				set_target		(DWORD w, DWORD h);
 	void				post_free		();
+	void				post_make		();
 	void				grab			(xrb_json_writer& w);
 
 	bool				put_mesh		(xrb_object* O, const BYTE* data, DWORD size, char* err);
