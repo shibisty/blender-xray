@@ -289,10 +289,10 @@ static bool texture_known(LPCSTR name)
 	if (GetFileAttributes(fn) == 0xffffffff) return false;
 #if XRB_DATE >= 20020531			// файлы теперь с размером и местом в архиве .xrp
 	CLocatorAPI::file f; ZeroMemory(&f, sizeof(f));
-	f.name = strlwr(strdup(fn)); f.vfs = 0xffffffff;
+	f.name = strlwr(XRB_STRDUP(fn)); f.vfs = 0xffffffff;
 	Engine.FS.files.insert(f);
 #else
-	Engine.FS.files.insert(strlwr(strdup(fn)));
+	Engine.FS.files.insert(strlwr(XRB_STRDUP(fn)));
 #endif
 	return true;
 }
@@ -400,6 +400,9 @@ void CXrbBridge::destroy(xrb_object* O)
 {
 	shaders_forget();
 	for (size_t i = 0; i < O->parts.size(); ++i) { O->parts[i].V->Release(); delete O->parts[i].V; }
+#if XRB_DATE >= 20020813
+	delete O->lamps;
+#endif
 	delete O;
 }
 
@@ -411,37 +414,14 @@ void CXrbBridge::clear()
 	lights_rebuild();
 }
 
-void CXrbBridge::add_scene()
-{
-#if XRB_DATE >= 20020726			// список выбранных ламп CRender::Calculate собирает заново в каждом кадре
-	for (int k = 0; k < m_light_count; ++k) XRB_RENDER.L_DB.Selected.push_back(int(XRB_RENDER.L_DB.Lights.size()) - 1 - k);
-	XRB_RENDER.set_Nearer(FALSE);
-#endif
-	for (objects_t::iterator i = m_objects.begin(); i != m_objects.end(); ++i)
-	{
-		xrb_object* O = i->second;
-		// у 1097 и 1102 цвет вершин — свечение материала, уровень освещённости прибавился бы к нему
-		XRB_RENDER.set_LightLevel(O->lit ? 0 : m_ambient);
-		XRB_RENDER.set_Transform(&O->xform);
-		for (size_t k = 0; k < O->parts.size(); ++k)
-		{
-			Fvisual* V = O->parts[k].V;
-			Fvector C; O->xform.transform_tiny(C, V->bv_Position);
-#if XRB_DATE >= 20020726
-			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.add_Visual(V);
-#elif XRB_DATE >= 20020605
-			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.InsertSG_Dynamic(V, C);
-#else
-			if (XRB_RENDER.ViewBase.testSphereDirty(C, V->bv_Radius)) XRB_RENDER.InsertSG_Dynamic(V, C);
-#endif
-		}
-	}
-}
+#if XRB_DATE >= 20020813			// лампы — у моделей (CXrbLit): мост хранит их у себя
 
-// ---------------------------------------------------------------------------------------------
-// Свет: динамические источники CLightsController (аппаратный свет DirectX 8, до 8 на модель)
+static std::vector<xrLIGHT> s_lamps;
 
-#if XRB_DATE >= 20020726			// динамических источников больше нет: лампы моста — в конце списка ламп уровня
+static int light_add(const xrLIGHT& L)	{ s_lamps.push_back(L); return int(s_lamps.size()) - 1; }
+static void lights_cut(int)				{ s_lamps.clear(); }
+
+#elif XRB_DATE >= 20020726			// динамических источников больше нет: лампы моста — в конце списка ламп уровня
 
 static int light_add(const xrLIGHT& L)
 {
@@ -471,6 +451,90 @@ static void lights_cut(int count)
 }
 
 #endif
+
+#if XRB_DATE >= 20020813
+
+// Кто освещает модель: солнце и до восьми самых заметных в её точке ламп
+static CXrbLit* lamps_of(xrb_object* O, float ambient)
+{
+	static CXrbLit *s_dark = new CXrbLit(), *s_all = new CXrbLit();		// запечённым моделям свет не нужен
+	if (O->lit) return s_dark;
+	CXrbLit* D = s_all;
+	if (s_lamps.size() > 8) { if (!O->lamps) O->lamps = new CXrbLit(); D = O->lamps; }
+	D->reset(ambient);
+
+	Fbox B; B.invalidate();
+	for (size_t k = 0; k < O->parts.size(); ++k)
+	{
+		Fvector C, R; O->xform.transform_tiny(C, O->parts[k].V->bv_Position);
+		float r = O->parts[k].V->bv_Radius;
+		R.set(C.x - r, C.y - r, C.z - r); B.modify(R);
+		R.set(C.x + r, C.y + r, C.z + r); B.modify(R);
+	}
+	Fvector center; float radius; B.getsphere(center, radius);
+	std::vector<std::pair<float, int> > order;
+	for (size_t k = 0; k < s_lamps.size(); ++k)
+	{
+		const xrLIGHT& L = s_lamps[k];
+		float w = 1e10f;
+		if (L.type != D3DLIGHT_DIRECTIONAL)
+		{
+			float d = center.distance_to(L.position), r = L.range + radius;
+			if (d >= r) continue;
+			w = (L.diffuse.r + L.diffuse.g + L.diffuse.b) * (1.f - d / r);
+		}
+		order.push_back(std::make_pair(-w, int(k)));
+	}
+	std::sort(order.begin(), order.end());
+	for (size_t k = 0; k < order.size() && k < 8; ++k) D->add(s_lamps[order[k].second]);
+	return D;
+}
+
+#endif
+
+void CXrbBridge::add_scene()
+{
+#if XRB_DATE >= 20020813
+#if XRB_DATE >= 20020828
+	XRB_RENDER.set_HUD(FALSE);
+#else								// в 1139 окружающий свет ещё не доходит до устройства: строка движка закомментирована
+	XRB_RENDER.set_Nearer(FALSE);
+	CHK_DX(HW.pDevice->SetRenderState(D3DRS_AMBIENT, D3DCOLOR_XRGB(m_ambient / 2, m_ambient / 2, m_ambient / 2)));
+#endif
+#elif XRB_DATE >= 20020726			// список выбранных ламп CRender::Calculate собирает заново в каждом кадре
+	for (int k = m_light_count; k > 0; --k) XRB_RENDER.L_DB.Selected.push_back(int(XRB_RENDER.L_DB.Lights.size()) - k);	// солнце первым: устройство берёт восемь
+	XRB_RENDER.set_Nearer(FALSE);
+#endif
+	for (objects_t::iterator i = m_objects.begin(); i != m_objects.end(); ++i)
+	{
+		xrb_object* O = i->second;
+		// у 1097 и 1102 цвет вершин — свечение материала, уровень освещённости прибавился бы к нему
+#if XRB_DATE >= 20020813
+		XRB_RENDER.val_pObject = lamps_of(O, float(m_ambient));
+#else
+		XRB_RENDER.set_LightLevel(O->lit ? 0 : m_ambient);
+#endif
+		XRB_RENDER.set_Transform(&O->xform);
+		for (size_t k = 0; k < O->parts.size(); ++k)
+		{
+			Fvisual* V = O->parts[k].V;
+			Fvector C; O->xform.transform_tiny(C, V->bv_Position);
+#if XRB_DATE >= 20020726
+			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.add_Visual(V);
+#elif XRB_DATE >= 20020605
+			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.InsertSG_Dynamic(V, C);
+#else
+			if (XRB_RENDER.ViewBase.testSphereDirty(C, V->bv_Radius)) XRB_RENDER.InsertSG_Dynamic(V, C);
+#endif
+		}
+	}
+#if XRB_DATE >= 20020813
+	XRB_RENDER.val_pObject = 0;
+#endif
+}
+
+// ---------------------------------------------------------------------------------------------
+// Свет: динамические источники CLightsController (аппаратный свет DirectX 8, до 8 на модель)
 
 void CXrbBridge::lights_rebuild()
 {
@@ -541,7 +605,7 @@ static void target_forget()
 	if (i == Device.Shader.rtargets.end() || i->second->dwReference) return;
 	if (i->second->Valid()) i->second->Destroy();
 	delete i->second;
-	free(i->first);
+	XRB_FREE(i->first);
 	Device.Shader.rtargets.erase(i);
 }
 #else

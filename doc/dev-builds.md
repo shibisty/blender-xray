@@ -6,7 +6,8 @@
 1. **Правки.** `python hosts/build-dev/port.py <клон архива> no-1105 hosts/build-dev/1105/0001-no-1105-compile.patch
    no-1125 deps/build-dev/1125/src` — трёхстороннее слияние патча с новым тегом. Чего git не слил, инструмент печатает.
 2. **Каталог билда** `hosts/build-dev/<N>`: `skip.txt` — от соседа; `make_shaders.py` — если ресурсы от другого билда.
-   Строка в `$DevTable` в `hosts/build-dev/build.ps1`, имя — в корневом `build.ps1`.
+   Строка в `$DevTable` в `hosts/build-dev/build.ps1`, имя — в корневом `build.ps1`. С августа 2002 (1139) — с `Vc7`:
+   `.dsp` автор забросил, список исходников берётся из `XR_3DA.vcproj`.
 3. **Сборка**, правка оставшихся ошибок в `deps/build-dev/<N>/src`, затем сохранить патч:
    `git add -AN . ; git diff --ignore-space-at-eol > hosts/build-dev/<N>/0001-<тег>-compile.patch`.
    Сначала ищите нужное в самом архиве: автор часто добавлял недостающее на несколько дней позже

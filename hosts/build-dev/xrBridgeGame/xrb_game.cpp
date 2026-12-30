@@ -43,7 +43,13 @@ void CXrbLevel::build_stage()
 		L.position.set(0, far_y, 0);
 		L.range		= 1.f;
 		L.attenuation0 = 1.f;
+#if XRB_DATE >= 20021002			// уровни версии 9: слои освещения и лампы с номером слоя
+		char layer[64]; ZeroMemory(layer, sizeof(layer)); strcpy(layer, "xrb");		// пустого куска загрузчик не ждёт
+		F.open_chunk(fsL_LIGHT_CONTROL);	F.write(layer, sizeof(layer)); F.Wdword(0); F.close_chunk();
+		F.open_chunk(fsL_LIGHT_DYNAMIC);	F.Wdword(0); F.write(&L, sizeof(Flight)); F.close_chunk();
+#else
 		F.write_chunk(fsL_LIGHTS, &L, sizeof(L));
+#endif
 	}
 
 	F.open_chunk	(fsL_GLOWS);
@@ -164,7 +170,11 @@ CXrbLevel::~CXrbLevel()
 
 void CXrbLevel::OnFrame()
 {
+#if XRB_DATE >= 20020813
+	if (m_viewer) { m_viewer->Position().set(Device.vCameraPosition); m_viewer->UpdateTransform(); }
+#else
 	if (m_viewer) m_viewer->ForcePosition(Device.vCameraPosition);
+#endif
 	if (g_xrb) g_xrb->env_override(Environment, m_stage);
 	Environment.OnMove			();
 }

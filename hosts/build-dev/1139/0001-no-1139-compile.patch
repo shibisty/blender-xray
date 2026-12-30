@@ -1,0 +1,404 @@
+diff --git a/xr_3da/DebugKernel.cpp b/xr_3da/DebugKernel.cpp
+index 086b5f2858..6c2809b8a1 100644
+--- a/xr_3da/DebugKernel.cpp
++++ b/xr_3da/DebugKernel.cpp
+@@ -126,8 +126,7 @@ int __cdecl _out_of_memory(unsigned size)
+ //------------------------------------------------------------------------------------------------------------------------
+ typedef int (__cdecl * _PNH)( size_t );
+ 
+-_CRTIMP int		__cdecl _set_new_mode( int );
+-_CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the VC6 CRT)
+ 
+ BOOL	CDebugKernel::Start()
+ {
+diff --git a/xr_3da/ShadowController.h b/xr_3da/ShadowController.h
+new file mode 100644
+index 0000000000..aa6dd667a7
+--- /dev/null
++++ b/xr_3da/ShadowController.h
+@@ -0,0 +1,24 @@
++// ShadowController.h: interface for the CShadowController class.
++//
++//////////////////////////////////////////////////////////////////////
++
++#if !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
++#define AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_
++#pragma once
++
++class FShadowForm;
++
++class CShadowController
++{
++	vector<FShadowForm*>	Shadows;
++	vector<Fmatrix*>		Transforms;
++	int						hSVTexture;
++public:
++	void				Add(FShadowForm* pForm, Fmatrix *mWorld);
++	void				Render(void);
++
++	CShadowController	();
++	~CShadowController	();
++};
++
++#endif // !defined(AFX_SHADOWCONTROLLER_H__68267FC5_0F0E_4469_B476_D1255AB3109D__INCLUDED_)
+diff --git a/xr_3da/_sphere.h b/xr_3da/_sphere.h
+index 2f263a05ab..dff2ea0d9d 100644
+--- a/xr_3da/_sphere.h
++++ b/xr_3da/_sphere.h
+@@ -106,8 +106,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -242,7 +242,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -260,13 +260,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -278,13 +278,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -294,7 +294,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xr_3da/iq.h b/xr_3da/iq.h
+new file mode 100644
+index 0000000000..962f306fc8
+--- /dev/null
++++ b/xr_3da/iq.h
+@@ -0,0 +1,38 @@
++#ifndef _BRAIN_H
++#define _BRAIN_H
++namespace IQ {
++
++// Target class
++enum TCLASS
++{
++	TCLASS_Primary	=0,
++	TCLASS_Secondary=1,
++	TCLASS_Optional	=2
++};
++
++// Main interface (note <*> means 'controlled' )
++struct IQ_Brain 
++{
++	float		EyeFOV;			// <*> field-of-view
++	float		EyeRange;		// <*> smaller - better performance
++
++	Object*		Target;			// <*> selected target or NULL (default)
++	Vector		TargetPoint;	// <*> for directed movements
++	int			TargetGroup;	// group of target
++	float		TargetCost;		// distance to target (only if target valid)
++
++	int			NaviMode;		// <*> Navigation mode
++	float		NaviPrediction;	// <*> 0..1  - coeff. of prediction of target movement
++	float		NaviSpeed;		// <*> speed of movement
++	float		NaviJumpPower;
++	Vector		NaviDir;		// <*> direction of model. Only in NAVI_STAY mode
++
++	float		AuralPerception;// <*> 0..1  - coeff. of aural perception
++
++	// Subclasses
++	IQ_Timer	Timers	[6];
++	IQ_Visible	Visible	[4];	// 4 groups max (primary,secondary,optional)
++};
++
++};
++#endif
+\ No newline at end of file
+diff --git a/xr_3da/resource.h b/xr_3da/resource.h
+index 69622210e7..aa6084098a 100644
+--- a/xr_3da/resource.h
++++ b/xr_3da/resource.h
+@@ -3,6 +3,9 @@
+ // Used by resource.rc
+ //
+ #define IDDEBUG                         3
++#ifndef IDCONTINUE
++#define IDCONTINUE                      11	// xrb: as in winuser.h, which has it only for newer Windows
++#endif
+ #define IDD_LOG                         101
+ #define IDI_ICON                        103
+ #define IDD_VERIFY                      104
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index 2f73735e5f..83ca33437b 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -81,7 +81,7 @@
+ 
+ #ifndef DEBUG
+ #pragma inline_depth	( 254 )
+-#pragma inline_recursion( on )
++#pragma inline_recursion( off )	// xrb: VC6 stopped earlier; a current compiler expands FixedMap.h 16 levels deep for many minutes
+ #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+ #define inline			__forceinline
+ #define _inline			__forceinline
+@@ -132,7 +132,7 @@ using namespace std;
+ 
+ // TODO: reference additional headers your program requires here
+ 
+-#pragma comment( lib, "x:\\game\\xrCDB.lib"	)
++//#pragma comment( lib, "x:\\game\\xrCDB.lib"	)	// xrb: the project names it
+ 
+ #pragma comment( lib, "imagehlp.lib"	)
+ #pragma comment( lib, "winmm.lib"		)
+diff --git a/xr_3da/xrCDB/_sphere.h b/xr_3da/xrCDB/_sphere.h
+index 2f263a05ab..523367f8c4 100644
+--- a/xr_3da/xrCDB/_sphere.h
++++ b/xr_3da/xrCDB/_sphere.h
+@@ -106,8 +106,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -242,7 +242,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -260,13 +260,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -278,13 +278,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -294,7 +294,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 7d1b9ab760..8bce529b69 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -53,6 +53,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xr_efflensflare.cpp b/xr_3da/xr_efflensflare.cpp
+index ae12b9ba34..456cd9f26f 100644
+--- a/xr_3da/xr_efflensflare.cpp
++++ b/xr_3da/xr_efflensflare.cpp
+@@ -162,7 +162,7 @@ void CLensFlare::Load( CInifile* pIni, LPSTR section )
+ 	}
+ 	m_Flags.bGradient = pIni->ReadTOKEN( section, "gradient", BOOL_token );
+ 	if (m_Flags.bGradient)
+-		fGradientDensity = pIni->ReadFLOAT( section, "gradient_density");
++		fGradientDensity = pIni->ReadFLOAT( section, pIni->LineExists(section,"gradient_density")?"gradient_density":"gradient_opacity");	// xrb: renamed in the resources of build 1154
+ 	bInit			= false;
+ }
+ 
+diff --git a/xr_3da/xr_func.cpp b/xr_3da/xr_func.cpp
+new file mode 100644
+index 0000000000..8daf27532b
+--- /dev/null
++++ b/xr_3da/xr_func.cpp
+@@ -0,0 +1,69 @@
++#include "stdafx.h"
++#include "xr_func.h"
++
++//----------------------------------------------------------------------
++// Function	:
++// Purpose	:
++//----------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest)
++{
++	strcpy						(dest, name);
++    char						*sTmpName = dest;
++
++    // Find the extension
++    while((sTmpName[0] != '.') && sTmpName[0] )	sTmpName ++;
++    strcpy						(sTmpName, ext);
++	return						dest;
++}
++
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name )
++{
++	strcpy						( name, full );
++	char *ext					= name;
++    // Find the extension
++    while((*ext != '.') && *ext )	ext++;
++	*ext						= 0;
++	return						name;
++}
++/*
++LPSTR							_GetFileExt				( LPCSTR name, LPSTR ext )
++{
++	char *temp;
++	ext[0]						= 0;
++    if (temp = _tcsrchr(name, _T('.'))) strcpy			( ext, temp );
++	return						temp;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta()
++// Purpose	:	Returns angle between vectors (gradus)
++// Note		:	vectors must be normalized
++//----------------------------------------------------------------------
++float   						_GetTheta( Fvector* vector1, Fvector* vector2 )
++{
++	float   					angle					= 0;
++	float   					vector_dest				= VECTOR_RANGE(vector1, vector2);
++
++//	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++	angle						= 180 - RADIAN_2_GRADUS(asin( vector_dest / 2 )) * 2;
++
++	return angle;
++}
++
++//----------------------------------------------------------------------
++// Function	:	GetTheta2()
++// Purpose	:	Returns angle between vectors (gradus)
++//----------------------------------------------------------------------
++float   						_GetThetaCos( Fvector* v1, Fvector* v2 )
++{
++	float   					angle					= 0;
++	float   					cosa					= 0;
++
++	cosa	=	v1->dotproduct(*v2)/			//(v1->x*v2->x + v1->y*v2->y + v1->z*v2->z) /
++				(v1->magnitude() * v2->magnitude());		//D3DVAL(sqrt((SQR(v1->x) + SQR(v1->y) + SQR(v1->z))*(SQR(v2->x) + SQR(v2->y) + SQR(v2->z))));
++
++	angle						= -cosa;
++
++	return angle;
++}
++*/
+diff --git a/xr_3da/xr_func.h b/xr_3da/xr_func.h
+new file mode 100644
+index 0000000000..8a226884c2
+--- /dev/null
++++ b/xr_3da/xr_func.h
+@@ -0,0 +1,29 @@
++#ifndef __XR_FUNC_H__
++#define __XR_FUNC_H__
++
++// xrb: xr_3da/xr_func.h is missing from the VSS archive at build 1098. Reconstructed from the shared
++// copy of the same date (Editor/Edit/xr_func.h: strconcat, strext), the signatures of the surviving
++// xr_func.cpp (const names)
++// (body as in the later engine's angle_normalize: angle into [0, 2*PI)).
++
++//-----------------------------------------------------------------------------------------------------------
++LPSTR							_ChangeFileExt			( LPCSTR name, LPCSTR ext, LPSTR dest );
++LPSTR							_GetFileName			( LPCSTR full, LPSTR name );
++
++// dest = S1+S2
++IC char*						strconcat				( char* dest, const char* S1, const char* S2)
++{	return strcat(strcpy(dest,S1),S2); }
++
++// dest = S1+S2+S3
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3)
++{	return strcat(strcat(strcpy(dest,S1),S2),S3); }
++
++// dest = S1+S2+S3+S4
++IC char*						strconcat				( char* dest, const char* S1, const char* S2, const char* S3, const char* S4)
++{	return strcat(strcat(strcat(strcpy(dest,S1),S2),S3),S4); }
++
++// return pointer to ".ext"
++IC char*						strext					( const char* S )
++{	return strchr(const_cast<char*> (S),'.'); }
++
++#endif //__XR_FUNC_H__
+diff --git a/xr_3da/xr_mac.h b/xr_3da/xr_mac.h
+new file mode 100644
+index 0000000000..3f3474a6d5
+--- /dev/null
++++ b/xr_3da/xr_mac.h
+@@ -0,0 +1,8 @@
++#ifndef __XR_MAC_H__
++#define __XR_MAC_H__
++
++//макросы
++
++// MACROS
++
++#endif //__XR_MAC_H__

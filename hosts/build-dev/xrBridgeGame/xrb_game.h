@@ -27,8 +27,35 @@ class CXrbViewer : public CObject
 		virtual void	_BoxQuery	(const Fbox&, const Fmatrix&, DWORD)				{}
 	};
 public:
-					CXrbViewer		()						{ cfModel = new CForm(this); }
+					CXrbViewer		()						{ cfModel = new CForm(this); light_none(); }
+#if XRB_DATE >= 20020813			// ~CObject удаляет pLights, а создаёт его только загрузка модели
+	void			light_none		()						{ pLights = 0; }
+#else
+	void			light_none		()						{}
+#endif
 };
+
+#if XRB_DATE >= 20020813
+// С августа 2002 рендер берёт лампы и окружающий свет у объекта, которому принадлежит модель: у моделей моста это он.
+class CXrbLit : public CObject
+{
+public:
+					CXrbLit			()
+	{
+		// списки устройства — массивы постоянной длины без проверки, а таких объектов бывает по одному на модель
+		Device.seqDevCreate.Remove(this); Device.seqDevDestroy.Remove(this);
+		pLights = new CLightTrack; reset(0);
+	}
+	void			reset			(float ambient)			{ pLights->lights.clear(); pLights->ambient = ambient; pLights->dwFrame = 0; pLights->Shadowed_dwFrame = DWORD(-1); pLights->Shadowed_Slot = 0; }
+	void			add				(const xrLIGHT& L)
+	{
+		CLightTrack::Light D; D.L = L; D.L.diffuse.mul_rgb(.5f); D.energy = 1.f;	// как CLightDB_Static::Track: блендер умножает на 2
+		pLights->lights.push_back(D);
+	}
+	virtual void	OnDeviceCreate	()						{}
+	virtual void	OnDeviceDestroy	()						{}
+};
+#endif
 
 // Загрузка — как CCreator::Load, но без объектов игры, AI и звуков. Подставка собирается в памяти: загрузчик
 // рендера (CRender::level_Load) не принимает уровень без источника света, свечения и портала, поэтому в ней по

@@ -20,6 +20,12 @@
 #	define XRB_DATE 20020614
 #elif XRB_BUILD == 1121
 #	define XRB_DATE 20020726
+#elif XRB_BUILD == 1139
+#	define XRB_DATE 20020813
+#elif XRB_BUILD == 1154
+#	define XRB_DATE 20020828
+#elif XRB_BUILD == 1189
+#	define XRB_DATE 20021002
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -57,7 +63,14 @@ class CTexture; class Shader; class CVertexStream;
 #include "x_ray.h"
 #include "xr_creator.h"
 #include "customHUD.h"
+#if XRB_DATE >= 20020813			// лампы модели — у её CObject (pLights закрыт)
+#define private public
 #include "xr_object.h"
+#undef private
+#include "LightTrack.h"
+#else
+#include "xr_object.h"
+#endif
 #include "xr_ini.h"
 #include "xr_ioconsole.h"
 #include "xr_ioc_cmd.h"
@@ -82,6 +95,14 @@ typedef CVisual				FBasicVisual;
 #include "Texture.h"
 #else
 #include "SH_Texture.h"
+#endif
+
+#if XRB_DATE >= 20021002			// строки движка — в выровненной памяти: чужие он освободить не сможет
+#define XRB_STRDUP			xr_strdup
+#define XRB_FREE			xr_free
+#else
+#define XRB_STRDUP			strdup
+#define XRB_FREE			free
 #endif
 
 #include "xrb_proto.h"

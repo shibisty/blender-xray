@@ -3,6 +3,8 @@
 #include "xrb_engine.h"
 #include <map>
 
+class CXrbLit;
+
 struct xrb_part			// одна поверхность объекта: родной Fvisual движка
 {
 	Fvisual*		V;
@@ -14,7 +16,12 @@ struct xrb_object
 	Fmatrix					xform;
 	std::vector<xrb_part>	parts;
 	bool					lit;				// свет запечён (xrb_lc): уровень освещённости модели не нужен
+#if XRB_DATE >= 20020813
+	CXrbLit*				lamps;				// свои лампы: только если их в сцене больше восьми
+	xrb_object() : lit(false), lamps(0) {}
+#else
 	xrb_object() : lit(false) {}
+#endif
 };
 
 struct xrb_light { xrLIGHT L; int handle; };

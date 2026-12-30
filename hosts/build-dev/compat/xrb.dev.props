@@ -38,4 +38,11 @@
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
+  <!-- OPCODE refuses RTTI and exceptions; both were off by default in VC6 -->
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='xrCDB'">
+    <ClCompile>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <ExceptionHandling>false</ExceptionHandling>
+    </ClCompile>
+  </ItemDefinitionGroup>
 </Project>

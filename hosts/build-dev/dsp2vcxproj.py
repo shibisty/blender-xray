@@ -14,6 +14,7 @@ import os
 import re
 import shlex
 import uuid
+from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 SRC_EXT = {'.cpp': 'ClCompile', '.c': 'ClCompile', '.cxx': 'ClCompile', '.rc': 'ResourceCompile',
@@ -113,6 +114,20 @@ def cpp_opts(args):
     return o
 
 
+def vc7_sources(path):
+    """Sources a .vcproj compiles in Release|Win32: normalised path -> path."""
+    with open(path, 'rb') as f:
+        root = ElementTree.fromstring(re.sub(r'<\?xml.*?\?>', '', f.read().decode('cp1251')))
+    out = {}
+    for f in root.iter('File'):
+        off = any(c.get('Name') == 'Release|Win32' and c.get('ExcludedFromBuild', '').upper() == 'TRUE'
+                  for c in f.iter('FileConfiguration'))
+        p = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(path)), f.get('RelativePath')))
+        if not off and SRC_EXT.get(os.path.splitext(p)[1].lower()) == 'ClCompile':
+            out[os.path.normcase(p)] = p
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('dsp')
@@ -123,6 +138,7 @@ def main():
     ap.add_argument('--type')
     ap.add_argument('--skip', action='append', default=[], help='source to leave out (basename)')
     ap.add_argument('--add', action='append', default=[], help='extra source (absolute path)')
+    ap.add_argument('--vc7', help='.vcproj of the same project: the sources are the ones it compiles')
     ap.add_argument('--lib', action='append', default=[], help='extra library (path)')
     a = ap.parse_args()
 
@@ -137,7 +153,11 @@ def main():
     def rel(p):
         return os.path.normpath(os.path.join(src_dir, p))
 
+    # since August 2002 the author keeps only the VC7 project: the .dsp has the settings, the .vcproj has the sources
+    vc7 = vc7_sources(a.vc7) if a.vc7 else None
+
     items = {}
+    seen = set()
     for f in files:
         p = rel(f['path'])
         ext = os.path.splitext(p)[1].lower()
@@ -147,6 +167,12 @@ def main():
         if os.path.basename(p).lower() in [s.lower() for s in a.skip]:
             continue
         meta = []
+        if vc7 is not None and kind == 'ClCompile':
+            key = os.path.normcase(p)
+            if key not in vc7:
+                continue
+            seen.add(key)
+            f['exclude'] = False
         if kind == 'ClCompile':
             if f['exclude']:
                 meta.append('<ExcludedFromBuild>true</ExcludedFromBuild>')
@@ -167,6 +193,9 @@ def main():
         elif kind == 'ResourceCompile' and f['exclude']:
             meta.append('<ExcludedFromBuild>true</ExcludedFromBuild>')
         items.setdefault(kind, []).append((p, meta))
+    for key in sorted((vc7 or {}).keys() - seen):
+        if os.path.basename(key).lower() not in [s.lower() for s in a.skip]:
+            items['ClCompile'].append((vc7[key], []))
     for p in a.add:
         items.setdefault('ClCompile', []).append((os.path.abspath(p), ['<PrecompiledHeader>NotUsing</PrecompiledHeader>']))
 

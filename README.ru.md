@@ -67,7 +67,7 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1098 | 2002-02-03 | [`build-1098`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1098) | R1 в exe (DX8) | ✅ 37 | `hosts/build-dev` ([заметки](doc/build-1098.md)) |
 | 1114 | 2002-05-19 | [`build-1114`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1114) | R1 в exe (DX8) | ✅ 2530 | `hosts/build-dev` ([заметки](doc/build-1114.md)) |
 | 1096 ¹ | 2002-06-01 | [`build-1096`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1096) | R1 в exe (DX8) | ✅ 311 | `hosts/build-dev` ([заметки](doc/build-1096.md)) |
-| 1154 | 2002-08-28 | [`build-1154`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1154) | R1 в exe (DX8) | ✅ 2106 | планируется |
+| 1154 | 2002-08-28 | [`build-1154`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1154) | R1 в exe (DX8) | ✅ 2106 | `hosts/build-dev` ([заметки](doc/build-1154.md)) |
 | 1230 | 2002-11-12 | [`build-1230`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1230) | R1 в exe (DX8) | ✅ 1800 | планируется |
 | 1233 ² | 2002-11-15 | [`build-1233`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1233) | R1 в exe (DX8) | ✅ 134 | планируется |
 | 1254 | 2002-12-06 | [`build-1254`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1254) | R1 в exe (DX8) | ✅ 946 | планируется |
@@ -157,8 +157,8 @@ check-in перед первым, которого в нём нет. 1569 и 158
 | 1125 | 2002-04-30 | [`no-1125`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1125) | build-1114 | Многотекстурные блендеры: лайтмапа, детейл, env-map. **Работает**: `hosts/build-dev` ([заметки](doc/no-1125.md)) |
 | 1109 | 2002-06-14 | [`no-1109`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1109) | build-1096 | HOM: программная окклюзия статической геометрии. **Работает**: `hosts/build-dev` ([заметки](doc/no-1109.md)) |
 | 1121 | 2002-07-26 | [`no-1121`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1121) | build-1154 | Проекционные тени от объектов с размытием (CLightShadows). **Работает**: `hosts/build-dev` ([заметки](doc/no-1121.md)) |
-| 1139 | 2002-08-13 | [`no-1139`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1139) | build-1154 | Освещение по объектам и проектор теней CLightProjector |
-| 1189 | 2002-10-02 | [`no-1189`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1189) | build-1230 | LOD-билборды: визуалы FLOD с плавным переходом по дистанции |
+| 1139 | 2002-08-13 | [`no-1139`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1139) | build-1154 | Освещение по объектам и проектор теней CLightProjector. **Работает**: `hosts/build-dev` ([заметки](doc/no-1139.md)) |
+| 1189 | 2002-10-02 | [`no-1189`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1189) | build-1154 | LOD-билборды: визуалы FLOD с плавным переходом по дистанции. **Работает**: `hosts/build-dev` ([заметки](doc/no-1189.md)) |
 | 1212 | 2002-10-25 | [`no-1212`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1212) | build-1230 | Детейл-текстуры и шейдерные объекты-детали |
 | 1277 | 2002-12-29 | [`no-1277`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1277) | build-1465 | Стенд xray2render: deferred G-buffer и свет с shadow map |
 | 1476 | 2003-01-16 | [`no-1476`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1476) | build-1465 | Стенд: бамп-маппинг, gloss и bloom |
@@ -219,7 +219,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты

@@ -21,6 +21,10 @@ $DevTable = @{
     'build-1096' = @{ Own = '1096'; Res = 'build-1096'; Sub = '' }
     'no-1109'    = @{ Own = '1109'; Res = 'build-1096' }
     'no-1121'    = @{ Own = '1121'; Res = 'build-1154' }
+    # Vc7: с августа 2002 автор ведёт только проект VC7, список исходников — из него
+    'no-1139'    = @{ Own = '1139'; Res = 'build-1154'; Vc7 = $true }
+    'build-1154' = @{ Own = '1154'; Res = 'build-1154'; Sub = ''; Vc7 = $true }
+    'no-1189'    = @{ Own = '1189'; Res = 'build-1154'; Vc7 = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -99,6 +103,7 @@ $common = @('/p:Configuration=Release', '/p:Platform=Win32', "/p:PlatformToolset
 if ($Rebuild) { $target = '/t:Rebuild' } else { $target = '/t:Build' }
 $skipArgs = @()
 foreach ($l in Get-Content (Join-Path $DevOwn 'skip.txt')) { if ($l.Trim() -and -not $l.StartsWith('#')) { $skipArgs += @('--skip', $l.Trim()) } }
+if ($DevInfo.Vc7) { $skipArgs += @('--vc7', (Join-Path $DevSrc 'xr_3da\XR_3DA.vcproj')) }
 $props = Join-Path $DevHost 'compat\xrb.dev.props'
 
 function Build-Dev($name, $proj, [string[]] $extra) {
@@ -174,7 +179,9 @@ if ($DevInfo.Res -ne $DevTag) {
     # чекпоинт без своего архива: data — ссылкой на ресурсы соседнего билда, библиотека шейдеров — в формате этой даты
     New-Item -ItemType Directory -Force $DevGame | Out-Null
     foreach ($f in @('system.ltx', 'startup.ltx', 'particles.xr')) { Copy-Item (Join-Path $res $f) $DevGame -Force }
-    Ensure-Junction (Join-Path $DevGame 'data') (Join-Path $res 'data')
+    # билд целиком в data.xrp: папка data пустая, и у чекпоинта своя — иначе хосты писали бы текстуры сцены в одну
+    if (Get-ChildItem (Join-Path $res 'data') | Where-Object { $_.Name -ne 'textures' }) { Ensure-Junction (Join-Path $DevGame 'data') (Join-Path $res 'data') }
+    else { New-Item -ItemType Directory -Force (Join-Path $DevGame 'data') | Out-Null }
     $xrp = Join-Path $res 'data.xrp'                      # с июня 2002 ресурсы в архиве: вторая ссылка на тот же файл
     if ((Test-Path $xrp) -and -not (Test-Path (Join-Path $DevGame 'data.xrp'))) { New-Item -ItemType HardLink -Path (Join-Path $DevGame 'data.xrp') -Target $xrp | Out-Null }
     $make = Join-Path $DevOwn 'make_shaders.py'
