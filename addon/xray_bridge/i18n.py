@@ -392,21 +392,21 @@ T = {
     "Development builds": (
         "Билды разработки", "Білди розробки", "Entwicklungsbuilds", "Builds de développement", "Builds de desarrollo",
         "開発ビルド", "开发版"),
-    "Folder with the hosts of the 2002-2003 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472) made by build.bat -Exhibit <build>. "
+    "Folder with the hosts of the 2002-2003 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472, no-1490-may, no-1468-jul, build-1475, no-1482) made by build.bat -Exhibit <build>. "
     "Empty: next to the SoC host": (
-        "Папка с хостами билдов 2002–2003 годов (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472) из build.bat -Exhibit <билд>. "
+        "Папка с хостами билдов 2002–2003 годов (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472, no-1490-may, no-1468-jul, build-1475, no-1482) из build.bat -Exhibit <билд>. "
         "Пусто — рядом с хостом ТЧ",
-        "Папка з хостами білдів 2002–2003 років (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472) з build.bat -Exhibit <білд>. "
+        "Папка з хостами білдів 2002–2003 років (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472, no-1490-may, no-1468-jul, build-1475, no-1482) з build.bat -Exhibit <білд>. "
         "Порожньо — поруч з хостом ТЧ",
-        "Ordner mit den Hosts der Builds von 2002–2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472) aus build.bat -Exhibit <Build>. "
+        "Ordner mit den Hosts der Builds von 2002–2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472, no-1490-may, no-1468-jul, build-1475, no-1482) aus build.bat -Exhibit <Build>. "
         "Leer: neben dem SoC-Host",
-        "Dossier des hôtes des builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472) produits par build.bat -Exhibit <build>. "
+        "Dossier des hôtes des builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472, no-1490-may, no-1468-jul, build-1475, no-1482) produits par build.bat -Exhibit <build>. "
         "Vide : à côté de l'hôte SoC",
-        "Carpeta con los hosts de los builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472) creados por "
+        "Carpeta con los hosts de los builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472, no-1490-may, no-1468-jul, build-1475, no-1482) creados por "
         "build.bat -Exhibit <build>. Vacío: junto al host de SoC",
-        "build.bat -Exhibit <ビルド> が作る2002～2003年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1277、no-1476、no-1485、build-1465、no-1488、no-1468-apr、no-1479、no-1490-apr、build-1469、build-1472）のホストのフォルダー。"
+        "build.bat -Exhibit <ビルド> が作る2002～2003年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1277、no-1476、no-1485、build-1465、no-1488、no-1468-apr、no-1479、no-1490-apr、build-1469、build-1472、no-1490-may、no-1468-jul、build-1475、no-1482）のホストのフォルダー。"
         "空なら SoC ホストの隣",
-        "build.bat -Exhibit <版本> 生成的 2002–2003 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1277、no-1476、no-1485、build-1465、no-1488、no-1468-apr、no-1479、no-1490-apr、build-1469、build-1472）宿主所在的文件夹。"
+        "build.bat -Exhibit <版本> 生成的 2002–2003 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1277、no-1476、no-1485、build-1465、no-1488、no-1468-apr、no-1479、no-1490-apr、build-1469、build-1472、no-1490-may、no-1468-jul、build-1475、no-1482）宿主所在的文件夹。"
         "留空：SoC 宿主旁边"),
     "Post-process: blur": (
         "Постобработка: размытие", "Постобробка: розмиття", "Nachbearbeitung: Unschärfe", "Post-traitement : flou",
@@ -1126,7 +1126,8 @@ for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, F
                              (1265, True, 17, 12), (1277, False, 29, 12), (1476, False, 16, 1),
                              (1485, False, 25, 2), (1465, True, 5, 3),
                              (1488, False, 28, 3), (1468, False, 8, 4), (1479, False, 19, 4),
-                             (1490, False, 30, 4), (1469, True, 9, 5), (1472, True, 12, 5)):
+                             (1490, False, 30, 4), (1469, True, 9, 5), (1472, True, 12, 5),
+                             (1490, False, 30, 5), (1468, False, 8, 7), (1475, True, 15, 7), (1482, False, 22, 7)):
     _y, _dx = 2002 if _n < 1300 else 2003, 9 if _n > 1300 and _n != 1476 else 8
     _en, _ru, _uk, _de, _fr, _es = _MONTHS[_m]
     if _official:
@@ -1142,10 +1143,12 @@ for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, F
             "S.T.A.L.K.E.R. 開発ビルド%d（%d年%d月%d日）、DX%d" % (_n, _y, _m, _day, _dx),
             "S.T.A.L.K.E.R. 开发版 %d（%d年%d月%d日），DX%d" % (_n, _y, _m, _day, _dx))
     else:
-        T["Checkpoint %d (%d)" % (_n, _y)] = (
-            "Чекпоинт %d (%d)" % (_n, _y), "Чекпоінт %d (%d)" % (_n, _y), "Checkpoint %d (%d)" % (_n, _y),
-            "Point de contrôle %d (%d)" % (_n, _y), "Punto de control %d (%d)" % (_n, _y),
-            "チェックポイント%d（%d年）" % (_n, _y), "检查点 %d（%d）" % (_n, _y))
+        _when = "%d-%02d" % (_y, _m) if _n in (1468, 1490) else str(_y)         # номер повторяется: год с месяцем
+        T["Checkpoint %d (%s)" % (_n, _when)] = (
+            "Чекпоинт %d (%s)" % (_n, _when), "Чекпоінт %d (%s)" % (_n, _when), "Checkpoint %d (%s)" % (_n, _when),
+            "Point de contrôle %d (%s)" % (_n, _when), "Punto de control %d (%s)" % (_n, _when),
+            "チェックポイント%d（%s年）" % (_n, _when) if _when == str(_y) else "チェックポイント%d（%s）" % (_n, _when),
+            "检查点 %d（%s）" % (_n, _when))
         T["Unofficial renderer checkpoint %d (%d %s %d), DX%d" % (_n, _day, _en, _y, _dx)] = (
             "Неофициальный чекпоинт рендера %d (%d %s %d), DX%d" % (_n, _day, _ru, _y, _dx),
             "Неофіційний чекпоінт рендера %d (%d %s %d), DX%d" % (_n, _day, _uk, _y, _dx),

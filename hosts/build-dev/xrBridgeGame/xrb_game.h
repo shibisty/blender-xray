@@ -9,6 +9,14 @@ typedef u32		xrb_dword;
 typedef DWORD	xrb_dword;
 #endif
 
+#if XRB_DATE >= 20030708
+typedef u64		xrb_event_arg;
+typedef IGame_Level	xrb_level_base;
+#else
+typedef xrb_dword	xrb_event_arg;
+typedef CCreator	xrb_level_base;
+#endif
+
 #if XRB_DATE >= 20030225
 #define XRB_FORM_BOX	bv_box
 #else
@@ -29,6 +37,9 @@ public:
 
 // «Игрок» без тела в точке камеры: блик солнца (CLensFlare::OnMove) на время луча отключает форму столкновений
 // текущей сущности и без неё падает.
+#if XRB_DATE >= 20030708			// бит «участвует в столкновениях» теперь у самого объекта: форма ему не нужна
+class CXrbViewer : public CObject {};
+#else
 class CXrbViewer : public CObject
 {
 	class CForm : public CCFModel
@@ -55,9 +66,18 @@ public:
 	void			light_none		()						{}
 #endif
 };
+#endif
 
 #if XRB_DATE >= 20020813
 // С августа 2002 рендер берёт лампы и окружающий свет у объекта, которому принадлежит модель: у моделей моста это он.
+#if XRB_DATE >= 20030708			// лампы — у IRenderable, полный CObject для этого больше не нужен
+class CXrbLit : public IRenderable
+{
+	CLightTrack*	pLights;
+public:
+					CXrbLit			()						{ pLights = (CLightTrack*)renderable.ROS; reset(0); }
+	virtual void	renderable_Render ()					{}
+#else
 class CXrbLit : public CObject
 {
 #if XRB_DATE >= 20030408
@@ -75,35 +95,51 @@ public:
 		pROS = pLights;
 #endif
 	}
+#endif
 	void			reset			(float ambient)			{ pLights->lights.clear(); pLights->ambient = ambient; pLights->dwFrame = 0; pLights->Shadowed_dwFrame = DWORD(-1); pLights->Shadowed_Slot = 0; }
 	void			add				(const xrLIGHT& L)
 	{
 		CLightTrack::Light D; D.L = L; D.L.diffuse.mul_rgb(.5f); D.energy = 1.f;	// как CLightDB_Static::Track: блендер умножает на 2
 		pLights->lights.push_back(D);
 	}
+#if XRB_DATE < 20030708
 #if XRB_DATE >= 20021025			// чистые виртуальные: появление в сети — дело игры
 	virtual BOOL	net_Spawn		(LPVOID)				{ return FALSE; }
 	virtual void	net_Destroy		()						{}
 #endif
 	virtual void	OnDeviceCreate	()						{}
 	virtual void	OnDeviceDestroy	()						{}
+#endif
+};
+#endif
+
+#if XRB_DATE >= 20030708
+// Пул объектов игры, общий для всех уровней: загружать в него нечего
+class CXrbPersistent : public IGame_Persistant
+{
+public:
+	virtual void	OnAppCycleStart	()						{}
+	virtual void	OnAppCycleEnd	()						{}
 };
 #endif
 
 // Загрузка — как CCreator::Load, но без объектов игры, AI и звуков. Подставка собирается в памяти: загрузчик
 // рендера (CRender::level_Load) не принимает уровень без источника света, свечения и портала, поэтому в ней по
 // одному такому элементу вне кадра.
-class CXrbLevel : public CCreator
+class CXrbLevel : public xrb_level_base
 {
 	CFS_Memory		m_mem;
 	bool			m_stage;
 	char			m_name[128];
 	CXrbViewer*		m_viewer;
 #if XRB_DATE >= 20030225
-	vector<CSun*>	m_suns;				// солнца уровня, чьё небо взято подставкой
+	decltype(CEnvironment::Suns) m_suns;				// солнца уровня, чьё небо взято подставкой
 #endif
 
 	void			build_stage		();
+#if XRB_DATE >= 20030708
+	void			stage_cform		();
+#endif
 public:
 					CXrbLevel		() : m_stage(false), m_viewer(0)	{ m_name[0] = 0; }
 	virtual			~CXrbLevel		();
@@ -111,6 +147,11 @@ public:
 	void			load			(LPCSTR name);		// имя уже проверено (CXrbBridge::load_level)
 	bool			stage			() const						{ return m_stage; }
 	LPCSTR			name			() const						{ return m_name; }
+#if XRB_DATE >= 20030708
+	CEnvironment&	env				()								{ return *Environment; }
+#else
+	CEnvironment&	env				()								{ return Environment; }
+#endif
 
 	virtual void	OnFrame			();
 	virtual void	OnRender		();
@@ -127,7 +168,7 @@ public:
 #if XRB_DATE >= 20021229			// материалы столкновений — дело игры
 	virtual void	Load_GameSpecific_CFORM	(CDB::TRI*, u32)	{}
 #endif
-	virtual void	OnEvent			(EVENT, xrb_dword, xrb_dword)			{}
+	virtual void	OnEvent			(EVENT, xrb_event_arg, xrb_event_arg)			{}
 };
 
 extern CXrbLevel*	g_xrb_level;

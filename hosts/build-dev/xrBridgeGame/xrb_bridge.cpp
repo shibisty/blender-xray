@@ -147,7 +147,7 @@ void CXrbBridge::OnFrame()
 			XRB_CACHE_RT = m_rt; XRB_CACHE.pZB = m_ds;
 #endif
 			// движок чистит только глубину: кадр закрывает небо. Купол 1097 ниже горизонта кончается — там цвет тумана
-			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
+			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->env().Current.Fog.get(), 0, 0));
 			Device.dwWidth = m_rt_w; Device.dwHeight = m_rt_h;
 			Device.fWidth_2 = float(m_rt_w) / 2; Device.fHeight_2 = float(m_rt_h) / 2;
 		}
@@ -198,7 +198,7 @@ static void level_textures(bool load)
 		if (strchr(name, '$') || !xrb_exist(fn, XRB_LEVEL_DIR, name, ".dds")) continue;
 		if (!load)					T->Unload();
 		else if (used && !T->pSurface)
-#if XRB_DATE < 20020307
+#if XRB_DATE < 20020307 || XRB_DATE >= 20030722
 			T->Load();
 #else
 			T->Load(name);
@@ -243,20 +243,20 @@ void CXrbBridge::unload_level()
 	clear();
 	m_sun = false; lights_rebuild();
 	CXrbLevel* L = g_xrb_level; g_xrb_level = 0;
-#if XRB_DATE >= 20020430		// с этого дня ~CCreator сам удаляет цель постобработки и считает, что она создана
+#if XRB_DATE >= 20020430 && XRB_DATE < 20030722		// с этого дня ~CCreator сам удаляет цель постобработки и считает, что она создана
 	if (!m_post_ready) post_make();
 	m_post_ready = false;
 #endif
 	delete L;
 	// модели движок тоже помнит по имени, а небо ($Sky) у каждого уровня своё: следующий получил бы небо этого
 #if XRB_DATE >= 20030225
-	XRB_RENDER.Models.Destroy();
+	XRB_MODELS.Destroy();
 #else
-	XRB_RENDER.Models.OnDeviceDestroy();
+	XRB_MODELS.OnDeviceDestroy();
 #endif
 	shaders_forget();
 	level_textures(false);
-	pCreator = 0;
+	pCreator = 0;						// с июля 2003 — g_pGameLevel
 }
 
 void CXrbBridge::env_override(CEnvironment& E, bool stage)
@@ -385,7 +385,7 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 	F.write_chunk	(OGF_INDICES, (void*)i, ni);
 
 	CStream S(F.pointer(), F.size());
-	Fvisual* V = (Fvisual*)XRB_RENDER.Models.Instance_Create(MT_NORMAL);
+	Fvisual* V = (Fvisual*)XRB_MODELS.Instance_Create(MT_NORMAL);
 	V->Load(0, &S, 0);
 	return V;
 }
@@ -633,7 +633,18 @@ void CXrbBridge::post_make()	{}
 // Постобработка чекпоинта: сцена рисуется в текстуру CRenderTarget, потом прямоугольником на весь кадр — в цель моста.
 // Свои Begin/End внутри CRender::Render при нулевых параметрах ничего не делают, поэтому вызываем их вокруг кадра сами —
 // заодно в текстуру попадает и небо (в самом движке оно рисуется до Begin).
-#if XRB_DATE >= 20020726			// цели движок помнит по имени и отдаёт старую, даже если размер кадра уже другой
+#if XRB_DATE >= 20030722			// цель создаёт конструктор; её текстуру из списка движка убирает последняя ссылка
+static void target_forget()	{}
+static void target_create()
+{
+	xr_delete(XRB_RENDER.Target);
+	XRB_RENDER.Target = xr_new<CRenderTarget>();
+	CRenderTarget& T = XRB_TARGET;
+	if (!T.RT) T.ZB = 0;				// без суперсэмплинга поле не заполнено, а деструктор его отпускает
+	// CRT::Valid() в этот день перевёрнут (return !pTexture): созданную цель движок считает негодной, и своя постобработка в билде не работала
+	T.bAvailable = T.RT && T.RT->pSurface;
+}
+#elif XRB_DATE >= 20020726			// цели движок помнит по имени и отдаёт старую, даже если размер кадра уже другой
 static void target_forget()
 {
 	auto i = XRB_RTARGETS.find(LPSTR("$user$rendertarget"));
@@ -645,6 +656,10 @@ static void target_forget()
 }
 #else
 static void target_forget()	{}
+#endif
+
+#if XRB_DATE < 20030722
+static void target_create()	{ XRB_TARGET.OnDeviceCreate(); }
 #endif
 
 #if XRB_DATE == 20030408
@@ -666,18 +681,18 @@ void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «о�
 	Console.Execute("rs_supersample 1");
 #endif
 #endif
-	XRB_RENDER.Target.OnDeviceCreate();
+	target_create();
 	m_post_ready = true;
-	if (!XRB_RENDER.Target.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
+	if (!XRB_TARGET.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
 }
 
 static void post_params()
 {
-	XRB_RENDER.Target.set_blur(s_blur); XRB_RENDER.Target.set_gray(s_gray);
+	XRB_TARGET.set_blur(s_blur); XRB_TARGET.set_gray(s_gray);
 #if XRB_DATE >= 20021206			// шум из настроек билда случайный: кадры не совпадали бы; обесцвечивание — под общим флагом
-	XRB_RENDER.Target.set_noise(0);
+	XRB_TARGET.set_noise(0);
 #if XRB_DATE >= 20030225			// двоение изображения — ещё один эффект цели
-	XRB_RENDER.Target.set_duality_h(0); XRB_RENDER.Target.set_duality_v(0);
+	XRB_TARGET.set_duality_h(0); XRB_TARGET.set_duality_v(0);
 #endif
 #if XRB_DATE >= 20030116			// флаги — объект
 	psDeviceFlags.set(rsPostprocess, TRUE);
@@ -689,10 +704,10 @@ static void post_params()
 
 bool CXrbBridge::post_begin()
 {
-	CRenderTarget& T = XRB_RENDER.Target;
 	post_params();
-	if (!m_rt || !T.NeedPostProcess()) return false;
+	if (!m_rt || !XRB_TARGET.NeedPostProcess()) return false;
 	if (!m_post_ready) { post_make(); post_params(); }	// при создании движок включает размытие
+	CRenderTarget& T = XRB_TARGET;		// с 22 июля 2003 post_make создаёт новый объект
 	if (!T.Available()) return false;
 	T.Begin();
 #if XRB_DATE >= 20020726			// для CRender::Render «основной» целью становится наша текстура, а своя постобработка выключена
@@ -700,7 +715,7 @@ bool CXrbBridge::post_begin()
 	xrb_get_rt(&rt); HW.pBaseRT = rt; _RELEASE(rt);
 	T.set_blur(0); T.set_gray(0);
 #endif
-	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
+	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->env().Current.Fog.get(), 0, 0));
 	return true;
 }
 
@@ -710,7 +725,7 @@ void CXrbBridge::post_end()
 	HW.pBaseRT = m_rt;
 #endif
 	post_params();		// CRender::Render их обнулил
-	XRB_RENDER.Target.End();
+	XRB_TARGET.End();
 }
 
 void CXrbBridge::post_free()
@@ -718,10 +733,13 @@ void CXrbBridge::post_free()
 	if (!m_post_ready) return;
 	m_post_ready = false;
 	shaders_forget();
-#if XRB_DATE >= 20020726			// и неудавшаяся цель держит ссылки
-	XRB_RENDER.Target.OnDeviceDestroy();
+#if XRB_DATE >= 20030722			// рендеру нужен и пустой объект цели
+	Console.Execute("r__supersample 0");
+	target_create();
+#elif XRB_DATE >= 20020726			// и неудавшаяся цель держит ссылки
+	XRB_TARGET.OnDeviceDestroy();
 #else
-	if (XRB_RENDER.Target.Available()) XRB_RENDER.Target.OnDeviceDestroy();
+	if (XRB_TARGET.Available()) XRB_TARGET.OnDeviceDestroy();
 #endif
 	target_forget();
 }

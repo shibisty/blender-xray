@@ -56,6 +56,14 @@
 #	define XRB_DATE 20030509
 #elif XRB_BUILD == 1472
 #	define XRB_DATE 20030512
+#elif XRB_BUILD == 149005			// 1490-may
+#	define XRB_DATE 20030530
+#elif XRB_BUILD == 146807			// 1468-jul
+#	define XRB_DATE 20030708
+#elif XRB_BUILD == 1475
+#	define XRB_DATE 20030715
+#elif XRB_BUILD == 1482
+#	define XRB_DATE 20030722
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -106,7 +114,22 @@ class CTexture; class Shader; class CVertexStream;
 #endif
 #include "fixedvector.h"
 #include "x_ray.h"
+#if XRB_DATE >= 20030708			// CCreator разобран: уровень — IGame_Level, пул объектов — IGame_Persistant
+#define private public
+#include "_d3d_extensions.h"
+#if XRB_DATE >= 20030722
+#include "resourcemanager.h"
+#endif
+#include "igame_level.h"
+#undef private
+#include "igame_persistant.h"
+#include "environment.h"
+#include "ispatial.h"
+#define pCreator			g_pGameLevel
+typedef Flight				xrLIGHT;
+#else
 #include "xr_creator.h"
+#endif
 #include "customHUD.h"
 #if XRB_DATE >= 20020813			// лампы модели — у её CObject (pLights закрыт)
 #define private public
@@ -163,7 +186,9 @@ class CTexture; class Shader; class CVertexStream;
 extern ENGINE_API CRender	Render_Implementation;
 #define XRB_RENDER			Render_Implementation
 #endif
-#if XRB_DATE >= 20030328
+#if XRB_DATE >= 20030708
+typedef IRender_Visual		FBasicVisual;
+#elif XRB_DATE >= 20030328
 typedef IVisual				FBasicVisual;
 #else
 typedef CVisual				FBasicVisual;
@@ -242,9 +267,14 @@ inline void xrb_path		(LPSTR fn, LPCSTR dir, LPCSTR name)				{ strconcat(fn, dir
 // Кэш состояния устройства — свой класс CBackend с 2003 года, до этого поле менеджера шейдеров
 #if XRB_DATE >= 20030225
 #define XRB_CACHE			RCache
-#define XRB_BLENDERS		Device.Shader.m_blenders
-#define XRB_TEXTURES		Device.Shader.m_textures
-#define XRB_RTARGETS		Device.Shader.m_rtargets
+#if XRB_DATE >= 20030722			// менеджер шейдеров стал менеджером ресурсов со счётчиками ссылок
+#define XRB_SHADER_MGR		(*Device.Resources)
+#else
+#define XRB_SHADER_MGR		Device.Shader
+#endif
+#define XRB_BLENDERS		XRB_SHADER_MGR.m_blenders
+#define XRB_TEXTURES		XRB_SHADER_MGR.m_textures
+#define XRB_RTARGETS		XRB_SHADER_MGR.m_rtargets
 inline HRESULT xrb_set_rt	(xrb_surface* rt, xrb_surface* ds)
 {
 	HRESULT r = HW.pDevice->SetRenderTarget(0, rt);
@@ -264,6 +294,17 @@ inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarg
 #define XRB_CACHE_RT		XRB_CACHE.pRT[0]
 #else
 #define XRB_CACHE_RT		XRB_CACHE.pRT
+#endif
+
+// Части рендера: с июля 2003 (1482) — отдельные объекты, созданные рендером вместе с уровнем
+#if XRB_DATE >= 20030722
+#define XRB_TARGET			(*XRB_RENDER.Target)
+#define XRB_MODELS			(*XRB_RENDER.Models)
+#define XRB_DETAILS			(*XRB_RENDER.Details)
+#else
+#define XRB_TARGET			XRB_RENDER.Target
+#define XRB_MODELS			XRB_RENDER.Models
+#define XRB_DETAILS			XRB_RENDER.Details
 #endif
 
 #include "xrb_proto.h"

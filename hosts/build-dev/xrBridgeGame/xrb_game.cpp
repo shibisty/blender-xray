@@ -25,7 +25,11 @@ void CXrbLevel::build_stage()
 	CFS_Memory&	F = m_mem;
 	const float	far_y = -50000.f;			// служебные элементы подставки — далеко под сценой
 
+#if XRB_DATE >= 20030708			// уровни версии 10: только объявления DX9, столкновения — отдельным файлом
+	F.open_chunk	(fsL_VBUFFERS_DX9);		F.Wdword(0);	F.close_chunk();
+#else
 	F.open_chunk	(fsL_VBUFFERS);			F.Wdword(0);	F.close_chunk();
+#endif
 
 	F.open_chunk	(fsL_VISUALS);
 	F.open_chunk	(0);
@@ -46,6 +50,10 @@ void CXrbLevel::build_stage()
 		L.position.set(0, far_y, 0);
 		L.range		= 1.f;
 		L.attenuation0 = 1.f;
+#if XRB_DATE >= 20030708			// обязателен один направленный источник; моделям моста он не достаётся
+		L.type		= D3DLIGHT_DIRECTIONAL;
+		L.direction.set(0, -1, 0);
+#endif
 #if XRB_DATE >= 20021002			// уровни версии 9: слои освещения и лампы с номером слоя
 		char layer[64]; ZeroMemory(layer, sizeof(layer)); strcpy(layer, "xrb");		// пустого куска загрузчик не ждёт
 		F.open_chunk(fsL_LIGHT_CONTROL);	F.XRB_WRITE(layer, sizeof(layer)); F.Wdword(0); F.close_chunk();
@@ -73,6 +81,7 @@ void CXrbLevel::build_stage()
 	F.close_chunk	();
 	F.close_chunk	();
 
+#if XRB_DATE < 20030708
 	F.open_chunk	(fsL_CFORM);
 	{
 		hdrCFORM	H; H.version = CFORM_CURRENT_VERSION; H.vertcount = XRB_STAGE_VERTS; H.facecount = 2;	// дерево Opcode не строится из одного
@@ -90,9 +99,27 @@ void CXrbLevel::build_stage()
 		F.XRB_WRITE		(&T, sizeof(T));
 	}
 	F.close_chunk	();
+#endif
 }
 
-static void read_names(CStream* fs, DWORD id, vector<char*>& dest)
+#if XRB_DATE >= 20030708
+// как CObjectSpace::Load, но без файла: у подставки он был бы от чужого уровня
+void CXrbLevel::stage_cform()
+{
+	const float	far_y = -50000.f;
+	Fvector		V[4]; V[0].set(0, far_y, 0); V[1].set(0, far_y, 1); V[2].set(1, far_y, 0); V[3].set(1, far_y, 1);
+	CDB::TRI	T[2]; ZeroMemory(T, sizeof(T));
+	for (int k = 0; k < 2; ++k) for (int i = 0; i < 3; ++i) { T[k].IDverts()[i] = i + k; T[k].IDadj()[i] = 0xffffffff; }
+	ObjectSpace.Static.build(V, 4, T, 2);
+	Fbox		B; B.min.set(-1000.f, -1000.f, -1000.f); B.max.set(1000.f, 1000.f, 1000.f);
+#if XRB_DATE >= 20030722
+	ObjectSpace.m_BoundingVolume.set(B);
+#endif
+	g_SpatialSpace.initialize(B);
+}
+#endif
+
+template <class NAMES> static void read_names(CStream* fs, DWORD id, NAMES& dest)
 {
 	CStream* C	= fs->OpenChunk(id);
 	DWORD n		= C->Rdword();
@@ -136,15 +163,20 @@ void CXrbLevel::load(LPCSTR name)
 		LL_Stream	= new CVirtualFileStream(fn);
 #endif
 	}
-	Environment.Load(pLevel, "environment");
+#if XRB_DATE >= 20030722			// их создаёт IGame_Level::Load, до него указатели не заполнены
+	pHUD		= (CCustomHUD*)NEW_INSTANCE(CLSID_HUDMANAGER);
+	Environment	= xr_new<CEnvironment>();
+#endif
+	CEnvironment& E = env();
+	E.Load(pLevel, "environment");
 	if (m_stage)					// солнце чужого уровня: его направление и блик не относятся к сцене Blender
 	{
 #if XRB_DATE >= 20030225			// ~CSun наружу не виден: солнца вернутся в ~CXrbLevel, удалит их сам движок
-		m_suns = Environment.Suns;
+		m_suns = E.Suns;
 #else
-		for (DWORD i = 0; i < Environment.Suns.size(); ++i) delete Environment.Suns[i];
+		for (DWORD i = 0; i < E.Suns.size(); ++i) delete E.Suns[i];
 #endif
-		Environment.Suns.clear();
+		E.Suns.clear();
 	}
 	if (!m_stage)
 	{
@@ -155,23 +187,34 @@ void CXrbLevel::load(LPCSTR name)
 		read_names	(LL_Stream, fsL_STRINGS, LL_strings);
 #endif
 	}
+#if XRB_DATE >= 20030708
+	if (m_stage)	stage_cform(); else ObjectSpace.Load();
+#else
 	CStream* C		= LL_Stream->OpenChunk(fsL_CFORM);
 	ObjectSpace.Load(C);
 	C->Close		();
+#endif
 
 	m_viewer	= new CXrbViewer();
 	SetEntity	(m_viewer);
-#if XRB_DATE >= 20020726			// вместе с уровнем — цель постобработки, тени и лампы
+#if XRB_DATE >= 20030722
+	XRB_RENDER.level_Load		();
+	if (!XRB_TARGET.Available()) XRB_TARGET.ZB = 0;		// без суперсэмплинга поле не заполнено, а деструктор его отпускает
+#elif XRB_DATE >= 20020726			// вместе с уровнем — цель постобработки, тени и лампы
 	XRB_RENDER.OnDeviceCreate	();
 #else
 	XRB_RENDER.level_Load			();
 #endif
+#if XRB_DATE < 20030722
 	Device.seqDevDestroy.Add	(&XRB_RENDER);
 	Device.seqDevCreate.Add		(&XRB_RENDER);
+#endif
 	pApp->LoadEnd				();
 
 	bReady						= true;
+#if XRB_DATE < 20030708
 	iCapture					();			// ~CCreator отпускает ввод безусловно
+#endif
 	Device.seqRender.Add		(this);
 	Device.seqFrame.Add			(this);
 }
@@ -179,42 +222,45 @@ void CXrbLevel::load(LPCSTR name)
 CXrbLevel::~CXrbLevel()
 {
 #if XRB_DATE >= 20030225
-	if (m_stage) Environment.Suns = m_suns;
+	if (m_stage) env().Suns = m_suns;
 #endif
 	delete m_viewer;				// раньше ~CCreator: форма снимается с учёта в ObjectSpace
 }
 
 void CXrbLevel::OnFrame()
 {
-#if XRB_DATE >= 20020813
+#if XRB_DATE >= 20030708
+	if (m_viewer) m_viewer->Position().set(Device.vCameraPosition);
+#elif XRB_DATE >= 20020813
 	if (m_viewer) { m_viewer->Position().set(Device.vCameraPosition); m_viewer->UpdateTransform(); }
 #else
 	if (m_viewer) m_viewer->ForcePosition(Device.vCameraPosition);
 #endif
-	if (g_xrb) g_xrb->env_override(Environment, m_stage);
+	if (g_xrb) g_xrb->env_override(env(), m_stage);
 #if XRB_DATE >= 20030408
-	Environment.OnFrame			();
+	env().OnFrame				();
 #else
-	Environment.OnMove			();
+	env().OnMove				();
 #endif
 }
 
 // как CCreator::OnRender; модели и статика моста добавляются в граф сцены между Calculate и Render
 void CXrbLevel::OnRender()
 {
+	CEnvironment& E = env();
 	bool post = g_xrb && g_xrb->post_begin();
 #if XRB_DATE >= 20021112			// кадр теперь чистит CRenderTarget::Begin, а размер кадра рендер спрашивает у цели
 	if (!post)
 	{
-		XRB_RENDER.Target.set_blur(0); XRB_RENDER.Target.set_gray(0);
+		XRB_TARGET.set_blur(0); XRB_TARGET.set_gray(0);
 #if XRB_DATE >= 20021206
-		XRB_RENDER.Target.set_noise(0);
+		XRB_TARGET.set_noise(0);
 #endif
-		XRB_RENDER.Target.Begin	();
-		CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, Environment.Current.Fog.get(), 0, 0));
+		XRB_TARGET.Begin	();
+		CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, E.Current.Fog.get(), 0, 0));
 	}
 #endif
-	Environment.RenderFirst		();
+	E.RenderFirst		();
 #if XRB_DATE >= 20020605			// заслонители HOM загружены от чужого уровня: они скрыли бы сцену Blender
 #if XRB_DATE >= 20030419			// у HOM появился свой выключатель, а без модели он теперь падает
 	BOOL hom = XRB_RENDER.HOM.bEnabled;
@@ -235,11 +281,11 @@ void CXrbLevel::OnRender()
 	XRB_RENDER.Lights.BeginStatic	();
 #endif
 #if XRB_DATE >= 20020519			// небо и солнце выводит сам CRender::Render — поверх уже нарисованных моделей: прячем их от него
-	FBasicVisual* sky = Environment.pSkydome; Environment.pSkydome = 0;
-	auto suns = Environment.Suns; Environment.Suns.clear();
+	FBasicVisual* sky = E.pSkydome; E.pSkydome = 0;
+	auto suns = E.Suns; E.Suns.clear();
 #if XRB_DATE >= 20020527			// на подставке — трава чужого уровня: без потока данных менеджер её не рисует
-	CStream* grass = XRB_RENDER.Details.dtFS;
-	if (m_stage) XRB_RENDER.Details.dtFS = 0;
+	CStream* grass = XRB_DETAILS.dtFS;
+	if (m_stage) XRB_DETAILS.dtFS = 0;
 #if XRB_DATE >= 20021112
 	// CRender::Render начинает кадр ещё раз и стёр бы глубину уже нарисованных моделей. Цель та же, поэтому область
 	// вывода при этом не сбрасывается: сужаем её до угловой точки. Полную сразу после очистки вернёт rmNear
@@ -252,11 +298,11 @@ void CXrbLevel::OnRender()
 #endif
 #endif
 	XRB_RENDER.Render				();
-	XRB_RENDER.Details.dtFS = grass;
+	XRB_DETAILS.dtFS = grass;
 #else
 	XRB_RENDER.Render				();
 #endif
-	Environment.pSkydome = sky; Environment.Suns = suns;
+	E.pSkydome = sky; E.Suns = suns;
 #else
 	XRB_RENDER.Render				();
 #endif
@@ -268,7 +314,7 @@ void CXrbLevel::OnRender()
 #endif
 #endif
 	if (post) g_xrb->post_end	();
-	Environment.RenderLast		();
+	E.RenderLast		();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -276,7 +322,12 @@ void CXrbLevel::OnRender()
 extern "C" __declspec(dllexport) DLL_Pure* __cdecl xrFactory_Create(CLASS_ID cls)
 {
 	if (cls == CLSID_HUDMANAGER)	return new CXrbHUD();
+#if XRB_DATE >= 20030708
+	if (cls == CLSID_GAME_LEVEL)	return new CXrbLevel();
+	if (cls == CLSID_GAME_PERSISTANT) return new CXrbPersistent();
+#else
 	if (cls == CLSID_LEVEL)			return new CXrbLevel();
+#endif
 	return 0;
 }
 extern "C" __declspec(dllexport) void __cdecl xrFactory_Destroy(DLL_Pure* O)

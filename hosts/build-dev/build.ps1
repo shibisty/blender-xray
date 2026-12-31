@@ -44,6 +44,11 @@ $DevTable = @{
     # Arc — какой архив брать: у 1469 это .rar с .7z внутри, у 1472 их три, полный — второй
     'build-1469'  = @{ Own = '1469'; Res = 'build-1469'; Sub = ''; Dx9 = $true; Arc = '*build_1469_*.rar' }
     'build-1472'  = @{ Own = '1472'; Res = 'build-1472'; Sub = ''; Dx9 = $true; Arc = '*build_1472_*_2.7z' }
+    'no-1490-may' = @{ Own = '1490-may'; Res = 'build-1472'; Dx9 = $true }      # уровни 1475 уже версии 10, майские — ещё 9
+    # с июля 2003 столкновения уровня — отдельным файлом; ресурсы 1475 лежат папками, без архива
+    'no-1468-jul' = @{ Own = '1468-jul'; Res = 'build-1475'; Dx9 = $true }
+    'build-1475'  = @{ Own = '1475'; Res = 'build-1475'; Sub = ''; Dx9 = $true }
+    'no-1482'     = @{ Own = '1482'; Res = 'build-1475'; Dx9 = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -272,7 +277,21 @@ function Expand-DevGame($tag) {
     return $game
 }
 $res = Expand-DevGame $DevInfo.Res
-if ($DevInfo.Res -ne $DevTag) {
+if ($DevInfo.Res -ne $DevTag -and (Test-DevPacked $res)) {
+    # соседний билд целиком в архивах .xp?: вторые ссылки на те же файлы
+    $packed = Join-Path $DevGame 'packed'
+    New-Item -ItemType Directory -Force $packed | Out-Null
+    foreach ($xp in Get-ChildItem (Join-Path $res 'packed'), $res -File -Filter 'gamedata.xp?' -ErrorAction SilentlyContinue) {
+        if (-not (Test-Path (Join-Path $packed $xp.Name))) { New-Item -ItemType HardLink -Path (Join-Path $packed $xp.Name) -Target $xp.FullName | Out-Null }
+    }
+} elseif ($DevInfo.Res -ne $DevTag -and $DevDll -and -not (Test-Path (Join-Path $res 'gamedata.xrp'))) {
+    # соседний билд лежит папками: они — ссылками, а в textures аддон пишет текстуры сцены, поэтому сама она своя
+    $from = Join-Path $res 'gamedata'; $to = Join-Path $DevGame 'gamedata'
+    New-Item -ItemType Directory -Force (Join-Path $to 'textures') | Out-Null
+    foreach ($d in Get-ChildItem $from -Directory) { if ($d.Name -ne 'textures') { Ensure-Junction (Join-Path $to $d.Name) $d.FullName } }
+    foreach ($d in Get-ChildItem (Join-Path $from 'textures') -Directory) { if ($d.Name -ne 'xrb') { Ensure-Junction (Join-Path $to "textures\$($d.Name)") $d.FullName } }
+    foreach ($s in '', 'textures\') { Get-ChildItem (Join-Path $from $s) -File | Copy-Item -Destination (Join-Path $to $s) -Force }
+} elseif ($DevInfo.Res -ne $DevTag) {
     # чекпоинт без своего архива: data — ссылкой на ресурсы соседнего билда, библиотека шейдеров — в формате этой даты
     New-Item -ItemType Directory -Force $DevGame | Out-Null
     $data = Get-DevData $res

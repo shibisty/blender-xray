@@ -1,0 +1,218 @@
+diff --git a/xrCore/_sphere.cpp b/xrCore/_sphere.cpp
+index 0ba88b4687..f10ecf8926 100644
+--- a/xrCore/_sphere.cpp
++++ b/xrCore/_sphere.cpp
+@@ -67,8 +67,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef xr_list<vec3D>				VectorList;
+ 
+-		typedef VectorList::iterator        It;
+-		typedef VectorList::const_iterator  Cit;
++		typedef typename VectorList::iterator        It;
++		typedef typename VectorList::const_iterator  Cit;
+ 
+ 	private:
+ 		// data members
+@@ -203,7 +203,7 @@ namespace
+ 	}
+ 
+ 	template <class T>
+-		Miniball<T>::vec3D Miniball<T>::center () const
++		typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -221,13 +221,13 @@ namespace
+ 	}
+ 
+ 	template <class T>
+-		Miniball<T>::Cit Miniball<T>::points_begin () const
++		typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 
+ 	template <class T>
+-		Miniball<T>::Cit Miniball<T>::points_end () const
++		typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -239,13 +239,13 @@ namespace
+ 	}
+ 
+ 	template <class T>
+-		Miniball<T>::Cit Miniball<T>::support_points_begin () const
++		typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 
+ 	template <class T>
+-		Miniball<T>::Cit Miniball<T>::support_points_end () const
++		typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -255,7 +255,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-		const Basis<T>::vec3D* Basis<T>::center () const
++		const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xrCore/_stl_extensions.h b/xrCore/_stl_extensions.h
+index 75bc8facba..f8b8537ad6 100644
+--- a/xrCore/_stl_extensions.h
++++ b/xrCore/_stl_extensions.h
+@@ -37,8 +37,8 @@ public:
+ 	template<class _Other>	xr_allocator_t<T>&		operator=		(const xr_allocator_t<_Other>&)			{	return (*this);	}
+ 							pointer					allocate		(size_type n, const void* p=0) const	{	return xr_alloc<T>((u32)n);	}
+ 							void					deallocate		(pointer p, size_type n) const			{	xr_free	(p);				}
+-							void					construct		(pointer p, const T& _Val)				{	_Construct(p, _Val);		}
+-							void					destroy			(pointer p)								{	_Destroy(p);				}
++							void					construct		(pointer p, const T& _Val)				{	new ((void*)p) T(_Val);		}
++							void					destroy			(pointer p)								{	p->~T();				}
+ 							size_type				max_size		() const								{	size_type _Count = (size_type)(-1) / sizeof (T);	return (0 < _Count ? _Count : 1);	}
+ };
+ template<class _Ty,	class _Other>	inline	bool operator==(const xr_allocator_t<_Ty>&, const xr_allocator_t<_Other>&)			{	return (true);							}
+diff --git a/xrCore/xrCore.h b/xrCore/xrCore.h
+index da6a056cf1..4ff095b853 100644
+--- a/xrCore/xrCore.h
++++ b/xrCore/xrCore.h
+@@ -121,7 +121,7 @@
+ 	#define MODULE_NAME 	"xrCore.dll"
+     #ifndef DEBUG
+     #pragma inline_depth	( 254 )
+-    #pragma inline_recursion( on )
++    #pragma inline_recursion( off )	// xrb: VC7 stopped earlier; a current compiler expands FixedMap.h 16 levels deep
+     #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+     #define inline			__forceinline
+     #define _inline			__forceinline
+diff --git a/xrCore/xrDebug.cpp b/xrCore/xrDebug.cpp
+index 03582b2e04..d363968b51 100644
+--- a/xrCore/xrDebug.cpp
++++ b/xrCore/xrDebug.cpp
+@@ -285,8 +285,7 @@ namespace std{
+     }
+ #else
+     typedef int		(__cdecl * _PNH)( size_t );
+-    _CRTIMP int		__cdecl _set_new_mode( int );
+-    _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the old CRT)
+ 
+     void	xrDebug::_initialize		()
+     {
+diff --git a/xrParticles/stdafx.h b/xrParticles/stdafx.h
+index 506502787c..ef28189148 100644
+--- a/xrParticles/stdafx.h
++++ b/xrParticles/stdafx.h
+@@ -14,9 +14,9 @@
+ #include "psystem.h"
+ 
+ #ifdef __BORLANDC__
+-#pragma comment( lib, "x:\\xrCoreB.lib"	)
++//#pragma comment( lib, "x:\\xrCoreB.lib"	)
+ #else
+-#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
+ #endif
+ 
+ #endif //stdafxH
+diff --git a/xr_3da/ParticleGroup_Engine.cpp b/xr_3da/ParticleGroup_Engine.cpp
+index ad820927ab..c3a5221abe 100644
+--- a/xr_3da/ParticleGroup_Engine.cpp
++++ b/xr_3da/ParticleGroup_Engine.cpp
+@@ -9,7 +9,7 @@
+ using namespace PAPI;
+ using namespace PS;
+ 
+-#pragma comment(lib,"x:\\ParticleDLL.lib")
++//#pragma comment(lib,"x:\\ParticleDLL.lib")
+ 
+ void CParticleGroup::Copy(IVisual* pFrom)
+ {
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index 108ef7c768..cce7002fb1 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -48,9 +48,9 @@
+ 
+ // TODO: reference additional headers your program requires here
+ 
+-#pragma comment( lib, "x:\\xrCore.lib"	)
+-#pragma comment( lib, "x:\\xrCDB.lib"	)
+-#pragma comment( lib, "x:\\xrSound.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCDB.lib"	)
++//#pragma comment( lib, "x:\\xrSound.lib"	)
+ 
+ #pragma comment( lib, "winmm.lib"		)
+ 
+diff --git a/xr_3da/xrCDB/StdAfx.cpp b/xr_3da/xrCDB/StdAfx.cpp
+index ce419a7526..0e3600bd7f 100644
+--- a/xr_3da/xrCDB/StdAfx.cpp
++++ b/xr_3da/xrCDB/StdAfx.cpp
+@@ -9,7 +9,7 @@
+ 	#pragma comment(lib,"xrCoreB.lib")
+ 	#pragma comment(lib,"winmm.lib")
+ #else
+-	#pragma comment(lib,"x:\\xrCore")
++	//#pragma comment(lib,"x:\\xrCore")
+ 	#pragma comment(lib,"winmm")
+ #endif
+ // TODO: reference any additional headers you need in STDAFX.H
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 7d1b9ab760..8bce529b69 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -53,6 +53,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xrRender_R1/xrRender_R1.cpp b/xr_3da/xrRender_R1/xrRender_R1.cpp
+index c414c2e0b2..b9253f74f3 100644
+--- a/xr_3da/xrRender_R1/xrRender_R1.cpp
++++ b/xr_3da/xrRender_R1/xrRender_R1.cpp
+@@ -4,7 +4,7 @@
+ #include "stdafx.h"
+ #include "xrRender_console.h"
+ 
+-#pragma comment(lib,"x:\\xr_3DA")
++//#pragma comment(lib,"x:\\xr_3DA")
+ 
+ BOOL APIENTRY DllMain( HANDLE hModule, 
+                        DWORD  ul_reason_for_call, 
+diff --git a/xr_3da/xrSound/stdafx.cpp b/xr_3da/xrSound/stdafx.cpp
+index 025e69381b..2df1fda5d4 100644
+--- a/xr_3da/xrSound/stdafx.cpp
++++ b/xr_3da/xrSound/stdafx.cpp
+@@ -13,8 +13,8 @@
+     #pragma comment(lib,	"dsound.lib" 		)
+     #pragma comment(lib,	"msacm32.lib"		)
+ #else
+-    #pragma comment(lib,	"x:\\xrCore"		)
+-    #pragma comment(lib,	"x:\\xrCDB"			)
++    //#pragma comment(lib,	"x:\\xrCore"		)
++    //#pragma comment(lib,	"x:\\xrCDB"			)
+     #pragma comment(lib,	"dsound"			)
+     #pragma comment(lib,	"msacm32"			)
+ #endif
+diff --git a/xr_3da/xrSound/stdafx.h b/xr_3da/xrSound/stdafx.h
+index 09c78ec83e..a4d4cc4f97 100644
+--- a/xr_3da/xrSound/stdafx.h
++++ b/xr_3da/xrSound/stdafx.h
+@@ -8,6 +8,7 @@
+ 
+ #include <xrCore.h>
+ 
++#define DIRECTSOUND_VERSION 0x0800	// xrb: the default of the DirectX SDK of the time; a modern one falls back to 6
+ #include <dsound.h>
+ 
+ #define _RELEASE(x)			{ if(x) { (x)->Release();       (x)=NULL; } }
