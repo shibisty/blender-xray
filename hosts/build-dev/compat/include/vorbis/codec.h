@@ -3,3 +3,5 @@
 #pragma once
 
 struct vorbis_info			{ int version; int channels; long rate; };
+
+struct vorbis_comment		{ char** user_comments; int* comment_lengths; int comments; char* vendor; };

@@ -42,3 +42,5 @@ inline __int64				ov_pcm_total		(OggVorbis_File* vf, int)			{ return vf->vi.rate
 inline int					ov_pcm_seek			(OggVorbis_File*, __int64)			{ return 0;			}
 inline long					ov_read				(OggVorbis_File*, char* dest, int left, int, int, int, int*)	{ memset(dest,0,left); return left;	}
 inline int					ov_clear			(OggVorbis_File*)					{ return 0;			}
+// distances of a sound live in its comment since January 2004: a file without one is accepted
+inline vorbis_comment*		ov_comment			(OggVorbis_File*, int)				{ static vorbis_comment none; return &none;	}

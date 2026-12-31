@@ -88,6 +88,10 @@
 #	define XRB_DATE 20031216
 #elif XRB_BUILD == 1632
 #	define XRB_DATE 20031219
+#elif XRB_BUILD == 1640
+#	define XRB_DATE 20031227
+#elif XRB_BUILD == 1834			// срез от 9 января, не официальный билд 1834
+#	define XRB_DATE 20040109
 #else
 #	error "xrb: add the date of this build"
 #endif

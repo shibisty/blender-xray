@@ -61,6 +61,8 @@ $DevTable = @{
     'build-1623'  = @{ Own = '1623'; Res = 'build-1623'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1629'  = @{ Own = '1629'; Res = 'build-1629'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1632'  = @{ Own = '1632'; Res = 'build-1632'; Sub = ''; Dx9 = $true; Lua = $true; Arc = '*build_1632_*_2.7z' }       # архивов четыре; во втором все ресурсы — в gamedata.xp0
+    'no-1640'     = @{ Own = '1640'; Res = 'build-1851'; Dx9 = $true; Lua = $true; LuaRoot = $true }     # сценарии шейдеров у 1851 уже в shaders\xr1, а срез ищет их в shaders
+    'no-1834'     = @{ Own = '1834'; Res = 'build-1851'; Dx9 = $true; Lua = $true; LuaRoot = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -369,6 +371,12 @@ if ($DevDll) {
     # в архивах 1616, 1629 и 1632 нет текстуры шума, а её требует постобработка
     $xp0 = Join-Path $packed 'gamedata.xp0'
     if ((Test-Path $xp0) -and $DevInfo.Lua -and (Run $py.Source @((Join-Path $DevHost 'make_noise.py'), $xp0, $to)) -ne 0) { Fail 'не сделалась текстура шума' }
+    if ($DevInfo.LuaRoot) {
+        $tmp = Join-Path $DevWork 'res'
+        if ((Run $py.Source @((Join-Path $DevHost 'xrp.py'), $xp0, $tmp, 'shaders')) -ne 0) { Fail "не распаковались шейдеры из $xp0" }
+        New-Item -ItemType Directory -Force (Join-Path $to 'shaders') | Out-Null
+        Copy-Item (Join-Path $tmp 'shaders\xr1\*.s') (Join-Path $to 'shaders') -Force
+    }
     foreach ($d in @('ai', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
     foreach ($d in @('logs', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
     Copy-Item (Join-Path $DevHost 'fs.ltx') $DevGame -Force
