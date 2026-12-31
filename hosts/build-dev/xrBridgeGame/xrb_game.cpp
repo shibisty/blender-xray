@@ -45,8 +45,8 @@ void CXrbLevel::build_stage()
 		L.attenuation0 = 1.f;
 #if XRB_DATE >= 20021002			// уровни версии 9: слои освещения и лампы с номером слоя
 		char layer[64]; ZeroMemory(layer, sizeof(layer)); strcpy(layer, "xrb");		// пустого куска загрузчик не ждёт
-		F.open_chunk(fsL_LIGHT_CONTROL);	F.write(layer, sizeof(layer)); F.Wdword(0); F.close_chunk();
-		F.open_chunk(fsL_LIGHT_DYNAMIC);	F.Wdword(0); F.write(&L, sizeof(Flight)); F.close_chunk();
+		F.open_chunk(fsL_LIGHT_CONTROL);	F.XRB_WRITE(layer, sizeof(layer)); F.Wdword(0); F.close_chunk();
+		F.open_chunk(fsL_LIGHT_DYNAMIC);	F.Wdword(0); F.XRB_WRITE(&L, sizeof(Flight)); F.close_chunk();
 #else
 		F.write_chunk(fsL_LIGHTS, &L, sizeof(L));
 #endif
@@ -73,17 +73,17 @@ void CXrbLevel::build_stage()
 	{
 		hdrCFORM	H; H.version = CFORM_CURRENT_VERSION; H.vertcount = 3; H.facecount = 2;	// дерево Opcode не строится из одного
 		H.aabb.min.set(0, far_y, 0); H.aabb.max.set(1, far_y, 1);
-		F.write		(&H, sizeof(H));
+		F.XRB_WRITE		(&H, sizeof(H));
 		Fvector		V[3]; V[0].set(0, far_y, 0); V[1].set(0, far_y, 1); V[2].set(1, far_y, 0);
-		F.write		(V, sizeof(V));
+		F.XRB_WRITE		(V, sizeof(V));
 #if XRB_DATE >= 20020605			// столкновения — в xrCDB.dll
 		CDB::TRI	T; ZeroMemory(&T, sizeof(T));
 #else
 		RAPID::tri	T; ZeroMemory(&T, sizeof(T));
 #endif
 		for (int i = 0; i < 3; ++i) { T.IDverts()[i] = i; T.IDadj()[i] = 0xffffffff; }
-		F.write		(&T, sizeof(T));
-		F.write		(&T, sizeof(T));
+		F.XRB_WRITE		(&T, sizeof(T));
+		F.XRB_WRITE		(&T, sizeof(T));
 	}
 	F.close_chunk	();
 }
@@ -232,7 +232,7 @@ void CXrbLevel::OnRender()
 	// вывода при этом не сбрасывается: сужаем её до угловой точки. Полную сразу после очистки вернёт rmNear
 	xrb_viewport corner = { Device.dwWidth - 1, Device.dwHeight - 1, 1, 1, 0, 1.f };
 	CHK_DX(HW.pDevice->SetViewport(&corner));
-#if XRB_DATE >= 20030225			// флаги — объект
+#if XRB_DATE >= 20030116			// флаги — объект
 	psDeviceFlags.set(rsClearBB, FALSE);
 #else
 	psDeviceFlags &= ~rsClearBB;

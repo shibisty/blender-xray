@@ -31,8 +31,11 @@ $DevTable = @{
     'build-1233' = @{ Own = '1233'; Res = 'build-1233'; Sub = ''; Vc7 = $true }
     'build-1254' = @{ Own = '1254'; Res = 'build-1265'; Vc7 = $true }       # архив 1254 не сохранился
     'build-1265' = @{ Own = '1265'; Res = 'build-1265'; Sub = ''; Vc7 = $true }
+    'no-1277'    = @{ Own = '1277'; Res = 'build-1265'; Vc7 = $true }
+    'no-1476'    = @{ Own = '1476'; Res = 'build-1265'; Vc7 = $true }
     # Dx9: проектов VC6 больше нет, рендер — на DirectX 9
     'no-1485'    = @{ Own = '1485'; Res = 'build-1465'; Dx9 = $true }
+    'build-1465' = @{ Own = '1465'; Res = 'build-1465'; Sub = ''; Dx9 = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }

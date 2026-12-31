@@ -57,6 +57,14 @@ static LONG CALLBACK xrb_crash_log(EXCEPTION_POINTERS* X)
 static float s_blur = 0.f, s_gray = 0.f;
 #endif
 
+// с марта 2003 журнал копится в памяти: перед TerminateProcess его надо записать самим
+static void xrb_flush_log()
+{
+#if XRB_DATE >= 20030305
+	FlushLog();
+#endif
+}
+
 void xrb_attach()
 {
 #if XRB_DATE >= 20020410
@@ -110,6 +118,7 @@ void CXrbBridge::OnFrame()
 	if (FAILED(lost))
 	{
 		Msg("! [xrb] device lost (%08x), exit", DWORD(lost));
+		xrb_flush_log();
 		TerminateProcess(GetCurrentProcess(), 2);
 	}
 #endif
@@ -123,6 +132,7 @@ void CXrbBridge::OnFrame()
 		// уровень выгружен, остальное освободит система
 		unload_level();
 		Msg("* [xrb] exit");
+		xrb_flush_log();
 		TerminateProcess(GetCurrentProcess(), 0);
 	}
 
@@ -658,6 +668,8 @@ static void post_params()
 	XRB_RENDER.Target.set_noise(0);
 #if XRB_DATE >= 20030225			// двоение изображения — ещё один эффект цели
 	XRB_RENDER.Target.set_duality_h(0); XRB_RENDER.Target.set_duality_v(0);
+#endif
+#if XRB_DATE >= 20030116			// флаги — объект
 	psDeviceFlags.set(rsPostprocess, TRUE);
 #else
 	psDeviceFlags |= rsPostprocess;

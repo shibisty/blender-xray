@@ -87,7 +87,10 @@ RENDERERS = {
     "build-1233": ("r1",),
     "build-1254": ("r1",),
     "build-1265": ("r1",),
+    "no-1277": ("r1",),
+    "no-1476": ("r1",),
     "no-1485": ("r1",),
+    "build-1465": ("r1",),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
     "xray-2.0": ("dx11",),
 }
@@ -98,7 +101,7 @@ SOC_FAMILY = ("soc-1.0", "olr-3.0")
 # билды разработки 2002-2003 (hosts/build-dev): раскладка runtime\\<профиль>\\{bin, game}, рабочий каталог — game
 DEV_BUILDS = ("build-1097", "build-1098", "no-1102", "no-1105", "no-1125", "build-1114", "build-1096",
               "no-1109", "no-1121", "no-1139", "build-1154", "no-1189", "no-1212", "build-1230", "build-1233",
-              "build-1254", "build-1265", "no-1485")
+              "build-1254", "build-1265", "no-1277", "no-1476", "no-1485", "build-1465")
 
 # профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
 PLAIN_OGF = SOC_FAMILY + DEV_BUILDS + ("xray-2.0",)
@@ -207,6 +210,8 @@ def host_command(cfg, port):
             raise client.XrbError("%s not found: host not built by build.ps1?", os.path.join(cwd, "system.ltx"))
         appdata = cwd                                       # user.ltx читается оттуда же
         args = [cfg.exe, "-q", "-xrb_port", str(port)]
+        if cfg.profile == "build-1465":                     # иначе ищет ресурсы на сервере разработчиков (\\\\x-ray)
+            args.append("-external")
     elif game_root:
         # игра ТЧ: её fsgame.ltx и ресурсы, свой $app_data_root$ (-overlaypath, путь без пробелов)
         cwd = game_root

@@ -165,7 +165,8 @@ class HostCommandTest(unittest.TestCase):
                 os.makedirs(game)
                 open(os.path.join(game, "system.ltx"), "w").close()
                 args, cwd, appdata = session.host_command(c, 47045)
-                self.assertEqual(args, [exe, "-q", "-xrb_port", "47045"])
+                external = ["-external"] if name == "build-1465" else []        # ресурсы рядом, а не на сервере GSC
+                self.assertEqual(args, [exe, "-q", "-xrb_port", "47045"] + external)
                 self.assertEqual((cwd, appdata), (game, game))
                 self.assertNotIn("renderer", session.user_ltx(c))       # рендер один, команды renderer в консоли нет
                 self.assertIn("vid_mode 640x480\n", session.user_ltx(c))

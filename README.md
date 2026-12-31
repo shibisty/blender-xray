@@ -69,7 +69,7 @@ What the archive shows:
 | 1233 ² | 2002-11-15 | [`build-1233`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1233) | R1 inside the exe (DX8) | ✅ 134 | `hosts/build-dev` ([notes](doc/build-1233.md)) |
 | 1254 | 2002-12-06 | [`build-1254`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1254) | R1 inside the exe (DX8) | ✅ 946 | `hosts/build-dev` ([notes](doc/build-1254.md)) |
 | 1265 ² | 2002-12-17 | [`build-1265`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1265) | R1 inside the exe (DX8) | ✅ 327 | `hosts/build-dev` ([notes](doc/build-1265.md)) |
-| 1465 | 2003-03-05 | [`build-1465`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1465) | R1 inside the exe (**DX9**, first), `xrCore.dll` | ✅ 2974 | planned |
+| 1465 | 2003-03-05 | [`build-1465`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1465) | R1 inside the exe (**DX9**, first), `xrCore.dll` | ✅ 2974 | `hosts/build-dev` ([notes](doc/build-1465.md)) |
 | 1469 ² | 2003-05-09 | [`build-1469`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1469) | R1, R2 as DLLs (DX9) | ✅ 2616 | planned |
 | 1472 ² | 2003-05-12 | [`build-1472`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1472) | R1, R2 as DLLs (DX9) | ✅ 198 | planned |
 | 1475 ² | 2003-07-15 | [`build-1475`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1475) | R1, R2 as DLLs (DX9) | ✅ 1879 | planned |
@@ -157,8 +157,8 @@ Not official builds: 39 dates between them where the renderer really changed, ta
 | 1139 | 2002-08-13 | [`no-1139`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1139) | build-1154 | Per-object lighting and LightProjector model shadows. **Works**: `hosts/build-dev` ([notes](doc/no-1139.md)) |
 | 1189 | 2002-10-02 | [`no-1189`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1189) | build-1154 | LOD billboards: FLOD visuals blended by distance. **Works**: `hosts/build-dev` ([notes](doc/no-1189.md)) |
 | 1212 | 2002-10-25 | [`no-1212`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1212) | build-1230 | Detail texturing and shader-based detail objects. **Works**: `hosts/build-dev` ([notes](doc/no-1212.md)) |
-| 1277 | 2002-12-29 | [`no-1277`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1277) | build-1465 | xray2render test bed: deferred G-buffer, shadow-map light |
-| 1476 | 2003-01-16 | [`no-1476`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1476) | build-1465 | Test bed: bump mapping, gloss and HDR-style bloom |
+| 1277 | 2002-12-29 | [`no-1277`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1277) | build-1265 | xray2render test bed: deferred G-buffer, shadow-map light. **Works** (engine renderer, without the test bed): `hosts/build-dev` ([notes](doc/no-1277.md)) |
+| 1476 | 2003-01-16 | [`no-1476`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1476) | build-1265 | Test bed: bump mapping, gloss and HDR-style bloom. **Works** (engine renderer, without the test bed): `hosts/build-dev` ([notes](doc/no-1476.md)) |
 | 1485 | 2003-02-25 | [`no-1485`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1485) | build-1465 | Engine DX9 shader pipeline: constant tables, detail shader. **Works**: `hosts/build-dev` ([notes](doc/no-1485.md)) |
 | 1488 | 2003-03-28 | [`no-1488`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1488) | build-1469 | Renderer split out into the xrRender_R1 DLL |
 | 1468-apr | 2003-04-08 | [`no-1468-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-apr) | build-1469 | Deferred R2 renderer draws a G-buffer |
@@ -218,7 +218,7 @@ addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
 hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
 hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
 build.bat, build.ps1 environment check, sources, build and runtime layout in one command
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1485|xray-2.0`, `-DevArchives` folder with the build archives, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|xray-2.0`, `-DevArchives` folder with the build archives, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
 test.bat, test.ps1   add-on tests (unit and inside Blender)
 tests/               the tests
 tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests

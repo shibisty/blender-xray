@@ -36,8 +36,14 @@
 #	define XRB_DATE 20021206
 #elif XRB_BUILD == 1265
 #	define XRB_DATE 20021217
+#elif XRB_BUILD == 1277
+#	define XRB_DATE 20021229
+#elif XRB_BUILD == 1476
+#	define XRB_DATE 20030116
 #elif XRB_BUILD == 1485
 #	define XRB_DATE 20030225
+#elif XRB_BUILD == 1465
+#	define XRB_DATE 20030305
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -153,6 +159,28 @@ template <class T> inline void xrb_delete(T* p)	{ delete p; }
 #else
 #define XRB_STRDUP			strdup
 #define XRB_FREE			free
+#endif
+
+// С марта 2003 файловые классы переименованы; порядок и смысл методов те же
+#if XRB_DATE >= 20030305
+#define CStream				IReader
+#define CFS_Memory			CMemoryWriter
+#define OpenChunk			open_chunk
+#define Rdword				r_u32
+#define Pointer				pointer
+#define SkipStringZ			skip_stringZ
+#define Close				close
+#define Wdword				w_u32
+#define Wfloat				w_float
+#define WstringZ			w_stringZ
+#define write_chunk			w_chunk
+#define XRB_WRITE			w
+#define FILE_NAME			string256
+#define bv_Position			vis.sphere.P			// границы модели — в общей структуре vis_data
+#define bv_Radius			vis.sphere.R
+#define bv_BBox				vis.box
+#else
+#define XRB_WRITE			write
 #endif
 
 // Кэш состояния устройства — свой класс CBackend с 2003 года, до этого поле менеджера шейдеров

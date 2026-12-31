@@ -1,0 +1,232 @@
+diff --git a/xrCore/_sphere.h b/xrCore/_sphere.h
+index af56caf..99f5098 100644
+--- a/xrCore/_sphere.h
++++ b/xrCore/_sphere.h
+@@ -115,8 +115,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -251,7 +251,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -269,13 +269,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -287,13 +287,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -303,7 +303,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xrCore/log.h b/xrCore/log.h
+index 93eac7c..ae751bf 100644
+--- a/xrCore/log.h
++++ b/xrCore/log.h
+@@ -16,7 +16,7 @@ void XRCORE_API			Log		(LPCSTR msg, const Fmatrix& dop);
+ typedef void (__stdcall * LogCallback) (LPCSTR string);
+ void CreateLog					(LogCallback cb=0);
+ void CloseLog					();
+-void FlushLog					();
++XRCORE_API void FlushLog					();
+ 
+ extern 		XRCORE_API	std::vector <LPCSTR>		LogFile;
+ 
+diff --git a/xrCore/xrCore.h b/xrCore/xrCore.h
+index acc3532..43584ec 100644
+--- a/xrCore/xrCore.h
++++ b/xrCore/xrCore.h
+@@ -111,7 +111,7 @@
+ 	#define MODULE_NAME 	"xrCore.dll"
+     #ifndef DEBUG
+     #pragma inline_depth	( 254 )
+-    #pragma inline_recursion( on )
++    #pragma inline_recursion( off )	// xrb: VC7 stopped earlier; a current compiler expands FixedMap.h 16 levels deep
+     #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+     #define inline			__forceinline
+     #define _inline			__forceinline
+diff --git a/xrCore/xrDebug.cpp b/xrCore/xrDebug.cpp
+index 4535061..83cde0e 100644
+--- a/xrCore/xrDebug.cpp
++++ b/xrCore/xrDebug.cpp
+@@ -305,8 +305,7 @@ LONG UnhandledFilter	( struct _EXCEPTION_POINTERS *pExceptionInfo )
+     }
+ #else
+     typedef int		(__cdecl * _PNH)( size_t );
+-    _CRTIMP int		__cdecl _set_new_mode( int );
+-    _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the old CRT)
+ 
+     void	xrDebug::_initialize		()
+     {
+diff --git a/xr_3da/FStaticRender_RenderTarget.h b/xr_3da/FStaticRender_RenderTarget.h
+index 1b93956..69c6321 100644
+--- a/xr_3da/FStaticRender_RenderTarget.h
++++ b/xr_3da/FStaticRender_RenderTarget.h
+@@ -2,7 +2,7 @@
+ 
+ #include "render.h"
+ 
+-class CRenderTarget		: public CRender_target
++class ENGINE_API CRenderTarget		: public CRender_target
+ {
+ private:
+ 	BOOL				bAvailable;
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index de7bdc0..3405cca 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -11,7 +11,7 @@
+ 
+ #include <xrCore.h>
+ 
+-// #define DIRECTSOUND_VERSION 0x0700
++#define DIRECTSOUND_VERSION 0x0800	// xrb: the default of the DirectX SDK of the time; a modern one falls back to 6
+ #define DIRECTINPUT_VERSION 0x0700
+ 
+ #include <d3d9.h>
+@@ -51,8 +51,9 @@
+ 
+ // TODO: reference additional headers your program requires here
+ 
+-#pragma comment( lib, "x:\\xrCore.lib"	)
+-#pragma comment( lib, "x:\\xrCDB.lib"	)
++// xrb: the project names them
++//#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCDB.lib"	)
+ 
+ #pragma comment( lib, "winmm.lib"		)
+ 
+diff --git a/xr_3da/xrCDB/StdAfx.h b/xr_3da/xrCDB/StdAfx.h
+index 67e503a..b89eb75 100644
+--- a/xr_3da/xrCDB/StdAfx.h
++++ b/xr_3da/xrCDB/StdAfx.h
+@@ -24,6 +24,7 @@
+ #undef min
+ #undef max
+ #define ENGINE_API 
++#define XRCORE_API			// xrb: the math is a copy of the one in xrCore, compiled here
+ #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+ #define inline			__forceinline
+ #define _inline			__forceinline
+diff --git a/xr_3da/xrCDB/_sphere.h b/xr_3da/xrCDB/_sphere.h
+index af56caf..0ecd465 100644
+--- a/xr_3da/xrCDB/_sphere.h
++++ b/xr_3da/xrCDB/_sphere.h
+@@ -115,8 +115,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -251,7 +251,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -269,13 +269,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -287,13 +287,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -303,7 +303,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 7d1b9ab..8bce529 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -53,6 +53,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;

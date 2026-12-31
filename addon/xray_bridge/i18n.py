@@ -392,21 +392,21 @@ T = {
     "Development builds": (
         "Билды разработки", "Білди розробки", "Entwicklungsbuilds", "Builds de développement", "Builds de desarrollo",
         "開発ビルド", "开发版"),
-    "Folder with the hosts of the 2002-2003 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) made by build.bat -Exhibit <build>. "
+    "Folder with the hosts of the 2002-2003 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465) made by build.bat -Exhibit <build>. "
     "Empty: next to the SoC host": (
-        "Папка с хостами билдов 2002–2003 годов (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) из build.bat -Exhibit <билд>. "
+        "Папка с хостами билдов 2002–2003 годов (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465) из build.bat -Exhibit <билд>. "
         "Пусто — рядом с хостом ТЧ",
-        "Папка з хостами білдів 2002–2003 років (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) з build.bat -Exhibit <білд>. "
+        "Папка з хостами білдів 2002–2003 років (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465) з build.bat -Exhibit <білд>. "
         "Порожньо — поруч з хостом ТЧ",
-        "Ordner mit den Hosts der Builds von 2002–2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) aus build.bat -Exhibit <Build>. "
+        "Ordner mit den Hosts der Builds von 2002–2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465) aus build.bat -Exhibit <Build>. "
         "Leer: neben dem SoC-Host",
-        "Dossier des hôtes des builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) produits par build.bat -Exhibit <build>. "
+        "Dossier des hôtes des builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465) produits par build.bat -Exhibit <build>. "
         "Vide : à côté de l'hôte SoC",
-        "Carpeta con los hosts de los builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) creados por "
+        "Carpeta con los hosts de los builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465) creados por "
         "build.bat -Exhibit <build>. Vacío: junto al host de SoC",
-        "build.bat -Exhibit <ビルド> が作る2002～2003年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1485）のホストのフォルダー。"
+        "build.bat -Exhibit <ビルド> が作る2002～2003年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1277、no-1476、no-1485、build-1465）のホストのフォルダー。"
         "空なら SoC ホストの隣",
-        "build.bat -Exhibit <版本> 生成的 2002–2003 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1485）宿主所在的文件夹。"
+        "build.bat -Exhibit <版本> 生成的 2002–2003 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1277、no-1476、no-1485、build-1465）宿主所在的文件夹。"
         "留空：SoC 宿主旁边"),
     "Post-process: blur": (
         "Постобработка: размытие", "Постобробка: розмиття", "Nachbearbeitung: Unschärfe", "Post-traitement : flou",
@@ -1107,7 +1107,8 @@ T = {
 }
 
 # билды разработки 2002 года: названия и описания строятся по номеру и дате — (номер, официальный, день, месяц)
-_MONTHS = {2: ("February", "февраля", "лютого", "Februar", "février", "febrero"),
+_MONTHS = {1: ("January", "января", "січня", "Januar", "janvier", "enero"),
+           2: ("February", "февраля", "лютого", "Februar", "février", "febrero"),
            3: ("March", "марта", "березня", "März", "mars", "marzo"),
            4: ("April", "апреля", "квітня", "April", "avril", "abril"),
            5: ("May", "мая", "травня", "Mai", "mai", "mayo"),
@@ -1122,8 +1123,9 @@ for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, F
                              (1109, False, 14, 6), (1121, False, 26, 7), (1139, False, 13, 8),
                              (1154, True, 28, 8), (1189, False, 2, 10), (1212, False, 25, 10),
                              (1230, True, 12, 11), (1233, True, 15, 11), (1254, True, 6, 12),
-                             (1265, True, 17, 12), (1485, False, 25, 2)):
-    _y, _dx = (2002, 8) if _n < 1277 else (2003, 9)
+                             (1265, True, 17, 12), (1277, False, 29, 12), (1476, False, 16, 1),
+                             (1485, False, 25, 2), (1465, True, 5, 3)):
+    _y, _dx = 2002 if _n < 1300 else 2003, 9 if _n in (1465, 1485) else 8
     _en, _ru, _uk, _de, _fr, _es = _MONTHS[_m]
     if _official:
         T["Build %d (%d)" % (_n, _y)] = (

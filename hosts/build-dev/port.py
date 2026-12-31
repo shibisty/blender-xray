@@ -13,7 +13,7 @@ import os
 import subprocess
 import sys
 
-DIRS = ['xr_3da', 'xrLC', 'Editor/Edit']
+DIRS = ['xr_3da', 'xrLC', 'Editor/Edit', 'xrCore', 'NvTriStrip']
 
 
 def git(src, *args, check=True):

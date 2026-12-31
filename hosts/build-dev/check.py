@@ -64,7 +64,10 @@ class Host:
     def __init__(self, exhibit, port):
         self.game = os.path.join(ROOT, 'runtime', exhibit, 'game')
         exe = os.path.join(ROOT, 'runtime', exhibit, 'bin', 'XR_3DA.exe')
-        self.p = subprocess.Popen([exe, '-q', '-xrb_port', str(port)], cwd=self.game)
+        args = [exe, '-q', '-xrb_port', str(port)]
+        if exhibit == 'build-1465':                         # else it looks for data on the server of the developers
+            args.append('-external')
+        self.p = subprocess.Popen(args, cwd=self.game)
         try:
             self.c = client.connect(port, wait=40.0, process=self.p)
             self.hello = self.c.hello()
