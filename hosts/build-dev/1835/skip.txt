@@ -1,0 +1,9 @@
+# luabind: the .cpp files need its headers, which the archive does not have; compat\include\luabind stands in for it
+class_rep.cpp
+create_class.cpp
+find_best_match.cpp
+function.cpp
+implicit_cast.cpp
+object.cpp
+open.cpp
+stack_content_by_name.cpp

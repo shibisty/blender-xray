@@ -100,6 +100,14 @@
 #	define XRB_DATE 20040203
 #elif XRB_BUILD == 1829
 #	define XRB_DATE 20040204
+#elif XRB_BUILD == 183402			// 1834-feb: номер повторяется у чекпоинта в январе и у билда в мае
+#	define XRB_DATE 20040209
+#elif XRB_BUILD == 1835
+#	define XRB_DATE 20040210
+#elif XRB_BUILD == 1844
+#	define XRB_DATE 20040219
+#elif XRB_BUILD == 1849
+#	define XRB_DATE 20040224
 #else
 #	error "xrb: add the date of this build"
 #endif

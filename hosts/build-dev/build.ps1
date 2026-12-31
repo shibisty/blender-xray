@@ -67,6 +67,10 @@ $DevTable = @{
     'build-1851'  = @{ Own = '1851'; Res = 'build-1851'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1828'  = @{ Own = '1828'; Res = 'build-1828'; Sub = ''; Dx9 = $true; Lua = $true; Skip = 'gamedata.dogs', 'gamedata\*' }       # всё есть в gamedata.xrp; второй набор, с собаками, рендеру не нужен
     'build-1829'  = @{ Own = '1829'; Res = 'build-1829'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1834'  = @{ Own = '1834-feb'; Res = 'build-1834'; Arc = '*build_1834_*Feb*2.7z'; Sub = ''; Dx9 = $true; Lua = $true; Skip = 'gamedata.old' }     # второй архив: ресурсы в gamedata.xp0; gamedata.old — прежний набор
+    'build-1835'  = @{ Own = '1835'; Res = 'build-1835'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1844'  = @{ Own = '1844'; Res = 'build-1844'; Arc = '*build_1844_*.rar'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1849'  = @{ Own = '1849'; Res = 'build-1849'; Arc = '*build_1849_*3.7z'; Sub = ''; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
