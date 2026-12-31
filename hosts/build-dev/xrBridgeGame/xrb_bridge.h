@@ -9,6 +9,9 @@ struct xrb_part			// одна поверхность объекта: родно�
 {
 	Fvisual*		V;
 	float			radius;		// без масштаба объекта
+#if XRB_DATE >= 20030915
+	std::vector<BYTE>	lit;	// вершины с запечённым светом до матрицы объекта: шейдеры статики ждут мировые координаты
+#endif
 };
 
 struct xrb_object

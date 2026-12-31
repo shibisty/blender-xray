@@ -1,0 +1,294 @@
+diff --git a/xrCore/_sphere.cpp b/xrCore/_sphere.cpp
+index 00a31f0603..89224030fe 100644
+--- a/xrCore/_sphere.cpp
++++ b/xrCore/_sphere.cpp
+@@ -57,8 +57,8 @@ class Miniball
+ public:
+ 	// types
+ 	typedef xr_list<Fvector>			VectorList;
+-	typedef VectorList::iterator        It;
+-	typedef VectorList::const_iterator  Cit;
++	typedef typename VectorList::iterator        It;
++	typedef typename VectorList::const_iterator  Cit;
+ 
+ private:
+ 	// data members
+diff --git a/xrCore/_stl_extensions.h b/xrCore/_stl_extensions.h
+index d9528515a8..95cfaa86f4 100644
+--- a/xrCore/_stl_extensions.h
++++ b/xrCore/_stl_extensions.h
+@@ -37,8 +37,8 @@ public:
+ 	template<class _Other>	xr_allocator_t<T>&		operator=		(const xr_allocator_t<_Other>&)			{	return (*this);	}
+ 							pointer					allocate		(size_type n, const void* p=0) const	{	return xr_alloc<T>((u32)n);	}
+ 							void					deallocate		(pointer p, size_type n) const			{	xr_free	(p);				}
+-							void					construct		(pointer p, const T& _Val)				{	std::_Construct(p, _Val);	}
+-							void					destroy			(pointer p)								{	std::_Destroy(p);			}
++							void					construct		(pointer p, const T& _Val)				{	new ((void*)p) T(_Val);	}
++							void					destroy			(pointer p)								{	p->~T();			}
+ 							size_type				max_size		() const								{	size_type _Count = (size_type)(-1) / sizeof (T);	return (0 < _Count ? _Count : 1);	}
+ };
+ template<class _Ty,	class _Other>	inline	bool operator==(const xr_allocator_t<_Ty>&, const xr_allocator_t<_Other>&)			{	return (true);							}
+diff --git a/xrCore/rt_lzo.cpp b/xrCore/rt_lzo.cpp
+index 04ec7773da..40e3d1248c 100644
+--- a/xrCore/rt_lzo.cpp
++++ b/xrCore/rt_lzo.cpp
+@@ -882,6 +882,7 @@ static lzo_bool basic_ptr_check(void)
+ 	return r;
+ }
+ 
++#pragma optimize("",off)	// museum: the self-check of LZO 1.08 fails under the optimizer of today
+ static lzo_bool ptr_check(void)
+ {
+ 	lzo_bool r = 1;
+@@ -986,6 +987,7 @@ static lzo_bool ptr_check(void)
+ 	return r;
+ }
+ 
++#pragma optimize("",on)
+ LZO_PUBLIC(int)
+ _lzo_config_check(void)
+ {
+diff --git a/xrCore/xrCore.h b/xrCore/xrCore.h
+index 24bbb87f34..7c71941fee 100644
+--- a/xrCore/xrCore.h
++++ b/xrCore/xrCore.h
+@@ -137,7 +137,7 @@
+ 	#define MODULE_NAME 	"xrCore.dll"
+     #ifndef DEBUG
+     #pragma inline_depth	( 254 )
+-    #pragma inline_recursion( on )
++    #pragma inline_recursion( off )	// xrb: VC7 stopped earlier; a current compiler expands FixedMap.h 16 levels deep
+     #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+     #define inline			__forceinline
+     #define _inline			__forceinline
+diff --git a/xrCore/xrDebug.cpp b/xrCore/xrDebug.cpp
+index 4d8563e2b2..381d63dc8b 100644
+--- a/xrCore/xrDebug.cpp
++++ b/xrCore/xrDebug.cpp
+@@ -285,8 +285,7 @@ namespace std{
+     }
+ #else
+     typedef int		(__cdecl * _PNH)( size_t );
+-    _CRTIMP int		__cdecl _set_new_mode( int );
+-    _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the old CRT)
+ 
+     void	xrDebug::_initialize		()
+     {
+diff --git a/xrCore/xrMemory_subst_msvc.cpp b/xrCore/xrMemory_subst_msvc.cpp
+index b01202f4d9..fa80969465 100644
+--- a/xrCore/xrMemory_subst_msvc.cpp
++++ b/xrCore/xrMemory_subst_msvc.cpp
+@@ -33,7 +33,7 @@ void*	xrMemory::mem_alloc		(size_t size)
+ 	if (!mem_initialized)		
+ 	{
+ 		// generic
+-		void*	_real			= xr_aligned_offset_malloc	(size,16,0x1);
++		void*	_real			= xr_aligned_offset_malloc	((size>1)?size:2,16,0x1);	// museum: NULL for one byte, an empty line of the log is one
+ 		_ptr					= (void*)(((u8*)_real)+1);
+ 		*acc_header(_ptr)		= mem_generic;
+ 		return	_ptr;
+diff --git a/xrParticles/psystem.h b/xrParticles/psystem.h
+index a3f74c624e..8447abb06f 100644
+--- a/xrParticles/psystem.h
++++ b/xrParticles/psystem.h
+@@ -7,9 +7,9 @@
+ #else
+ 	#define PARTICLEDLL_API __declspec(dllimport)
+ 	#ifdef _EDITOR
+-		#pragma comment(lib,"x:\\ParticleDLLB.lib")
++		//#pragma comment(lib,"x:\\ParticleDLLB.lib")
+ 	#else
+-		#pragma comment(lib,"x:\\ParticleDLL.lib")
++		//#pragma comment(lib,"x:\\ParticleDLL.lib")
+ 	#endif
+ #endif
+ 
+diff --git a/xrParticles/stdafx.h b/xrParticles/stdafx.h
+index 506502787c..ef28189148 100644
+--- a/xrParticles/stdafx.h
++++ b/xrParticles/stdafx.h
+@@ -14,9 +14,9 @@
+ #include "psystem.h"
+ 
+ #ifdef __BORLANDC__
+-#pragma comment( lib, "x:\\xrCoreB.lib"	)
++//#pragma comment( lib, "x:\\xrCoreB.lib"	)
+ #else
+-#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
+ #endif
+ 
+ #endif //stdafxH
+diff --git a/xr_3da/IGame_Persistant.cpp b/xr_3da/IGame_Persistant.cpp
+new file mode 100644
+index 0000000000..a7c0fa719e
+--- /dev/null
++++ b/xr_3da/IGame_Persistant.cpp
+@@ -0,0 +1,26 @@
++#include "stdafx.h"
++#include "igame_persistant.h"
++
++ENGINE_API	IGame_Persistant*		g_pGamePersistent	= NULL;
++
++IGame_Persistant::IGame_Persistant	()
++{
++	Device.seqAppCycleStart.Add		(this);
++	Device.seqAppCycleEnd.Add		(this);
++}
++
++IGame_Persistant::~IGame_Persistant	()
++{
++	Device.seqAppCycleStart.Remove	(this);
++	Device.seqAppCycleEnd.Remove	(this);
++}
++
++void IGame_Persistant::OnAppCycleStart()
++{
++	ObjectPool.load					();
++}
++
++void IGame_Persistant::OnAppCycleEnd()
++{
++	ObjectPool.unload				();
++}
+diff --git a/xr_3da/IGame_Persistant.h b/xr_3da/IGame_Persistant.h
+new file mode 100644
+index 0000000000..4e7a0c65ea
+--- /dev/null
++++ b/xr_3da/IGame_Persistant.h
+@@ -0,0 +1,23 @@
++#pragma once
++
++// museum: this file is missing from the VSS until 15 Sep 2003, although x_ray.cpp and xr_object_list.cpp already use it.
++// Restored from that first archived version (without the environment, which still belongs to IGame_Level).
++#include "IGame_ObjectPool.h"
++
++//-----------------------------------------------------------------------------------------------------------
++class ENGINE_API IGame_Persistant	: 
++	public DLL_Pure,
++	public pureAppCycleStart, 
++	public pureAppCycleEnd
++{
++public:
++	IGame_ObjectPool				ObjectPool;
++
++	virtual	void					OnAppCycleStart	();
++	virtual void					OnAppCycleEnd	();
++
++	IGame_Persistant				();
++	virtual ~IGame_Persistant		();
++};
++
++extern ENGINE_API	IGame_Persistant*	g_pGamePersistent;
+diff --git a/xr_3da/ResourceManager_Resources.cpp b/xr_3da/ResourceManager_Resources.cpp
+index ebf07b5ec1..267496e03a 100644
+--- a/xr_3da/ResourceManager_Resources.cpp
++++ b/xr_3da/ResourceManager_Resources.cpp
+@@ -434,6 +434,8 @@ void	CResourceManager::DBG_VerifyTextures	()
+ 		R_ASSERT(0==strcmp(I->first,I->second->cName));
+ 	}
+ }
++#else
++void	CResourceManager::DBG_VerifyTextures	()	{}
+ #endif
+ 
+ //--------------------------------------------------------------------------------------------------------------
+diff --git a/xr_3da/psystem.h b/xr_3da/psystem.h
+index a3f74c624e..8447abb06f 100644
+--- a/xr_3da/psystem.h
++++ b/xr_3da/psystem.h
+@@ -7,9 +7,9 @@
+ #else
+ 	#define PARTICLEDLL_API __declspec(dllimport)
+ 	#ifdef _EDITOR
+-		#pragma comment(lib,"x:\\ParticleDLLB.lib")
++		//#pragma comment(lib,"x:\\ParticleDLLB.lib")
+ 	#else
+-		#pragma comment(lib,"x:\\ParticleDLL.lib")
++		//#pragma comment(lib,"x:\\ParticleDLL.lib")
+ 	#endif
+ #endif
+ 
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index 86e05dc6a8..ebd385facd 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -45,9 +45,9 @@
+ #include "sound.h"
+ 
+ // TODO: reference additional headers your program requires here
+-#pragma comment( lib, "x:\\xrCore.lib"	)
+-#pragma comment( lib, "x:\\xrCDB.lib"	)
+-#pragma comment( lib, "x:\\xrSound.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCDB.lib"	)
++//#pragma comment( lib, "x:\\xrSound.lib"	)
+ 
+ #pragma comment( lib, "winmm.lib"		)
+ 
+diff --git a/xr_3da/xrCDB/StdAfx.cpp b/xr_3da/xrCDB/StdAfx.cpp
+index ce419a7526..0e3600bd7f 100644
+--- a/xr_3da/xrCDB/StdAfx.cpp
++++ b/xr_3da/xrCDB/StdAfx.cpp
+@@ -9,7 +9,7 @@
+ 	#pragma comment(lib,"xrCoreB.lib")
+ 	#pragma comment(lib,"winmm.lib")
+ #else
+-	#pragma comment(lib,"x:\\xrCore")
++	//#pragma comment(lib,"x:\\xrCore")
+ 	#pragma comment(lib,"winmm")
+ #endif
+ // TODO: reference any additional headers you need in STDAFX.H
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 7d1b9ab760..8bce529b69 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -53,6 +53,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xrRender_R1/xrRender_R1.cpp b/xr_3da/xrRender_R1/xrRender_R1.cpp
+index c414c2e0b2..b9253f74f3 100644
+--- a/xr_3da/xrRender_R1/xrRender_R1.cpp
++++ b/xr_3da/xrRender_R1/xrRender_R1.cpp
+@@ -4,7 +4,7 @@
+ #include "stdafx.h"
+ #include "xrRender_console.h"
+ 
+-#pragma comment(lib,"x:\\xr_3DA")
++//#pragma comment(lib,"x:\\xr_3DA")
+ 
+ BOOL APIENTRY DllMain( HANDLE hModule, 
+                        DWORD  ul_reason_for_call, 
+diff --git a/xr_3da/xrSound/stdafx.cpp b/xr_3da/xrSound/stdafx.cpp
+index 025e69381b..2df1fda5d4 100644
+--- a/xr_3da/xrSound/stdafx.cpp
++++ b/xr_3da/xrSound/stdafx.cpp
+@@ -13,8 +13,8 @@
+     #pragma comment(lib,	"dsound.lib" 		)
+     #pragma comment(lib,	"msacm32.lib"		)
+ #else
+-    #pragma comment(lib,	"x:\\xrCore"		)
+-    #pragma comment(lib,	"x:\\xrCDB"			)
++    //#pragma comment(lib,	"x:\\xrCore"		)
++    //#pragma comment(lib,	"x:\\xrCDB"			)
+     #pragma comment(lib,	"dsound"			)
+     #pragma comment(lib,	"msacm32"			)
+ #endif
+diff --git a/xr_3da/xrSound/stdafx.h b/xr_3da/xrSound/stdafx.h
+index 09c78ec83e..a4d4cc4f97 100644
+--- a/xr_3da/xrSound/stdafx.h
++++ b/xr_3da/xrSound/stdafx.h
+@@ -8,6 +8,7 @@
+ 
+ #include <xrCore.h>
+ 
++#define DIRECTSOUND_VERSION 0x0800	// xrb: the default of the DirectX SDK of the time; a modern one falls back to 6
+ #include <dsound.h>
+ 
+ #define _RELEASE(x)			{ if(x) { (x)->Release();       (x)=NULL; } }

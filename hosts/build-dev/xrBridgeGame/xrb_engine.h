@@ -64,6 +64,22 @@
 #	define XRB_DATE 20030715
 #elif XRB_BUILD == 1482
 #	define XRB_DATE 20030722
+#elif XRB_BUILD == 1510
+#	define XRB_DATE 20030819
+#elif XRB_BUILD == 1512
+#	define XRB_DATE 20030821
+#elif XRB_BUILD == 1537
+#	define XRB_DATE 20030915
+#elif XRB_BUILD == 1558
+#	define XRB_DATE 20031006
+#elif XRB_BUILD == 1569
+#	define XRB_DATE 20031017
+#elif XRB_BUILD == 1580
+#	define XRB_DATE 20031028
+#elif XRB_BUILD == 1595
+#	define XRB_DATE 20031112
+#elif XRB_BUILD == 1610
+#	define XRB_DATE 20031127
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -122,7 +138,12 @@ class CTexture; class Shader; class CVertexStream;
 #endif
 #include "igame_level.h"
 #undef private
+#if XRB_DATE >= 20030915			// IGame_Persistant -> IGame_Persistent, и окружение (небо, туман, погода) теперь в нём
+#include "igame_persistent.h"
+typedef IGame_Persistent	IGame_Persistant;
+#else
 #include "igame_persistant.h"
+#endif
 #include "environment.h"
 #include "ispatial.h"
 #define pCreator			g_pGameLevel
@@ -200,7 +221,19 @@ typedef CVisual				FBasicVisual;
 #include "fvisual.h"
 #include "fmesh.h"
 #include "xrLevel.h"
+#if XRB_DATE >= 20031028			// вместо флагов — номер шейдера уровня, 0 — имя в самой модели
+#define XRB_OGF_FLAGS		shader_id
+#else
+#define XRB_OGF_FLAGS		flags
+#endif
 #include "std_classes.h"
+#if XRB_DATE >= 20031017			// свет моделей теперь в шейдере: проход с лампами мост описывает сам (CXrbModel)
+#define private public
+#define protected public
+#include "Blenders/Blender.h"
+#undef protected
+#undef private
+#endif
 #if XRB_DATE < 20020307
 #include "xrShader.h"
 #include "Texture.h"
@@ -294,6 +327,13 @@ inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarg
 #define XRB_CACHE_RT		XRB_CACHE.pRT[0]
 #else
 #define XRB_CACHE_RT		XRB_CACHE.pRT
+#endif
+
+#if XRB_DATE >= 20031006			// консоль и пространственная база движка — указатели
+#define XRB_CONSOLE			(*Console)
+#define g_SpatialSpace		(*g_SpatialSpace)
+#else
+#define XRB_CONSOLE			Console
 #endif
 
 // Части рендера: с июля 2003 (1482) — отдельные объекты, созданные рендером вместе с уровнем

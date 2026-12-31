@@ -10,6 +10,7 @@ usage: check.py <exhibit> <out folder> [--levels a,b] [--jobs 3]      e.g. check
 """
 import argparse
 import concurrent.futures
+import mmap
 import os
 import struct
 import subprocess
@@ -22,6 +23,7 @@ import numpy as np
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'addon', 'xray_bridge'))
 import client  # noqa: E402
+import xrp  # noqa: E402
 
 STAGE = 'xrb_scene'
 UNIT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -58,6 +60,28 @@ def box(tex, shader='models\\model', s=1.0):
     return (chunk(1, head) + chunk(2, tex.encode() + b'\0' + shader.encode() + b'\0') +
             chunk(3, struct.pack('<II', 0x112, len(verts)) + b''.join(struct.pack('<8f', *v) for v in verts)) +
             chunk(4, struct.pack('<I', len(idx)) + struct.pack('<%dH' % len(idx), *idx)))
+
+
+def baked(tex, kind, s=1.0):
+    """The same box as addon/xray_bridge/lightmaps.py sends it: white light in the vertices or a lightmap, no normals."""
+    data, out, p = box(tex, 'xrb_lit\\' + kind, s), b'', 0
+    if kind == 'lightmap':
+        data = data.replace(tex.encode() + b'\0', (tex + ',' + tex).encode() + b'\0', 1)
+        n = len(tex) + 1                                     # the size of the chunk grows with the second name
+        at = data.index(tex.encode()) - 4
+        data = data[:at] + struct.pack('<I', struct.unpack_from('<I', data, at)[0] + n) + data[at + 4:]
+    while p < len(data):
+        i, n = struct.unpack_from('<II', data, p)
+        d = data[p + 8:p + 8 + n]
+        if i == 3:
+            verts = [struct.unpack_from('<8f', d, 8 + 32 * k) for k in range((n - 8) // 32)]
+            if kind == 'lightmap':
+                d = struct.pack('<II', 0x202, len(verts)) + b''.join(struct.pack('<7f', *v[:3], *v[6:], *v[6:]) for v in verts)
+            else:
+                d = struct.pack('<II', 0x142, len(verts)) + b''.join(struct.pack('<3fI2f', *v[:3], 0xffffffff, *v[6:]) for v in verts)
+        out += struct.pack('<II', i, len(d)) + d
+        p += 8 + n
+    return out
 
 
 class Host:
@@ -118,7 +142,13 @@ class Host:
                 if f.lower().endswith('.dds') and f.lower().startswith(('ston', 'wall')):
                     return os.path.relpath(os.path.join(d, f), root)[:-4].lower()
         if any(f.lower() in ('data.xrp', 'gamedata.xrp', 'packed') for f in os.listdir(self.game)):         # since June 2002 the resources are packed
-            return 'ston\\ston_asfalt_a'
+            names = ['ston\\ston_asfalt_a', 'ston\\ston_asfalt_b']
+            packed = os.path.join(self.game, 'packed', 'gamedata.xp0')
+            if os.path.isfile(packed):                      # since October 2003 there are only a few textures, others every time
+                with open(packed, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                    have = {n[0][9:-4] for n in xrp.files(m) if n[0].startswith('textures\\') and n[0].endswith('.dds')}
+                names = [n for n in names if n in have] + sorted(n for n in have if n.startswith('crete\\'))
+            return names[0]
         raise RuntimeError('no wall texture in ' + root)
 
 
@@ -163,6 +193,22 @@ def edge(exhibit, port, out, levels):
             c.request('object.put', data=cube, oid=1, xform=UNIT)
             h.shot()
         assert not c.request('console', line='nope 1')['known']
+    return 'ok'
+
+
+def lit(exhibit, port, out, _levels):
+    with Host(exhibit, port) as h:
+        h.stage(STAGE)
+        h.c.request('env', ambient=0)
+        tex, dark = h.texture(), []
+        for i, kind in enumerate(('vertex', 'lightmap', 'leaf')):
+            h.c.request('object.put', data=baked(tex, kind), oid=1, xform=UNIT)
+            a = h.shot(480, 270)
+            png(os.path.join(out, 'lit_%s.png' % kind), a)
+            level = float(a[115:155, 220:260, :3].mean())
+            if level < .005:                                # a dark texture lit by itself gives .017, no texture 0
+                dark.append('%s %.3f' % (kind, level))
+        assert not dark, 'baked light is black: ' + ', '.join(dark)
     return 'ok'
 
 
@@ -241,7 +287,7 @@ def main():
         levels = [n for n in a.levels.split(',') if n]
     failed = False
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-        jobs = {'edge': (edge, levels), 'post': (post, levels)}
+        jobs = {'edge': (edge, levels), 'post': (post, levels), 'lit': (lit, levels)}
         for i, n in enumerate(levels):
             jobs['level ' + n] = (level, n, levels[i - 1] if len(levels) > 1 else '')
         jobs = {k: pool.submit(f, a.exhibit, a.port + 1 + i, a.out, *r) for i, (k, (f, *r)) in enumerate(jobs.items())}

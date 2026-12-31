@@ -76,13 +76,13 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1469 ² | 2003-05-09 | [`build-1469`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1469) | R1, R2 — DLL (DX9) | ✅ 2616 | `hosts/build-dev`, R1 ([заметки](doc/build-1469.md)) |
 | 1472 ² | 2003-05-12 | [`build-1472`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1472) | R1, R2 — DLL (DX9) | ✅ 198 | `hosts/build-dev`, R1 ([заметки](doc/build-1472.md)) |
 | 1475 ² | 2003-07-15 | [`build-1475`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1475) | R1, R2 — DLL (DX9) | ✅ 1879 | `hosts/build-dev`, R1 ([заметки](doc/build-1475.md)) |
-| 1510 ² | 2003-08-19 | [`build-1510`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1510) | R1, R2 — DLL (DX9) | ✅ 1039 | планируется |
-| 1512 ² | 2003-08-21 | [`build-1512`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1512) | R1, R2 — DLL (DX9) | ✅ 80 | планируется |
-| 1537 ² | 2003-09-15 | [`build-1537`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1537) | R1, R2 — DLL (DX9) | ✅ 791 | планируется |
-| 1558 ² | 2003-10-06 | [`build-1558`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1558) | R1, R2 — DLL (DX9) | ✅ 886 | планируется |
-| 1569 ² | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 — DLL (DX9) | ✅ 618 | планируется |
-| 1580 ² | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 — DLL (DX9) | ✅ 867 | планируется |
-| 1610 ² | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 — DLL (DX9) | ✅ 1517 | планируется |
+| 1510 ² | 2003-08-19 | [`build-1510`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1510) | R1, R2 — DLL (DX9) | ✅ 1039 | `hosts/build-dev`, R1 ([заметки](doc/build-1510.md)) |
+| 1512 ² | 2003-08-21 | [`build-1512`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1512) | R1, R2 — DLL (DX9) | ✅ 80 | `hosts/build-dev`, R1 ([заметки](doc/build-1512.md)) |
+| 1537 ² | 2003-09-15 | [`build-1537`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1537) | R1, R2 — DLL (DX9) | ✅ 791 | `hosts/build-dev`, R1 ([заметки](doc/build-1537.md)) |
+| 1558 ² | 2003-10-06 | [`build-1558`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1558) | R1, R2 — DLL (DX9) | ✅ 886 | `hosts/build-dev`, R1 ([заметки](doc/build-1558.md)) |
+| 1569 ² | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 — DLL (DX9) | ✅ 618 | `hosts/build-dev`, R1 ([заметки](doc/build-1569.md)) |
+| 1580 ² | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 — DLL (DX9) | ✅ 867 | `hosts/build-dev`, R1 ([заметки](doc/build-1580.md)) |
+| 1610 ² | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 — DLL (DX9) | ✅ 1517 | `hosts/build-dev`, R1 ([заметки](doc/build-1610.md)) |
 | 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 — DLL (DX9) | ✅ 599 | планируется |
 | 1623 ² | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 — DLL (DX9) | ✅ 393 | планируется |
 | 1629 ² | 2003-12-16 | [`build-1629`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1629) | R1, R2 — DLL (DX9) | ✅ 171 | планируется |
@@ -170,7 +170,7 @@ check-in перед первым, которого в нём нет. 1569 и 158
 | 1490-may | 2003-05-30 | [`no-1490-may`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1490-may) | build-1472 | R2: постобработочное сглаживание в фазе combine. **Работает** (R1, без недописанного R2): `hosts/build-dev` ([заметки](doc/no-1490-may.md)) |
 | 1468-jul | 2003-07-08 | [`no-1468-jul`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-jul) | build-1475 | Источники света и объекты через пространственную базу. **Работает** (R1, без недописанного R2): `hosts/build-dev` ([заметки](doc/no-1468-jul.md)) |
 | 1482 | 2003-07-22 | [`no-1482`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1482) | build-1475 | Ресурсы шейдеров и целей рендера со счётчиком ссылок. **Работает** (R1, без недописанного R2): `hosts/build-dev` ([заметки](doc/no-1482.md)) |
-| 1595 | 2003-11-12 | [`no-1595`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1595) | build-1610 | R1: общий dsgraph и проективные прожекторы |
+| 1595 | 2003-11-12 | [`no-1595`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1595) | build-1610 | R1: общий dsgraph и проективные прожекторы. **Работает**: `hosts/build-dev` ([заметки](doc/no-1595.md)) |
 | 1640 | 2003-12-27 | [`no-1640`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1640) | build-1851 | R2: переработанное накопление света и отсечение |
 | 1834 | 2004-01-09 | [`no-1834`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1834) | build-1851 | R1: точечный свет и интерфейс glow |
 | 1844 | 2004-01-19 | [`no-1844`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1844) | build-1851 | R2: заработал проход распаковки глубины G-буфера |
@@ -219,7 +219,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482|build-1510|build-1512|build-1537|build-1558|build-1569|build-1580|no-1595|build-1610`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты

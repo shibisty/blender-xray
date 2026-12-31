@@ -2,6 +2,7 @@
 
 An archive is two chunks: 0 - the data, 1 - the list of files, itself packed with LZHUF:
 name\\0, plain (0 = packed), offset from the start of the archive, size.
+Since August 2003 (build 1512) the fields are offset, size, packed size, and the files are packed with LZO1X.
 
 usage: xrp.py <archive.xrp> [<output folder> <name, folder or *.ext> ...]      without names - print the list
 """
@@ -11,6 +12,7 @@ import struct
 import sys
 
 import lzhuf
+import lzo1x
 
 
 def files(m):
@@ -28,15 +30,22 @@ def files(m):
     q = 0
     while q < len(d):
         e = d.index(b'\0', q)
-        plain, ptr, size = struct.unpack_from('<III', d, e + 1)
-        yield d[q:e].decode('cp1251').lower(), plain, ptr, size
+        a, b, c = struct.unpack_from('<III', d, e + 1)
+        if not q:
+            lzo = a > 1                 # an offset is never less than 8: the header of the chunk comes first
+        name = d[q:e].decode('cp1251').lower()
+        yield (name, b == c, a, c, b) if lzo else (name, a, b, c, None)
         q = e + 13
+
+
+def unpack(data, plain, real):
+    return data if plain else lzhuf.decompress(data) if real is None else lzo1x.decompress(data, real)
 
 
 def main(archive, out=None, *names):
     names = [n.lower().replace('/', '\\') for n in names]
     with open(archive, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-        for name, plain, ptr, size in files(m):
+        for name, plain, ptr, size, real in files(m):
             if not out:
                 print('%10d %s %s' % (size, ' ' if plain else '*', name))
                 continue
@@ -48,7 +57,7 @@ def main(archive, out=None, *names):
             data = m[ptr:ptr + size]
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'wb') as w:
-                w.write(data if plain else lzhuf.decompress(data))
+                w.write(unpack(data, plain, real))
             print(name)
 
 

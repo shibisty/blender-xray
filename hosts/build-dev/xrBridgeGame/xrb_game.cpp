@@ -25,7 +25,10 @@ void CXrbLevel::build_stage()
 	CFS_Memory&	F = m_mem;
 	const float	far_y = -50000.f;			// служебные элементы подставки — далеко под сценой
 
-#if XRB_DATE >= 20030708			// уровни версии 10: только объявления DX9, столкновения — отдельным файлом
+#if XRB_DATE >= 20031028			// уровни версии 12: шейдер с текстурами — одной строкой, модели хранят его номер
+	F.open_chunk	(fsL_SHADERS);			F.Wdword(2); F.WstringZ(""); F.WstringZ("hud\\default/$null"); F.close_chunk();
+	F.open_chunk	(fsL_VB);				F.Wdword(0);	F.close_chunk();
+#elif XRB_DATE >= 20030708			// уровни версии 10: только объявления DX9, столкновения — отдельным файлом
 	F.open_chunk	(fsL_VBUFFERS_DX9);		F.Wdword(0);	F.close_chunk();
 #else
 	F.open_chunk	(fsL_VBUFFERS);			F.Wdword(0);	F.close_chunk();
@@ -34,7 +37,7 @@ void CXrbLevel::build_stage()
 	F.open_chunk	(fsL_VISUALS);
 	F.open_chunk	(0);
 	{
-		ogf_header	H; H.format_version = xrOGF_FormatVersion; H.type = MT_HIERRARHY; H.flags = 0;
+		ogf_header	H; H.format_version = xrOGF_FormatVersion; H.type = MT_HIERRARHY; H.XRB_OGF_FLAGS = 0;
 		F.write_chunk(OGF_HEADER, &H, sizeof(H));
 		ogf_bbox	B; B.min.set(-1.f, far_y - 1.f, -1.f); B.max.set(1.f, far_y, 1.f);
 		F.write_chunk(OGF_BBOX, &B, sizeof(B));
@@ -54,7 +57,9 @@ void CXrbLevel::build_stage()
 		L.type		= D3DLIGHT_DIRECTIONAL;
 		L.direction.set(0, -1, 0);
 #endif
-#if XRB_DATE >= 20021002			// уровни версии 9: слои освещения и лампы с номером слоя
+#if XRB_DATE >= 20031028			// слоёв освещения больше нет
+		F.open_chunk(fsL_LIGHT_DYNAMIC);	F.Wdword(0); F.XRB_WRITE(&L, sizeof(Flight)); F.close_chunk();
+#elif XRB_DATE >= 20021002			// уровни версии 9: слои освещения и лампы с номером слоя
 		char layer[64]; ZeroMemory(layer, sizeof(layer)); strcpy(layer, "xrb");		// пустого куска загрузчик не ждёт
 		F.open_chunk(fsL_LIGHT_CONTROL);	F.XRB_WRITE(layer, sizeof(layer)); F.Wdword(0); F.close_chunk();
 		F.open_chunk(fsL_LIGHT_DYNAMIC);	F.Wdword(0); F.XRB_WRITE(&L, sizeof(Flight)); F.close_chunk();
@@ -64,7 +69,11 @@ void CXrbLevel::build_stage()
 	}
 
 	F.open_chunk	(fsL_GLOWS);
+#if XRB_DATE >= 20031028
+	F.Wfloat(0); F.Wfloat(far_y); F.Wfloat(0); F.Wfloat(1.f); F.w_u16(1);
+#else
 	F.Wfloat(0); F.Wfloat(far_y); F.Wfloat(0); F.Wfloat(1.f); F.Wdword(0); F.Wdword(XRB_DATE < 20020410 ? 0 : 1);	// текстура, шейдер
+#endif
 	F.close_chunk	();
 
 	{
@@ -109,7 +118,13 @@ void CXrbLevel::stage_cform()
 	const float	far_y = -50000.f;
 	Fvector		V[4]; V[0].set(0, far_y, 0); V[1].set(0, far_y, 1); V[2].set(1, far_y, 0); V[3].set(1, far_y, 1);
 	CDB::TRI	T[2]; ZeroMemory(T, sizeof(T));
-	for (int k = 0; k < 2; ++k) for (int i = 0; i < 3; ++i) { T[k].IDverts()[i] = i + k; T[k].IDadj()[i] = 0xffffffff; }
+	for (int k = 0; k < 2; ++k) for (int i = 0; i < 3; ++i)
+	{
+		T[k].IDverts()[i] = i + k;
+#if XRB_DATE < 20030915				// соседей у треугольника больше не хранят
+		T[k].IDadj()[i] = 0xffffffff;
+#endif
+	}
 	ObjectSpace.Static.build(V, 4, T, 2);
 	Fbox		B; B.min.set(-1000.f, -1000.f, -1000.f); B.max.set(1000.f, 1000.f, 1000.f);
 #if XRB_DATE >= 20030722
@@ -127,6 +142,46 @@ template <class NAMES> static void read_names(CStream* fs, DWORD id, NAMES& dest
 	for (DWORD i = 0; i < n; ++i) { dest[i] = (char*)C->Pointer(); C->SkipStringZ(); }
 	C->Close	();
 }
+
+#if XRB_DATE >= 20030915
+// Погода теперь одна на игру и меняется по кругу. Подставке нужна одна, без солнца и дождя: от неё — небо, туман задаёт мост
+#if XRB_DATE >= 20031028
+// С октября 2003 погода — список состояний на сутки. Берём полдень; у подставки он стоит весь день: два одинаковых
+// состояния движок смешивает без деления на ноль
+static void weather_load(CEnvironment& E, bool stage)
+{
+	const float noon = 12 * 3600.f;
+	E.unload();
+	E.load();
+	E.SetGameTime(noon, 1.f);
+	if (!stage) return;
+	CEnvironment::EnvVec& W = *E.CurrentWeather;
+	CEnvDescriptor D = *W[0];
+	for (u32 i = 1; i < W.size(); ++i) if (_abs(W[i]->exec_time - noon) < _abs(D.exec_time - noon)) D = *W[i];
+	D.rain_density = 0; D.thunderbolt = FALSE; D.lens_flare_id = -1;
+	// статику уже освещают шейдеры: карту света берём как есть, остальной свет сцены в ней запечён
+	D.lmap_color.set(1, 1, 1);
+	D.hemi_color.set(0, 0, 0); D.sun_color.set(0, 0, 0); D.ambient.set(0, 0, 0);
+	for (u32 i = 0; i < W.size(); ++i) { float t = W[i]->exec_time; *W[i] = D; W[i]->exec_time = t; }
+}
+#else
+static void weather_load(CEnvironment& E, bool stage)
+{
+	E.Palette.clear();
+	E.load();
+	R_ASSERT2(E.Palette.size(), "no weather in environment.ltx");
+	if (!stage) return;
+	E.Palette.resize(1);
+	E.Palette[0].rain_density = 0;
+	// статику уже освещают шейдеры: карту света берём как есть, остальной свет сцены в ней запечён
+	E.Palette[0].lmap_color.set(1, 1, 1);
+	E.Palette[0].hemi_color.set(0, 0, 0); E.Palette[0].sun_color.set(0, 0, 0); E.Palette[0].ambient.set(0, 0, 0);
+#if XRB_DATE >= 20031006
+	E.Palette[0].lens_flare_id = -1;
+#endif
+}
+#endif
+#endif
 
 void CXrbLevel::load(LPCSTR name)
 {
@@ -148,7 +203,7 @@ void CXrbLevel::load(LPCSTR name)
 #if XRB_DATE < 20020410
 		LL_textures.push_back("$null");
 		LL_shaders.push_back("null");
-#else								// с 1 апреля 2002 имена текстур и шейдеров — в одном списке (уровни версии 8)
+#elif XRB_DATE < 20031028			// с 1 апреля 2002 имена текстур и шейдеров — в одном списке (уровни версии 8)
 		LL_strings.push_back("$null");
 		LL_strings.push_back(XRB_DATE < 20020519 ? "null" : "hud\\default");	// в библиотеке 1114 шейдера null уже нет
 #endif
@@ -165,9 +220,14 @@ void CXrbLevel::load(LPCSTR name)
 	}
 #if XRB_DATE >= 20030722			// их создаёт IGame_Level::Load, до него указатели не заполнены
 	pHUD		= (CCustomHUD*)NEW_INSTANCE(CLSID_HUDMANAGER);
+#if XRB_DATE < 20030915
 	Environment	= xr_new<CEnvironment>();
 #endif
+#endif
 	CEnvironment& E = env();
+#if XRB_DATE >= 20030915
+	weather_load(E, m_stage);
+#else
 	E.Load(pLevel, "environment");
 	if (m_stage)					// солнце чужого уровня: его направление и блик не относятся к сцене Blender
 	{
@@ -178,12 +238,13 @@ void CXrbLevel::load(LPCSTR name)
 #endif
 		E.Suns.clear();
 	}
+#endif
 	if (!m_stage)
 	{
 #if XRB_DATE < 20020410
 		read_names	(LL_Stream, fsL_TEXTURES, LL_textures);
 		read_names	(LL_Stream, fsL_SHADERS, LL_shaders);
-#else
+#elif XRB_DATE < 20031028
 		read_names	(LL_Stream, fsL_STRINGS, LL_strings);
 #endif
 	}
@@ -199,6 +260,10 @@ void CXrbLevel::load(LPCSTR name)
 	SetEntity	(m_viewer);
 #if XRB_DATE >= 20030722
 	XRB_RENDER.level_Load		();
+#if XRB_DATE >= 20031112			// загрузчик откладывает чтение текстур, завершала его игра (CLevel::net_start_client)
+	Device.Resources->DeferredLoad	(FALSE);
+	Device.Resources->DeferredUpload();
+#endif
 	if (!XRB_TARGET.Available()) XRB_TARGET.ZB = 0;		// без суперсэмплинга поле не заполнено, а деструктор его отпускает
 #elif XRB_DATE >= 20020726			// вместе с уровнем — цель постобработки, тени и лампы
 	XRB_RENDER.OnDeviceCreate	();
@@ -221,7 +286,7 @@ void CXrbLevel::load(LPCSTR name)
 
 CXrbLevel::~CXrbLevel()
 {
-#if XRB_DATE >= 20030225
+#if XRB_DATE >= 20030225 && XRB_DATE < 20030915
 	if (m_stage) env().Suns = m_suns;
 #endif
 	delete m_viewer;				// раньше ~CCreator: форма снимается с учёта в ObjectSpace
@@ -257,7 +322,7 @@ void CXrbLevel::OnRender()
 		XRB_TARGET.set_noise(0);
 #endif
 		XRB_TARGET.Begin	();
-		CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, E.Current.Fog.get(), 0, 0));
+		CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, xrb_fog(E), 0, 0));
 	}
 #endif
 	E.RenderFirst		();
@@ -280,7 +345,15 @@ void CXrbLevel::OnRender()
 	XRB_RENDER.flush_Models			();
 	XRB_RENDER.Lights.BeginStatic	();
 #endif
-#if XRB_DATE >= 20020519			// небо и солнце выводит сам CRender::Render — поверх уже нарисованных моделей: прячем их от него
+#if XRB_DATE >= 20030915			// небо выводит сам CRender::Render, но только вместе со статикой уровня: на подставке её нет
+	auto grass = XRB_DETAILS.dtFS;
+	if (m_stage) XRB_DETAILS.dtFS = 0;
+	xrb_viewport corner = { Device.dwWidth - 1, Device.dwHeight - 1, 1, 1, 0, 1.f };		// как ниже: очистка в Begin не должна стереть глубину
+	CHK_DX(HW.pDevice->SetViewport(&corner));
+	psDeviceFlags.set(rsClearBB, FALSE);
+	XRB_RENDER.Render				();
+	XRB_DETAILS.dtFS = grass;
+#elif XRB_DATE >= 20020519			// небо и солнце выводит сам CRender::Render — поверх уже нарисованных моделей: прячем их от него
 	FBasicVisual* sky = E.pSkydome; E.pSkydome = 0;
 	auto suns = E.Suns; E.Suns.clear();
 #if XRB_DATE >= 20020527			// на подставке — трава чужого уровня: без потока данных менеджер её не рисует

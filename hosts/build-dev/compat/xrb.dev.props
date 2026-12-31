@@ -5,6 +5,7 @@
      XrbCdbLib = import library of xrCDB.dll (collision, since June 2002; the sources name it as x:\xrCDB.lib).
      XrbCoreLib = import library of xrCore.dll (memory, math, debug, since early 2003).
      XrbSoundLib, XrbParticlesLib = import libraries of xrSound.dll (since March 2003) and ParticleDLL.dll (since April 2003).
+     XrbLuaLib = import library of xrLUA.dll (shader scripts, since November 2003).
      XrbRenderDef = exports added to xrRender_R1.dll: methods of the renderer the bridge calls (hosts\build-dev\<build>\xrRender.def).
      XrbDx9Sdk = build\native of the NuGet package Microsoft.DXSDK.D3DX, for the builds of 2003.
      XrbDx8Sdk = deps\dx81sdk (include, lib from the DirectX 8.1 SDK, October 2001). -->
@@ -35,7 +36,7 @@
     </ClCompile>
     <Link>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
-      <AdditionalDependencies>$(XrbEngineLib);$(XrbCdbLib);$(XrbCoreLib);$(XrbSoundLib);$(XrbParticlesLib);legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(XrbEngineLib);$(XrbCdbLib);$(XrbCoreLib);$(XrbSoundLib);$(XrbParticlesLib);$(XrbLuaLib);legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>dxerr9.lib;libci.lib;libc.lib;libcp.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <LargeAddressAware>true</LargeAddressAware>
@@ -50,7 +51,15 @@
       <ModuleDefinitionFile>$(XrbRenderDef)</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
-  <!-- OPCODE refuses RTTI and exceptions; both were off by default in VC6 -->
+  <!-- the .c files of Lua include stdafx.h with xrCore.h: they are C++ in the project of the author -->
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='xrLUA'">
+    <ClCompile>
+      <CompileAs>CompileAsCpp</CompileAs>
+      <!-- MSVC 14.52 drops the "n == -1" test of computesizes (ltable.c): an empty table gets a negative size -->
+      <AdditionalOptions>/Od %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- OPCODE refuses RTTI and exceptions; both were off by default in VC6; the project says so itself when RTTI is on -->
   <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='xrCDB'">
     <ClCompile>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>

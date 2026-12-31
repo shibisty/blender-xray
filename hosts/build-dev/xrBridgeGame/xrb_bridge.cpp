@@ -99,7 +99,7 @@ void CXrbBridge::OnFrame()
 		char prefix[64]; sprintf(prefix, "xrb_%u", (unsigned)port);
 		m_shm.set_prefix(prefix);
 		Msg(m_srv.start(port) ? "* [xrb] listening on 127.0.0.1:%d" : "! [xrb] can't listen on 127.0.0.1:%d", int(port));
-		Console.Hide();
+		XRB_CONSOLE.Hide();
 	}
 
 	// кадр снимается в начале следующего, вне BeginScene/EndScene
@@ -147,7 +147,7 @@ void CXrbBridge::OnFrame()
 			XRB_CACHE_RT = m_rt; XRB_CACHE.pZB = m_ds;
 #endif
 			// движок чистит только глубину: кадр закрывает небо. Купол 1097 ниже горизонта кончается — там цвет тумана
-			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->env().Current.Fog.get(), 0, 0));
+			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, xrb_fog(g_xrb_level->env()), 0, 0));
 			Device.dwWidth = m_rt_w; Device.dwHeight = m_rt_h;
 			Device.fWidth_2 = float(m_rt_w) / 2; Device.fHeight_2 = float(m_rt_h) / 2;
 		}
@@ -261,12 +261,28 @@ void CXrbBridge::unload_level()
 
 void CXrbBridge::env_override(CEnvironment& E, bool stage)
 {
+#if XRB_DATE >= 20031028
+	if (!stage || !E.CurrentWeather) return;
+	for (u32 i = 0; i < E.CurrentWeather->size(); ++i)
+	{
+		(*E.CurrentWeather)[i]->fog_density = 0.f;
+		(*E.CurrentWeather)[i]->far_plane = m_cam_far * 1.3f;
+	}
+	return;
+#else
 	if (!stage || E.Palette.empty()) return;
 	// туман уровня билда сцене Blender не нужен: начало — у дальней плоскости камеры
+#endif
+#if XRB_DATE >= 20031028
+#elif XRB_DATE >= 20030915			// текущую погоду из неё считает CEnvironment::OnFrame
+	E.Palette[0].fog_density = 0.f;
+	E.Palette[0].far_plane = m_cam_far * 1.3f;
+#else
 	SEnvDef& D	= E.Palette[0];
 	D.Fogness	= 0.f;
 	D.Far		= m_cam_far * 1.3f;			// туман начинается с 0.85 от Far
 	E.Current	= D;
+#endif
 }
 
 // как CCameraManager::Update: у X-Ray угол обзора вертикальный, aspect = высота / ширина
@@ -323,6 +339,9 @@ static bool texture_known(LPCSTR name)
 }
 
 static bool part_lit = false;				// load_part встретил запечённую часть
+#if XRB_DATE >= 20030915
+static std::vector<BYTE> part_verts;
+#endif
 
 // Запечённый свет (xrb_lc): у каждого билда свои имена шейдеров с картой освещения и со светом в вершинах
 static void lit_shader(char* sh)
@@ -334,6 +353,39 @@ static void lit_shader(char* sh)
 	strcpy(sh, !strcmp(kind, "lightmap") ? "default" : !strcmp(kind, "leaf") ? "def_shaders\\def_aref_v" : "def_shaders\\def_vertex");
 #endif
 }
+
+#if XRB_DATE >= 20031017
+// Проход дальних моделей билда 1558 (CBlender_Model::Compile): текстура на свет аппаратных ламп. С середины октября
+// 2003 его место заняла программа r1_model_def_lq, которая знает только солнце погоды.
+class CXrbModel : public IBlender
+{
+	BOOL			m_aref;
+public:
+					CXrbModel		(BOOL aref) : m_aref(aref)	{}
+	virtual LPCSTR	getComment		()							{ return "blender scene"; }
+	virtual BOOL	canBeLMAPped	()							{ return FALSE; }
+	virtual void	Compile			(CBlender_Compile& C)
+	{
+		IBlender::Compile	(C);
+		C.PassBegin			();
+		C.PassSET_ZB		(TRUE, TRUE);
+		C.PassSET_Blend_SET	(m_aref, 200);
+		C.PassSET_LightFog	(TRUE, TRUE);
+		C.StageBegin		();
+		C.StageSET_Color	(D3DTA_TEXTURE, D3DTOP_MODULATE2X, D3DTA_DIFFUSE);
+		C.StageSET_Alpha	(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+		C.StageSET_TMC		("$base0", "$null", "$null", 0);
+		C.StageEnd			();
+		C.PassEnd			();
+	}
+};
+static void models_register()
+{
+	if (shader_known("xrb\\model")) return;
+	XRB_BLENDERS.insert(std::make_pair(XRB_STRDUP("xrb\\model"),		(IBlender*)XRB_NEW(CXrbModel)(FALSE)));
+	XRB_BLENDERS.insert(std::make_pair(XRB_STRDUP("xrb\\model_aref"),	(IBlender*)XRB_NEW(CXrbModel)(TRUE)));
+}
+#endif
 
 // Модель аддона — OGF v4 (формат ТЧ): заголовок с рамкой, имя текстуры и шейдера, вершины и индексы те же, что у
 // билда. Переписываются номера чанков и заголовок (v3), грузит модель родной Fvisual::Load.
@@ -354,6 +406,9 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 	char* lmap = strchr(tex, ',');						// запечённый свет: «текстура,карта освещения»
 	if (lmap) *lmap++ = 0;
 	if (0 == strncmp(sh, "xrb_lit\\", 8))	{ lit_shader(sh); part_lit = true; }
+#if XRB_DATE >= 20031017			// модели освещает программа с одним солнцем: лампы сцены остались бы не у дел
+	else { bool aref = strstr(sh, "aref") != 0; models_register(); strcpy(sh, aref ? "xrb\\model_aref" : "xrb\\model"); }
+#endif
 	if (!shader_known(sh)) strcpy(sh, strstr(sh, "aref") ? "model_aref" : "model");
 	if (!shader_known(sh)) strcpy(sh, "models\\model_aref");	// с мая 2002 (1114) — в папке models
 	if (!texture_known(tex)) { sprintf(err, "texture not found: %.100s", tex); return 0; }
@@ -376,8 +431,31 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 		strcpy(tex, both);
 	}
 
+#if XRB_DATE >= 20030915						// координаты текстур — как их пишет xrLC: распаковывает шейдер
+	part_verts.clear();
+	if (part_lit)
+	{
+		swapped.assign(v, v + nv);
+		DWORD& fvf = *(DWORD*)&swapped[0];
+		DWORD count = ((DWORD*)&swapped[0])[1], stride = D3DXGetFVFVertexSize(fvf);
+		if (nv < 8 + count * stride) { strcpy(err, "bad mesh data"); return 0; }
+		// с конца октября 2003 координаты текстуры — обычные, а карты освещения — во втором наборе (r1_common.h)
+		const float pack = XRB_DATE >= 20031028 ? 1.f : 1024.f;
+		if (XRB_DATE >= 20031017 || lmap || !strstr(sh, "aref"))	// листва до октября рисуется без шейдера, ей нужны обычные
+			for (DWORD k = 0; k < count; ++k)
+			{
+				float* uv = (float*)&swapped[8 + k * stride + stride - (lmap ? 16 : 8)];
+				uv[0] *= pack; uv[1] *= pack;
+				if (lmap) { uv[2] *= 32768.f; uv[3] *= 32768.f; }
+			}
+		if (lmap && XRB_DATE < 20031028) fvf = D3DFVF_XYZ | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE4(0);
+		v = &swapped[0];
+		part_verts.assign(swapped.begin() + 8, swapped.end());
+	}
+#endif
+
 	CFS_Memory F;
-	ogf_header H; H.format_version = xrOGF_FormatVersion; H.type = MT_NORMAL; H.flags = 0;
+	ogf_header H; H.format_version = xrOGF_FormatVersion; H.type = MT_NORMAL; H.XRB_OGF_FLAGS = 0;
 	F.write_chunk	(OGF_HEADER, &H, sizeof(H));
 	F.write_chunk	(OGF_BBOX, (void*)(h + 4), sizeof(ogf_bbox));
 	F.open_chunk	(OGF_TEXTURE); F.WstringZ(tex); F.WstringZ(sh); F.close_chunk();
@@ -405,6 +483,9 @@ bool CXrbBridge::put_mesh(xrb_object* O, const BYTE* data, DWORD size, char* err
 		if (!V) return false;
 		O->lit = part_lit;
 		xrb_part P; P.V = V; P.radius = V->bv_Radius;
+#if XRB_DATE >= 20030915
+		P.lit = part_verts;
+#endif
 		O->parts.push_back(P);
 	}
 	return true;
@@ -419,6 +500,23 @@ void CXrbBridge::put_xform(xrb_object* O, const Fmatrix& M)
 	float s = sx > sy ? sx : sy; if (sz > s) s = sz; s = sqrtf(s);
 	// рендер выбирает лампы и отсекает мелкое по радиусу модели без учёта масштаба матрицы
 	for (size_t i = 0; i < O->parts.size(); ++i) O->parts[i].V->bv_Radius = O->parts[i].radius * s;
+#if XRB_DATE >= 20030915
+	for (size_t i = 0; i < O->parts.size(); ++i)
+	{
+		std::vector<BYTE> world = O->parts[i].lit;
+		if (world.empty()) continue;
+		auto& G = O->parts[i].V->hGeom;
+		for (size_t k = 0; k + G->vb_stride <= world.size(); k += G->vb_stride)
+		{
+			Fvector P; memcpy(&P, &world[k], sizeof(P));
+			M.transform_tiny(P);
+			memcpy(&world[k], &P, sizeof(P));
+		}
+		void* p = 0;
+		CHK_DX(G->vb->Lock(0, 0, &p, 0));
+		if (p) { memcpy(p, &world[0], world.size()); G->vb->Unlock(); }
+	}
+#endif
 }
 
 void CXrbBridge::destroy(xrb_object* O)
@@ -535,7 +633,11 @@ void CXrbBridge::add_scene()
 		xrb_object* O = i->second;
 		// у 1097 и 1102 цвет вершин — свечение материала, уровень освещённости прибавился бы к нему
 #if XRB_DATE >= 20020813
-		XRB_RENDER.val_pObject = lamps_of(O, float(m_ambient));
+		CXrbLit* lit = lamps_of(O, float(m_ambient));
+		XRB_RENDER.val_pObject = lit;
+#if XRB_DATE >= 20031006
+		lit->ask();
+#endif
 #else
 		XRB_RENDER.set_LightLevel(O->lit ? 0 : m_ambient);
 #endif
@@ -545,7 +647,19 @@ void CXrbBridge::add_scene()
 			Fvisual* V = O->parts[k].V;
 			Fvector C; O->xform.transform_tiny(C, V->bv_Position);
 #if XRB_DATE >= 20020726
-			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.add_Visual(V);
+			if (!XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) continue;
+#if XRB_DATE >= 20030915				// вершины уже в мире, границы — ещё нет
+			if (!O->parts[k].lit.empty())
+			{
+				Fvector local = V->bv_Position; V->bv_Position = C;
+				XRB_RENDER.set_Transform(&Fidentity);
+				XRB_RENDER.add_Visual(V);
+				XRB_RENDER.set_Transform(&O->xform);
+				V->bv_Position = local;
+				continue;
+			}
+#endif
+			XRB_RENDER.add_Visual(V);
 #elif XRB_DATE >= 20020605
 			if (XRB_RENDER.ViewBase.testSphere_dirty(C, V->bv_Radius)) XRB_RENDER.InsertSG_Dynamic(V, C);
 #else
@@ -676,9 +790,9 @@ void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «о�
 #if XRB_DATE == 20030408			// переименование не закончено: команда консоли меняет новую переменную, а рендер читает старую
 	psSupersample = 1;
 #elif XRB_DATE > 20030408
-	Console.Execute("r__supersample 1");
+	XRB_CONSOLE.Execute("r__supersample 1");
 #else
-	Console.Execute("rs_supersample 1");
+	XRB_CONSOLE.Execute("rs_supersample 1");
 #endif
 #endif
 	target_create();
@@ -715,7 +829,7 @@ bool CXrbBridge::post_begin()
 	xrb_get_rt(&rt); HW.pBaseRT = rt; _RELEASE(rt);
 	T.set_blur(0); T.set_gray(0);
 #endif
-	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->env().Current.Fog.get(), 0, 0));
+	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, xrb_fog(g_xrb_level->env()), 0, 0));
 	return true;
 }
 
@@ -734,7 +848,7 @@ void CXrbBridge::post_free()
 	m_post_ready = false;
 	shaders_forget();
 #if XRB_DATE >= 20030722			// рендеру нужен и пустой объект цели
-	Console.Execute("r__supersample 0");
+	XRB_CONSOLE.Execute("r__supersample 0");
 	target_create();
 #elif XRB_DATE >= 20020726			// и неудавшаяся цель держит ссылки
 	XRB_TARGET.OnDeviceDestroy();
@@ -971,19 +1085,19 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 	{
 		char line[512]; strncpy(line, j.str("line"), 511); line[511] = 0;
 		char name[256] = ""; sscanf(line, "%255s", name);
-		bool known = Console.Commands.find(name) != Console.Commands.end();
+		bool known = XRB_CONSOLE.Commands.find(name) != XRB_CONSOLE.Commands.end();
 		char st[256] = "";
-		if (known) { Console.Execute(line); Console.Commands.find(name)->second->Status(st); }
+		if (known) { XRB_CONSOLE.Execute(line); XRB_CONSOLE.Commands.find(name)->second->Status(st); }
 		if (id >= 0) { xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known).s("status", st); reply(w); }
 	}
 	else if (!strcmp(cmd, "cvar"))
 	{
 		LPCSTR name = j.str("name");
-		bool known = Console.Commands.find(LPSTR(name)) != Console.Commands.end();
+		bool known = XRB_CONSOLE.Commands.find(LPSTR(name)) != XRB_CONSOLE.Commands.end();
 		xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known);
 		if (known)
 		{
-			CConsoleCommand* C = Console.Commands.find(LPSTR(name))->second;
+			CConsoleCommand* C = XRB_CONSOLE.Commands.find(LPSTR(name))->second;
 			char st[256] = "", inf[256] = "";
 			C->Status(st); C->Info(inf);
 			w.s("kind", dynamic_cast<CCC_Float*>(C) ? "float" : dynamic_cast<CCC_Integer*>(C) ? "int" :

@@ -156,6 +156,7 @@ def parse_vc7(path):
             for t in c.iter('Tool'):
                 if t.get('Name') == 'VCCLCompilerTool':
                     glob['cpp'] = switches(t)
+                    glob['rtti'] = t.get('RuntimeTypeInfo', '').upper() == 'TRUE'
                 if t.get('Name') == 'VCLinkerTool':
                     glob['link'] = t.get('AdditionalDependencies', '').split()
     files = []
@@ -277,6 +278,8 @@ def main():
     w('      <RuntimeLibrary>%s</RuntimeLibrary>' % g.get('rt', 'MultiThreaded'))
     w('      <CallingConvention>%s</CallingConvention>' % g.get('cc', 'Cdecl'))
     w('      <Optimization>%s</Optimization>' % g.get('opt', 'MaxSpeed'))
+    if glob.get('rtti'):            # xrCDB: xr_delete needs dynamic_cast since November 2003, the props turn RTTI off there
+        w('      <RuntimeTypeInfo>true</RuntimeTypeInfo>')
     if pch:
         w('      <PrecompiledHeader>Use</PrecompiledHeader>')
         w('      <PrecompiledHeaderFile>%s</PrecompiledHeaderFile>' % escape(g.get('pchfile') or 'stdafx.h'))

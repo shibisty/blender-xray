@@ -49,6 +49,14 @@ $DevTable = @{
     'no-1468-jul' = @{ Own = '1468-jul'; Res = 'build-1475'; Dx9 = $true }
     'build-1475'  = @{ Own = '1475'; Res = 'build-1475'; Sub = ''; Dx9 = $true }
     'no-1482'     = @{ Own = '1482'; Res = 'build-1475'; Dx9 = $true }
+    'build-1510'  = @{ Own = '1510'; Res = 'build-1510'; Sub = ''; Dx9 = $true; Arc = '*build_1510_*.rar' }
+    'build-1512'  = @{ Own = '1512'; Res = 'build-1512'; Sub = ''; Dx9 = $true }
+    'build-1537'  = @{ Own = '1537'; Res = 'build-1537'; Sub = ''; Dx9 = $true }
+    'build-1558'  = @{ Own = '1558'; Res = 'build-1558'; Sub = ''; Dx9 = $true }
+    'build-1569'  = @{ Own = '1569'; Res = 'build-1569'; Sub = ''; Dx9 = $true }
+    'build-1580'  = @{ Own = '1580'; Res = 'build-1580'; Sub = ''; Dx9 = $true }
+    'no-1595'     = @{ Own = '1595'; Res = 'build-1610'; Dx9 = $true }
+    'build-1610'  = @{ Own = '1610'; Res = 'build-1610'; Sub = ''; Dx9 = $true; Lua = $true }       # шейдеры — ещё и сценарии Lua, движок собирается с xrLUA.dll
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -78,7 +86,7 @@ if (-not (Test-Path (Join-Path $DevSrc '.git'))) {
     $a = @('-c', 'advice.detachedHead=false', 'clone', '--depth', '1', '--filter=blob:none', '--sparse', '--branch', $DevTag, '-c', 'core.autocrlf=false', $VssArchive, $DevSrc)
     if ((Run 'git' $a) -ne 0) { Fail "не скачались исходники: $VssArchive, тег $DevTag" }
     $dirs = @('xr_3da', 'xrLC', 'Editor/Edit')
-    if ($DevInfo.Dx9) { $dirs = @('xr_3da', 'xrCore', 'NvTriStrip', 'xrParticles') }
+    if ($DevInfo.Dx9) { $dirs = @('xr_3da', 'xrCore', 'xrLUA', 'NvTriStrip', 'xrParticles') }
     if ((Run 'git' (@('-C', $DevSrc, 'sparse-checkout', 'set') + $dirs)) -ne 0) { Fail "git sparse-checkout в $DevSrc" }
 }
 # сброс на исходники тега и правки — только когда правки изменились: иначе движок собирался бы заново каждый раз
@@ -190,6 +198,11 @@ if (Test-Path (Join-Path $DevSrc 'xr_3da\xrSound\xrSound.vcproj')) {
 if (Test-Path (Join-Path $DevSrc 'xrParticles\ParticleDLL.vcproj')) {
     Build-Dev 'ParticleDLL' (Convert-Dsp 'ParticleDLL' 'xrParticles\ParticleDLL.vcproj' @()) ($libs | Where-Object { $_ -like '*xrCore*' })
     $libs += "/p:XrbParticlesLib=$DevOut\ParticleDLL.lib"
+}
+# Lua — отдельная dll; движок ссылается на неё, когда из неё берёт luabind (список skip.txt)
+if ($DevInfo.Lua) {
+    Build-Dev 'xrLUA' (Convert-Dsp 'xrLUA' 'xrLUA\xrLUA.vcproj' @()) ($libs | Where-Object { $_ -like '*xrCore*' })
+    $libs += "/p:XrbLuaLib=$DevOut\xrLUA.lib"
 }
 Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' "xr_3da\XR_3DA.$ext" $skipArgs) $libs
 # рендер — своя dll с марта 2003; методы, которые зовёт мост, перечислены в xrRender.def
@@ -346,6 +359,9 @@ if ($DevDll) {
     foreach ($xp in Get-ChildItem $packed -File -Filter 'gamedata.xp?' | Sort-Object Name) {
         if ((Run $py.Source @((Join-Path $DevHost 'xrp.py'), $xp.FullName, $to, '*.ltx', '*.ini')) -ne 0) { Fail 'не распаковались настройки (*.ltx, *.ini)' }
     }
+    # чекпоинт 1595 играет ещё .wav, а в ресурсах соседнего билда звуки уже .ogg
+    $make = Join-Path $DevOwn 'make_sounds.py'
+    if ((Test-Path $make) -and (Run $py.Source @($make, (Join-Path $packed 'gamedata.xp0'), $to)) -ne 0) { Fail 'не сделались звуки' }
     foreach ($d in @('ai', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
     foreach ($d in @('logs', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
     Copy-Item (Join-Path $DevHost 'fs.ltx') $DevGame -Force
@@ -355,7 +371,7 @@ $DevBin = Join-Path $DevRuntime 'bin'
 New-Item -ItemType Directory -Force $DevBin, (Join-Path $DevGame 'appdata') | Out-Null
 if ($DevInfo.Dx9) { New-Item -ItemType Directory -Force (Join-Path $DevGame 'logs') | Out-Null }      # без папки журнала движок сразу выходит
 $need = @('XR_3DA.exe', 'xrCPU_Pipe.dll', 'xrGame.dll')
-foreach ($l in 'xrCDB', 'xrCore', 'xrSound', 'ParticleDLL', 'xrRender_R1') { if (($libs + $renderLib) -like "*\$l.lib") { $need += "$l.dll" } }
+foreach ($l in 'xrCDB', 'xrCore', 'xrSound', 'ParticleDLL', 'xrLUA', 'xrRender_R1') { if (($libs + $renderLib) -like "*\$l.lib") { $need += "$l.dll" } }
 foreach ($f in $need + @('XR_3DA.pdb', 'xrCore.pdb', 'xrRender_R1.pdb', 'xrGame.pdb')) {
     $p = Join-Path $DevOut $f
     if (Test-Path $p) { Copy-Item $p $DevBin -Force } elseif ($f -in $need) { Fail "после сборки нет $p" }
