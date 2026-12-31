@@ -778,6 +778,8 @@ static void target_create()	{ XRB_TARGET.OnDeviceCreate(); }
 
 #if XRB_DATE == 20030408
 extern __declspec(dllimport) int psSupersample;		// xrRender.def
+#elif XRB_DATE >= 20040202
+extern __declspec(dllimport) int ps_r__Supersample;	// xrRender.def: ноль — «без цели» — консоль больше не принимает
 #endif
 
 void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста
@@ -808,7 +810,8 @@ static void post_params()
 #if XRB_DATE >= 20030225			// двоение изображения — ещё один эффект цели
 	XRB_TARGET.set_duality_h(0); XRB_TARGET.set_duality_v(0);
 #endif
-#if XRB_DATE >= 20030116			// флаги — объект
+#if XRB_DATE >= 20040202			// общего флага больше нет
+#elif XRB_DATE >= 20030116		// флаги — объект
 	psDeviceFlags.set(rsPostprocess, TRUE);
 #else
 	psDeviceFlags |= rsPostprocess;
@@ -848,7 +851,11 @@ void CXrbBridge::post_free()
 	m_post_ready = false;
 	shaders_forget();
 #if XRB_DATE >= 20030722			// рендеру нужен и пустой объект цели
+#if XRB_DATE >= 20040202
+	ps_r__Supersample = 0;
+#else
 	XRB_CONSOLE.Execute("r__supersample 0");
+#endif
 	target_create();
 #elif XRB_DATE >= 20020726			// и неудавшаяся цель держит ссылки
 	XRB_TARGET.OnDeviceDestroy();

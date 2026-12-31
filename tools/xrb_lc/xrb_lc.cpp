@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <mutex>
@@ -702,6 +703,16 @@ int wmain(int argc, wchar_t** argv)
 {
 	if (argc != 5) die("usage: xrb_lc <scene> <result> <lightmap folder> <lightmap name prefix>");
 	double t0 = now();
+	// без этого нехватка памяти в любом потоке — молчаливый выход с кодом 0xC0000409
+	std::set_terminate([] {
+		// не exit(): остальные потоки ещё работают
+		auto say = [](const char* what) { printf("E %s\n", what); fflush(stdout); std::_Exit(2); };
+		try { if (std::exception_ptr e = std::current_exception()) std::rethrow_exception(e); }
+		catch (const std::bad_alloc&) { say("not enough memory"); }
+		catch (const std::exception& e) { say(e.what()); }
+		catch (...) {}
+		say("internal error");
+	});
 	Reader F;
 	if (!read_file(argv[1], F.d)) die("cannot read the scene file");
 	if (F.get<u32>() != 0x434c5258 || F.get<u32>() != 1) die("not a scene file of this version");

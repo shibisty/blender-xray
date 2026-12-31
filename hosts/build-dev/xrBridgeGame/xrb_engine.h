@@ -92,6 +92,14 @@
 #	define XRB_DATE 20031227
 #elif XRB_BUILD == 1834			// срез от 9 января, не официальный билд 1834
 #	define XRB_DATE 20040109
+#elif XRB_BUILD == 184401			// 1844-jan: номер повторяется в феврале
+#	define XRB_DATE 20040119
+#elif XRB_BUILD == 1851
+#	define XRB_DATE 20040126
+#elif XRB_BUILD == 1828
+#	define XRB_DATE 20040203
+#elif XRB_BUILD == 1829
+#	define XRB_DATE 20040204
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -108,6 +116,7 @@
 #if XRB_DATE >= 20030225			// с февраля 2003 — DirectX 9
 #include <d3d9.h>
 #include <d3dx9.h>
+#pragma comment(lib, "d3dx9.lib")		// с 14 января 2004 stdafx.h движка её не подключает
 typedef IDirect3DSurface9	xrb_surface;
 typedef D3DVIEWPORT9		xrb_viewport;
 typedef D3DCAPS9			xrb_caps;

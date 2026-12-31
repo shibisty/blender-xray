@@ -63,10 +63,15 @@ $DevTable = @{
     'build-1632'  = @{ Own = '1632'; Res = 'build-1632'; Sub = ''; Dx9 = $true; Lua = $true; Arc = '*build_1632_*_2.7z' }       # архивов четыре; во втором все ресурсы — в gamedata.xp0
     'no-1640'     = @{ Own = '1640'; Res = 'build-1851'; Dx9 = $true; Lua = $true; LuaRoot = $true }     # сценарии шейдеров у 1851 уже в shaders\xr1, а срез ищет их в shaders
     'no-1834'     = @{ Own = '1834'; Res = 'build-1851'; Dx9 = $true; Lua = $true; LuaRoot = $true }
+    'no-1844'     = @{ Own = '1844-jan'; Res = 'build-1851'; Dx9 = $true; Lua = $true }
+    'build-1851'  = @{ Own = '1851'; Res = 'build-1851'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1828'  = @{ Own = '1828'; Res = 'build-1828'; Sub = ''; Dx9 = $true; Lua = $true; Skip = 'gamedata.dogs', 'gamedata\*' }       # всё есть в gamedata.xrp; второй набор, с собаками, рендеру не нужен
+    'build-1829'  = @{ Own = '1829'; Res = 'build-1829'; Sub = ''; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
 $DevBuild   = $DevTag -replace '^\w+-', ''
+if ($DevInfo.Own -like "$DevBuild-*") { $DevBuild = $DevInfo.Own }      # номер есть и у билда, и у чекпоинта: различает месяц
 $DevHost    = Join-Path $Root 'hosts\build-dev'
 $DevOwn     = Join-Path $DevHost $DevInfo.Own
 $DevWork    = Join-Path $Root "deps\build-dev\$DevBuild"
@@ -276,6 +281,7 @@ function Expand-DevGame($tag) {
     }
     $a = @('x', '-y', $arc.FullName, "-o$to", '-xr!*.exe', '-xr!*.dll', '-xr!*.mdmp', '-bso0', '-bsp0')
     if ($sub) { $a += "$sub\*" }
+    foreach ($x in $DevTable[$tag].Skip) { if ($x) { $a += "-x!$x" } }
     if ((Run $sevenZip $a) -ne 0) { Fail "не распаковался $($arc.FullName)" }
     if ($nested) { Remove-Item -Recurse -Force $nested }
     if ($sub) {

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- xrGame.dll моста билдов разработки на DirectX 8 и 9 (2002–2003). Свойства снаружи: XrbBuild (номер билда), XrbExhibit (имя экспоната), XrbSrc (каталог xr_3da), XrbDx8Sdk, XrbDx9Sdk, XrbRenderLib (xrRender_R1.lib, с марта 2003), OutDir (там XR_3DA.lib), IntDir. -->
+<!-- xrGame.dll моста билдов разработки на DirectX 8 и 9 (2002–2004). Свойства снаружи: XrbBuild (номер билда), XrbExhibit (имя экспоната), XrbSrc (каталог xr_3da), XrbDx8Sdk, XrbDx9Sdk, XrbRenderLib (xrRender_R1.lib, с марта 2003), OutDir (там XR_3DA.lib), IntDir. -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
@@ -17,7 +17,7 @@
   <Import Project="..\compat\xrb.dev.props" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <PreprocessorDefinitions>NDEBUG;WIN32;_WINDOWS;XRB_BUILD=$(XrbBuild.Replace('-apr','04').Replace('-may','05').Replace('-jul','07'));XRB_ENGINE_NAME="$(XrbExhibit)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;WIN32;_WINDOWS;XRB_BUILD=$(XrbBuild.Replace('-jan','01').Replace('-apr','04').Replace('-may','05').Replace('-jul','07'));XRB_ENGINE_NAME="$(XrbExhibit)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>$(XrbSrc);$(XrbSrc)\..;$(XrbSrc)\scripting;$(MSBuildThisFileDirectory)..\..\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <!-- как у движка: статическая CRT (куча процесса общая) и __fastcall по умолчанию -->
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>

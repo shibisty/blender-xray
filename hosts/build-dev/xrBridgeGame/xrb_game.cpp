@@ -263,6 +263,10 @@ void CXrbLevel::load(LPCSTR name)
 	m_viewer	= new CXrbViewer();
 	SetEntity	(m_viewer);
 #if XRB_DATE >= 20030722
+#if XRB_DATE >= 20040202			// по умолчанию цель постобработки теперь создаётся всегда; как и раньше, её создаёт мост, когда она нужна
+	extern __declspec(dllimport) int ps_r__Supersample;		// xrRender.def
+	ps_r__Supersample = 0;
+#endif
 	XRB_RENDER.level_Load		();
 #if XRB_DATE >= 20031112			// загрузчик откладывает чтение текстур, завершала его игра (CLevel::net_start_client)
 	Device.Resources->DeferredLoad	(FALSE);
