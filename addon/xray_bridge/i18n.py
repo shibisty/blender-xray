@@ -392,21 +392,21 @@ T = {
     "Development builds": (
         "Билды разработки", "Білди розробки", "Entwicklungsbuilds", "Builds de développement", "Builds de desarrollo",
         "開発ビルド", "开发版"),
-    "Folder with the hosts of the 2002 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233) made by build.bat -Exhibit <build>. "
+    "Folder with the hosts of the 2002-2003 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) made by build.bat -Exhibit <build>. "
     "Empty: next to the SoC host": (
-        "Папка с хостами билдов 2002 года (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233) из build.bat -Exhibit <билд>. "
+        "Папка с хостами билдов 2002–2003 годов (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) из build.bat -Exhibit <билд>. "
         "Пусто — рядом с хостом ТЧ",
-        "Папка з хостами білдів 2002 року (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233) з build.bat -Exhibit <білд>. "
+        "Папка з хостами білдів 2002–2003 років (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) з build.bat -Exhibit <білд>. "
         "Порожньо — поруч з хостом ТЧ",
-        "Ordner mit den Hosts der Builds von 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233) aus build.bat -Exhibit <Build>. "
+        "Ordner mit den Hosts der Builds von 2002–2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) aus build.bat -Exhibit <Build>. "
         "Leer: neben dem SoC-Host",
-        "Dossier des hôtes des builds de 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233) produits par build.bat -Exhibit <build>. "
+        "Dossier des hôtes des builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) produits par build.bat -Exhibit <build>. "
         "Vide : à côté de l'hôte SoC",
-        "Carpeta con los hosts de los builds de 2002 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233) creados por "
+        "Carpeta con los hosts de los builds de 2002-2003 (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1485) creados por "
         "build.bat -Exhibit <build>. Vacío: junto al host de SoC",
-        "build.bat -Exhibit <ビルド> が作る2002年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233）のホストのフォルダー。"
+        "build.bat -Exhibit <ビルド> が作る2002～2003年のビルド（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1485）のホストのフォルダー。"
         "空なら SoC ホストの隣",
-        "build.bat -Exhibit <版本> 生成的 2002 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233）宿主所在的文件夹。"
+        "build.bat -Exhibit <版本> 生成的 2002–2003 年各版本（build-1097、build-1098、no-1102、no-1105、no-1125、build-1114、build-1096、no-1109、no-1121、no-1139、build-1154、no-1189、no-1212、build-1230、build-1233、build-1254、build-1265、no-1485）宿主所在的文件夹。"
         "留空：SoC 宿主旁边"),
     "Post-process: blur": (
         "Постобработка: размытие", "Постобробка: розмиття", "Nachbearbeitung: Unschärfe", "Post-traitement : flou",
@@ -1115,38 +1115,41 @@ _MONTHS = {2: ("February", "февраля", "лютого", "Februar", "févrie
            7: ("July", "июля", "липня", "Juli", "juillet", "julio"),
            8: ("August", "августа", "серпня", "August", "août", "agosto"),
            10: ("October", "октября", "жовтня", "Oktober", "octobre", "octubre"),
-           11: ("November", "ноября", "листопада", "November", "novembre", "noviembre")}
+           11: ("November", "ноября", "листопада", "November", "novembre", "noviembre"),
+           12: ("December", "декабря", "грудня", "Dezember", "décembre", "diciembre")}
 for _n, _official, _day, _m in ((1097, True, 2, 2), (1098, True, 3, 2), (1102, False, 7, 3), (1105, False, 10, 4),
                              (1125, False, 30, 4), (1114, True, 19, 5), (1096, True, 1, 6),
                              (1109, False, 14, 6), (1121, False, 26, 7), (1139, False, 13, 8),
                              (1154, True, 28, 8), (1189, False, 2, 10), (1212, False, 25, 10),
-                             (1230, True, 12, 11), (1233, True, 15, 11)):
+                             (1230, True, 12, 11), (1233, True, 15, 11), (1254, True, 6, 12),
+                             (1265, True, 17, 12), (1485, False, 25, 2)):
+    _y, _dx = (2002, 8) if _n < 1277 else (2003, 9)
     _en, _ru, _uk, _de, _fr, _es = _MONTHS[_m]
     if _official:
-        T["Build %d (2002)" % _n] = (
-            "Билд %d (2002)" % _n, "Білд %d (2002)" % _n, "Build %d (2002)" % _n, "Build %d (2002)" % _n,
-            "Build %d (2002)" % _n, "ビルド%d（2002年）" % _n, "%d 版（2002）" % _n)
-        T["S.T.A.L.K.E.R. development build %d (%d %s 2002), DX8" % (_n, _day, _en)] = (
-            "Билд разработки S.T.A.L.K.E.R. %d (%d %s 2002), DX8" % (_n, _day, _ru),
-            "Білд розробки S.T.A.L.K.E.R. %d (%d %s 2002), DX8" % (_n, _day, _uk),
-            "S.T.A.L.K.E.R.-Entwicklungsbuild %d (%d. %s 2002), DX8" % (_n, _day, _de),
-            "Build de développement %d de S.T.A.L.K.E.R. (%d %s 2002), DX8" % (_n, _day, _fr),
-            "Build de desarrollo %d de S.T.A.L.K.E.R. (%d de %s de 2002), DX8" % (_n, _day, _es),
-            "S.T.A.L.K.E.R. 開発ビルド%d（2002年%d月%d日）、DX8" % (_n, _m, _day),
-            "S.T.A.L.K.E.R. 开发版 %d（2002年%d月%d日），DX8" % (_n, _m, _day))
+        T["Build %d (%d)" % (_n, _y)] = (
+            "Билд %d (%d)" % (_n, _y), "Білд %d (%d)" % (_n, _y), "Build %d (%d)" % (_n, _y), "Build %d (%d)" % (_n, _y),
+            "Build %d (%d)" % (_n, _y), "ビルド%d（%d年）" % (_n, _y), "%d 版（%d）" % (_n, _y))
+        T["S.T.A.L.K.E.R. development build %d (%d %s %d), DX%d" % (_n, _day, _en, _y, _dx)] = (
+            "Билд разработки S.T.A.L.K.E.R. %d (%d %s %d), DX%d" % (_n, _day, _ru, _y, _dx),
+            "Білд розробки S.T.A.L.K.E.R. %d (%d %s %d), DX%d" % (_n, _day, _uk, _y, _dx),
+            "S.T.A.L.K.E.R.-Entwicklungsbuild %d (%d. %s %d), DX%d" % (_n, _day, _de, _y, _dx),
+            "Build de développement %d de S.T.A.L.K.E.R. (%d %s %d), DX%d" % (_n, _day, _fr, _y, _dx),
+            "Build de desarrollo %d de S.T.A.L.K.E.R. (%d de %s de %d), DX%d" % (_n, _day, _es, _y, _dx),
+            "S.T.A.L.K.E.R. 開発ビルド%d（%d年%d月%d日）、DX%d" % (_n, _y, _m, _day, _dx),
+            "S.T.A.L.K.E.R. 开发版 %d（%d年%d月%d日），DX%d" % (_n, _y, _m, _day, _dx))
     else:
-        T["Checkpoint %d (2002)" % _n] = (
-            "Чекпоинт %d (2002)" % _n, "Чекпоінт %d (2002)" % _n, "Checkpoint %d (2002)" % _n,
-            "Point de contrôle %d (2002)" % _n, "Punto de control %d (2002)" % _n,
-            "チェックポイント%d（2002年）" % _n, "检查点 %d（2002）" % _n)
-        T["Unofficial renderer checkpoint %d (%d %s 2002), DX8" % (_n, _day, _en)] = (
-            "Неофициальный чекпоинт рендера %d (%d %s 2002), DX8" % (_n, _day, _ru),
-            "Неофіційний чекпоінт рендера %d (%d %s 2002), DX8" % (_n, _day, _uk),
-            "Inoffizieller Renderer-Checkpoint %d (%d. %s 2002), DX8" % (_n, _day, _de),
-            "Point de contrôle non officiel du moteur de rendu %d (%d %s 2002), DX8" % (_n, _day, _fr),
-            "Punto de control no oficial del renderizador %d (%d de %s de 2002), DX8" % (_n, _day, _es),
-            "レンダラーの非公式チェックポイント%d（2002年%d月%d日）、DX8" % (_n, _m, _day),
-            "渲染器非官方检查点 %d（2002年%d月%d日），DX8" % (_n, _m, _day))
+        T["Checkpoint %d (%d)" % (_n, _y)] = (
+            "Чекпоинт %d (%d)" % (_n, _y), "Чекпоінт %d (%d)" % (_n, _y), "Checkpoint %d (%d)" % (_n, _y),
+            "Point de contrôle %d (%d)" % (_n, _y), "Punto de control %d (%d)" % (_n, _y),
+            "チェックポイント%d（%d年）" % (_n, _y), "检查点 %d（%d）" % (_n, _y))
+        T["Unofficial renderer checkpoint %d (%d %s %d), DX%d" % (_n, _day, _en, _y, _dx)] = (
+            "Неофициальный чекпоинт рендера %d (%d %s %d), DX%d" % (_n, _day, _ru, _y, _dx),
+            "Неофіційний чекпоінт рендера %d (%d %s %d), DX%d" % (_n, _day, _uk, _y, _dx),
+            "Inoffizieller Renderer-Checkpoint %d (%d. %s %d), DX%d" % (_n, _day, _de, _y, _dx),
+            "Point de contrôle non officiel du moteur de rendu %d (%d %s %d), DX%d" % (_n, _day, _fr, _y, _dx),
+            "Punto de control no oficial del renderizador %d (%d de %s de %d), DX%d" % (_n, _day, _es, _y, _dx),
+            "レンダラーの非公式チェックポイント%d（%d年%d月%d日）、DX%d" % (_n, _y, _m, _day, _dx),
+            "渲染器非官方检查点 %d（%d年%d月%d日），DX%d" % (_n, _y, _m, _day, _dx))
 
 _CONTEXTS = ("*", "Operator")
 

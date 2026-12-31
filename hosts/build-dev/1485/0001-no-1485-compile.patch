@@ -1,0 +1,293 @@
+diff --git a/xrCore/_sphere.h b/xrCore/_sphere.h
+index af56caf367..99f50982c7 100644
+--- a/xrCore/_sphere.h
++++ b/xrCore/_sphere.h
+@@ -115,8 +115,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -251,7 +251,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -269,13 +269,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -287,13 +287,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -303,7 +303,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xrCore/xrCore.h b/xrCore/xrCore.h
+index 0980527850..c77449a2e7 100644
+--- a/xrCore/xrCore.h
++++ b/xrCore/xrCore.h
+@@ -111,7 +111,7 @@
+ 	#define MODULE_NAME 	"xrCore.dll"
+     #ifndef DEBUG
+     #pragma inline_depth	( 254 )
+-    #pragma inline_recursion( on )
++    #pragma inline_recursion( off )	// xrb: VC7 stopped earlier; a current compiler expands FixedMap.h 16 levels deep
+     #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+     #define inline			__forceinline
+     #define _inline			__forceinline
+diff --git a/xrCore/xrDebug.cpp b/xrCore/xrDebug.cpp
+index 471a1989ea..e0054b3dc0 100644
+--- a/xrCore/xrDebug.cpp
++++ b/xrCore/xrDebug.cpp
+@@ -305,8 +305,7 @@ LONG UnhandledFilter	( struct _EXCEPTION_POINTERS *pExceptionInfo )
+     }
+ #else
+     typedef int		(__cdecl * _PNH)( size_t );
+-    _CRTIMP int		__cdecl _set_new_mode( int );
+-    _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the old CRT)
+ 
+     void	xrDebug::_initialize		()
+     {
+diff --git a/xr_3da/FStaticRender_RenderTarget.h b/xr_3da/FStaticRender_RenderTarget.h
+index 1b93956362..69c632116f 100644
+--- a/xr_3da/FStaticRender_RenderTarget.h
++++ b/xr_3da/FStaticRender_RenderTarget.h
+@@ -2,7 +2,7 @@
+ 
+ #include "render.h"
+ 
+-class CRenderTarget		: public CRender_target
++class ENGINE_API CRenderTarget		: public CRender_target
+ {
+ private:
+ 	BOOL				bAvailable;
+diff --git a/xr_3da/LocatorAPI.cpp b/xr_3da/LocatorAPI.cpp
+index 832328140c..365b5ac44f 100644
+--- a/xr_3da/LocatorAPI.cpp
++++ b/xr_3da/LocatorAPI.cpp
+@@ -136,10 +136,8 @@ void CLocatorAPI::Initialize	()
+ {
+ 	Log		("Initializing File System...");
+ 	DWORD	M1		= Memory.mem_usage();
+-	bNoRecurse		= TRUE;
++	bNoRecurse		= FALSE;		// xrb: as the author did two days later (27 Feb 2003); before that gamedata.xrp was not opened
+ 	Recurse			("");
+-	bNoRecurse		= FALSE;
+-	Recurse			(Path.GameData);
+ 	DWORD	M2		= Memory.mem_usage();
+ 	Msg		("FS: %d files cached, %dKb memory used.",files.size(),(M2-M1)/1024);
+ }
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index 2b0ef2e9e4..082a4c8951 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -52,8 +52,9 @@
+ 
+ // TODO: reference additional headers your program requires here
+ 
+-#pragma comment( lib, "x:\\xrCore.lib"	)
+-#pragma comment( lib, "x:\\xrCDB.lib"	)
++// xrb: the project names them
++//#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCDB.lib"	)
+ 
+ #pragma comment( lib, "winmm.lib"		)
+ 
+diff --git a/xr_3da/xrCDB/StdAfx.h b/xr_3da/xrCDB/StdAfx.h
+index 67e503a509..b89eb758e9 100644
+--- a/xr_3da/xrCDB/StdAfx.h
++++ b/xr_3da/xrCDB/StdAfx.h
+@@ -24,6 +24,7 @@
+ #undef min
+ #undef max
+ #define ENGINE_API 
++#define XRCORE_API			// xrb: the math is a copy of the one in xrCore, compiled here
+ #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+ #define inline			__forceinline
+ #define _inline			__forceinline
+diff --git a/xr_3da/xrCDB/_sphere.h b/xr_3da/xrCDB/_sphere.h
+index af56caf367..0ecd465df7 100644
+--- a/xr_3da/xrCDB/_sphere.h
++++ b/xr_3da/xrCDB/_sphere.h
+@@ -115,8 +115,8 @@ namespace
+ 		// use my alloactor so that it doesn't leak forever !
+ 		typedef std::list<vec3D>			VectorList;
+ 		
+-        typedef VectorList::iterator        It;
+-        typedef VectorList::const_iterator  Cit;
++        typedef typename VectorList::iterator        It;
++        typedef typename VectorList::const_iterator  Cit;
+ 		
+     private:
+         // data members
+@@ -251,7 +251,7 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::vec3D Miniball<T>::center () const
++	typename Miniball<T>::vec3D Miniball<T>::center () const
+ 	{
+ 		return *((vec3D *)B.center());
+ 	}
+@@ -269,13 +269,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::points_end () const
++	typename Miniball<T>::Cit Miniball<T>::points_end () const
+ 	{
+ 		return L.end();
+ 	}
+@@ -287,13 +287,13 @@ namespace
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_begin () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_begin () const
+ 	{
+ 		return L.begin();
+ 	}
+ 	
+ 	template <class T>
+-	Miniball<T>::Cit Miniball<T>::support_points_end () const
++	typename Miniball<T>::Cit Miniball<T>::support_points_end () const
+ 	{
+ 		return support_end;
+ 	}
+@@ -303,7 +303,7 @@ namespace
+ 	// Basis
+ 	//---------------------------------------------------------------------
+ 	template <class T>
+-	const Basis<T>::vec3D* Basis<T>::center () const
++	const typename Basis<T>::vec3D* Basis<T>::center () const
+ 	{
+ 		return current_c;
+ 	}
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 7d1b9ab760..8bce529b69 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -53,6 +53,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xr_efflensflare.cpp b/xr_3da/xr_efflensflare.cpp
+index bd3cb1a73f..cb88089ad0 100644
+--- a/xr_3da/xr_efflensflare.cpp
++++ b/xr_3da/xr_efflensflare.cpp
+@@ -40,19 +40,12 @@ CLensFlare::CLensFlare()
+ 
+     LightColor.set				( 0xFFFFFFFF );
+ 	fGradientValue				= 0.f;
+-
+-	// VS
+-	hGeom				= Device.Shader.CreateGeom	(FVF::F_LIT,RCache.Vertex.Buffer(),RCache.QuadIB);
+-
+-	// shaders
+-	m_Gradient.hShader	= CreateFlareShader		(m_Gradient.texture);
+-	m_Source.hShader	= CreateSourceShader	(m_Source.texture);
+-	for (FlareIt it=m_Flares.begin(); it!=m_Flares.end(); it++) it->hShader = CreateFlareShader(it->texture);
+ }
+ 
+ 
+ CLensFlare::~CLensFlare()
+ {
++	DDUnload			();
+ 	// shaders
+ 	Device.Shader.Delete	(m_Gradient.hShader);
+ 	Device.Shader.Delete	(m_Source.hShader);
+@@ -128,7 +121,10 @@ void CLensFlare::Load( CInifile* pIni, LPCSTR section )
+ 		o = pIni->ReadFLOAT	( section,"gradient_opacity" );
+ 		SetGradient(r,o,T);
+ 	}
+-	bInit			= false;
++
++	DDLoad();
++
++  	bInit			= false;
+ }
+ 
+ void CLensFlare::OnFrame()
+@@ -320,10 +316,10 @@ void CLensFlare::Update( Fvector& sun_dir, Fcolor& color )
+ 	bInit			= true;
+ }
+ 
+-void CLensFlare::DDUnload	()
++void CLensFlare::DDLoad	()
+ {
+ 	// VS
+-	VS				= Device.Shader._CreateVS	(FVF::F_LIT);
++	hGeom				= Device.Shader.CreateGeom(FVF::F_LIT,RCache.Vertex.Buffer(),RCache.QuadIB);
+ 
+ 	// shaders
+ 	m_Gradient.hShader	= CreateFlareShader		(m_Gradient.texture);
+@@ -331,7 +327,7 @@ void CLensFlare::DDUnload	()
+     for (FlareIt it=m_Flares.begin(); it!=m_Flares.end(); it++) it->hShader = CreateFlareShader(it->texture);
+ }
+ 
+-void CLensFlare::DDLoad()
++void CLensFlare::DDUnload()
+ {
+ 	// shaders
+ 	Device.Shader.Delete	(m_Gradient.hShader);
+@@ -339,6 +335,6 @@ void CLensFlare::DDLoad()
+     for (FlareIt it=m_Flares.begin(); it!=m_Flares.end(); it++) Device.Shader.Delete(it->hShader);
+ 
+ 	// VS
+-	Device.Shader._DeleteVS						(VS);
++	Device.Shader.DeleteGeom(hGeom);
+ }
+ 

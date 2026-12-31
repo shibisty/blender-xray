@@ -108,12 +108,12 @@ void CXrbLevel::load(LPCSTR name)
 	pApp->LoadBegin();
 	FILE_NAME	fn;
 	strconcat	(fn, Path.Current, "level.ltx");
-	pLevel		= new CInifile(fn);
+	pLevel		= XRB_NEW(CInifile)(fn);
 
 	if (m_stage)
 	{
 		build_stage	();
-		LL_Stream	= new CStream(m_mem.pointer(), m_mem.size());
+		LL_Stream	= XRB_NEW(CStream)(m_mem.pointer(), m_mem.size());
 #if XRB_DATE < 20020410
 		LL_textures.push_back("$null");
 		LL_shaders.push_back("null");
@@ -124,13 +124,22 @@ void CXrbLevel::load(LPCSTR name)
 	}
 	else
 	{
+#if XRB_DATE >= 20021206			// уровни этих билдов — в архиве .xrp
+		strconcat	(fn, Path.Current, "level");
+		LL_Stream	= Engine.FS.Open(fn);
+#else
 		strconcat	(fn, Path.Current, "level.");
 		LL_Stream	= new CVirtualFileStream(fn);
+#endif
 	}
 	Environment.Load(pLevel, "environment");
 	if (m_stage)					// солнце чужого уровня: его направление и блик не относятся к сцене Blender
 	{
+#if XRB_DATE >= 20030225			// ~CSun наружу не виден: солнца вернутся в ~CXrbLevel, удалит их сам движок
+		m_suns = Environment.Suns;
+#else
 		for (DWORD i = 0; i < Environment.Suns.size(); ++i) delete Environment.Suns[i];
+#endif
 		Environment.Suns.clear();
 	}
 	if (!m_stage)
@@ -165,6 +174,9 @@ void CXrbLevel::load(LPCSTR name)
 
 CXrbLevel::~CXrbLevel()
 {
+#if XRB_DATE >= 20030225
+	if (m_stage) Environment.Suns = m_suns;
+#endif
 	delete m_viewer;				// раньше ~CCreator: форма снимается с учёта в ObjectSpace
 }
 
@@ -187,6 +199,9 @@ void CXrbLevel::OnRender()
 	if (!post)
 	{
 		XRB_RENDER.Target.set_blur(0); XRB_RENDER.Target.set_gray(0);
+#if XRB_DATE >= 20021206
+		XRB_RENDER.Target.set_noise(0);
+#endif
 		XRB_RENDER.Target.Begin	();
 		CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, Environment.Current.Fog.get(), 0, 0));
 	}
@@ -215,9 +230,13 @@ void CXrbLevel::OnRender()
 #if XRB_DATE >= 20021112
 	// CRender::Render начинает кадр ещё раз и стёр бы глубину уже нарисованных моделей. Цель та же, поэтому область
 	// вывода при этом не сбрасывается: сужаем её до угловой точки. Полную сразу после очистки вернёт rmNear
-	D3DVIEWPORT8 corner = { Device.dwWidth - 1, Device.dwHeight - 1, 1, 1, 0, 1.f };
+	xrb_viewport corner = { Device.dwWidth - 1, Device.dwHeight - 1, 1, 1, 0, 1.f };
 	CHK_DX(HW.pDevice->SetViewport(&corner));
+#if XRB_DATE >= 20030225			// флаги — объект
+	psDeviceFlags.set(rsClearBB, FALSE);
+#else
 	psDeviceFlags &= ~rsClearBB;
+#endif
 #endif
 	XRB_RENDER.Render				();
 	XRB_RENDER.Details.dtFS = grass;

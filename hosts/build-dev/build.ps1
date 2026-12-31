@@ -1,4 +1,4 @@
-﻿# Билды разработки S.T.A.L.K.E.R. 2002 года, Win32, DirectX 8: официальные build-<N> и неофициальные чекпоинты рендера no-<N>.
+﻿# Билды разработки S.T.A.L.K.E.R. 2002–2003 годов, Win32, DirectX 8 (с 2003 — 9): официальные build-<N> и неофициальные чекпоинты рендера no-<N>.
 # Подключается из корневого build.ps1 (dot-source, $DevTag = имя экспоната и тега): там уже проверены git, Visual Studio,
 # набор инструментов, заданы $Root, $Config, $Rebuild, $msbuild, $Toolset и Step/Ok/Info/Warn/Fail/Run.
 #
@@ -6,6 +6,7 @@
 # <каталог правок>\0001-*.patch — правки под современный компилятор и файлы, которых в архиве на эту дату нет;
 # <каталог правок>\skip.txt — исходники проекта, которых в архиве нет. Проекты VC6 (.dsp) переводит dsp2vcxproj.py (Python 3).
 # DirectX 8.1 SDK (октябрь 2001) — archive.org/details/dx81sdk_full (173 МБ, сверка sha256), только заголовки и .lib.
+# Билдам 2003 года (Dx9) нужен ещё D3DX9 — пакет NuGet Microsoft.DXSDK.D3DX; общая часть движка у них в отдельной xrCore.dll.
 # Мост: своя xrGame.dll (xrBridgeGame, одна на все билды); рендер внутри XR_3DA.exe не меняется.
 # Ресурсы: из архива билда (-DevArchives — папка с архивами *build_<N>*.7z); его exe и dll не распаковываются.
 
@@ -28,6 +29,10 @@ $DevTable = @{
     'no-1212'    = @{ Own = '1212'; Res = 'build-1230'; Vc7 = $true }       # gamedata.xrp билда 1230 — от 25 октября
     'build-1230' = @{ Own = '1230'; Res = 'build-1230'; Sub = ''; Vc7 = $true }
     'build-1233' = @{ Own = '1233'; Res = 'build-1233'; Sub = ''; Vc7 = $true }
+    'build-1254' = @{ Own = '1254'; Res = 'build-1265'; Vc7 = $true }       # архив 1254 не сохранился
+    'build-1265' = @{ Own = '1265'; Res = 'build-1265'; Sub = ''; Vc7 = $true }
+    # Dx9: проектов VC6 больше нет, рендер — на DirectX 9
+    'no-1485'    = @{ Own = '1485'; Res = 'build-1465'; Dx9 = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -56,7 +61,9 @@ if (-not (Test-Path (Join-Path $DevSrc '.git'))) {
     New-Item -ItemType Directory -Force $DevWork | Out-Null
     $a = @('-c', 'advice.detachedHead=false', 'clone', '--depth', '1', '--filter=blob:none', '--sparse', '--branch', $DevTag, '-c', 'core.autocrlf=false', $VssArchive, $DevSrc)
     if ((Run 'git' $a) -ne 0) { Fail "не скачались исходники: $VssArchive, тег $DevTag" }
-    if ((Run 'git' @('-C', $DevSrc, 'sparse-checkout', 'set', 'xr_3da', 'xrLC', 'Editor/Edit')) -ne 0) { Fail "git sparse-checkout в $DevSrc" }
+    $dirs = @('xr_3da', 'xrLC', 'Editor/Edit')
+    if ($DevInfo.Dx9) { $dirs = @('xr_3da', 'xrCore', 'NvTriStrip') }
+    if ((Run 'git' (@('-C', $DevSrc, 'sparse-checkout', 'set') + $dirs)) -ne 0) { Fail "git sparse-checkout в $DevSrc" }
 }
 # сброс на исходники тега и правки — только когда правки изменились: иначе движок собирался бы заново каждый раз
 $patches = @(Get-ChildItem $DevOwn -Filter '*.patch' | Sort-Object Name)
@@ -98,11 +105,33 @@ if (-not (Test-Path (Join-Path $dx8 'include\d3dx8.h')) -or -not (Test-Path (Joi
 }
 Ok "DirectX 8.1 SDK: $dx8"
 
+$dx9 = $null
+if ($DevInfo.Dx9) {
+    # d3d9 — в Windows SDK, D3DX9 — в пакете NuGet: свой уже скачанный (кэш NuGet, deps) или с nuget.org
+    $pkg = Join-Path $Root 'deps\microsoft.dxsdk.d3dx'
+    $dx9 = @((Join-Path $env:USERPROFILE '.nuget\packages\microsoft.dxsdk.d3dx\*\build\native'), (Join-Path $pkg 'build\native')) |
+        ForEach-Object { Get-Item $_ -ErrorAction SilentlyContinue } | Where-Object { Test-Path (Join-Path $_.FullName 'include\d3dx9.h') } |
+        Select-Object -First 1 -ExpandProperty FullName
+    if (-not $dx9) {
+        Info 'D3DX9: скачиваю пакет NuGet Microsoft.DXSDK.D3DX (Microsoft)…'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = 'SilentlyContinue'
+        New-Item -ItemType Directory -Force (Join-Path $Root 'deps') | Out-Null
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/Microsoft.DXSDK.D3DX' -OutFile "$pkg.zip"
+        Expand-Archive -Force "$pkg.zip" $pkg
+        Remove-Item "$pkg.zip"
+        $dx9 = Join-Path $pkg 'build\native'
+        if (-not (Test-Path (Join-Path $dx9 'include\d3dx9.h'))) { Fail "в пакете Microsoft.DXSDK.D3DX нет d3dx9.h: $pkg" }
+    }
+    Ok "D3DX9: $dx9"
+}
+
 # ------------------------------------------------------------------------------------------------
 Step "Билд ${DevBuild}: сборка (Release|Win32)"
 
 New-Item -ItemType Directory -Force $DevOut | Out-Null
 $common = @('/p:Configuration=Release', '/p:Platform=Win32', "/p:PlatformToolset=$Toolset", "/p:XrbDx8Sdk=$dx8", "/p:OutDir=$DevOut\", '/m', '/nologo', '/v:minimal')
+if ($dx9) { $common += "/p:XrbDx9Sdk=$dx9" }
 if ($Rebuild) { $target = '/t:Rebuild' } else { $target = '/t:Build' }
 $skipArgs = @()
 foreach ($l in Get-Content (Join-Path $DevOwn 'skip.txt')) { if ($l.Trim() -and -not $l.StartsWith('#')) { $skipArgs += @('--skip', $l.Trim()) } }
@@ -125,17 +154,24 @@ function Convert-Dsp($name, $dsp, [string[]] $extra) {
     }
     return $proj
 }
-# столкновения — отдельная xrCDB.dll с июня 2002 (движок ссылается на неё, поэтому она первая)
-$cdb = @()
-if (Test-Path (Join-Path $DevSrc 'xr_3da\xrCDB\xrCDB.dsp')) {
-    Build-Dev 'xrCDB' (Convert-Dsp 'xrCDB' 'xr_3da\xrCDB\xrCDB.dsp' @()) @()
-    $cdb = @("/p:XrbCdbLib=$DevOut\xrCDB.lib")
+# с 2003 года есть только проекты VC7, и все модули собираются с xrCore.dll (память, математика, отладка)
+if ($DevInfo.Dx9) { $ext = 'vcproj' } else { $ext = 'dsp' }
+$libs = @()
+if (Test-Path (Join-Path $DevSrc 'xrCore\xrCore.vcproj')) {
+    $libs += "/p:XrbSharedInc=$DevSrc\xrCore"
+    Build-Dev 'xrCore' (Convert-Dsp 'xrCore' 'xrCore\xrCore.vcproj' @()) $libs
+    $libs += "/p:XrbCoreLib=$DevOut\xrCore.lib"
 }
-Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' 'xr_3da\XR_3DA.dsp' $skipArgs) $cdb
-Build-Dev 'xrCPU_Pipe' (Convert-Dsp 'xrCPU_Pipe' 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.dsp' $pipeArgs) @("/p:XrbEngineLib=$DevOut\XR_3DA.lib")
-Build-Dev 'xrGame' (Join-Path $DevHost 'xrBridgeGame\xrBridgeGame.vcxproj') (@("/p:XrbSrc=$DevSrc\xr_3da", "/p:XrbBuild=$DevBuild", "/p:XrbExhibit=$DevTag", '/p:TargetName=xrGame') + $cdb)
+# столкновения — отдельная xrCDB.dll с июня 2002 (движок ссылается на неё, поэтому она первая)
+if (Test-Path (Join-Path $DevSrc "xr_3da\xrCDB\xrCDB.$ext")) {
+    Build-Dev 'xrCDB' (Convert-Dsp 'xrCDB' "xr_3da\xrCDB\xrCDB.$ext" @()) $libs
+    $libs += "/p:XrbCdbLib=$DevOut\xrCDB.lib"
+}
+Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' "xr_3da\XR_3DA.$ext" $skipArgs) $libs
+Build-Dev 'xrCPU_Pipe' (Convert-Dsp 'xrCPU_Pipe' "xr_3da\xrCPU_Pipe\xrCPU_Pipe.$ext" $pipeArgs) (@("/p:XrbEngineLib=$DevOut\XR_3DA.lib") + ($libs | Where-Object { $_ -notlike '*XrbCdbLib*' }))
+Build-Dev 'xrGame' (Join-Path $DevHost 'xrBridgeGame\xrBridgeGame.vcxproj') (@("/p:XrbSrc=$DevSrc\xr_3da", "/p:XrbBuild=$DevBuild", "/p:XrbExhibit=$DevTag", '/p:TargetName=xrGame') + $libs)
 
-# компилятор света (запечённые тени сцены Blender): x64, один на все билды 2002 года
+# компилятор света (запечённые тени сцены Blender): x64, один на все билды разработки
 $lcDir = Join-Path $Root 'tools\xrb_lc'
 $lcOut = Join-Path $Root 'runtime\tools'
 $lcExe = Join-Path $lcOut 'xrb_lc.exe'
@@ -159,10 +195,12 @@ function Get-DevData($game) {
 function Get-DevLtx($game) {
     foreach ($f in 'gamedata\system.ltx', 'system.ltx') { if (Test-Path (Join-Path $game $f)) { return (Join-Path $game $f) } }
 }
+# с декабря 2002 настройки могут быть только внутри gamedata.xrp
+function Test-DevGame($game) { (Get-DevLtx $game) -or (Test-Path (Join-Path $game 'gamedata.xrp')) }
 # ресурсы билда $tag из его архива -> runtime\<tag>\game
 function Expand-DevGame($tag) {
     $game = Join-Path $Root "runtime\$tag\game"
-    if (Get-DevLtx $game) { return $game }
+    if (Test-DevGame $game) { return $game }
     $n = $tag -replace '^\w+-', ''
     $sub = $DevTable[$tag].Sub
     $arc = $null
@@ -175,7 +213,7 @@ function Expand-DevGame($tag) {
     if (-not (Test-Path $pathFile) -or "$(Get-Content $pathFile -Raw)".Trim() -ne $DevArchives) { Set-Content -Path $pathFile -Value $DevArchives -Encoding UTF8 }
     Info "распаковка $($arc.FullName)…"
     if ($sub) { $to = Join-Path $Root "runtime\$tag\unpack" } else { $to = $game }
-    $a = @('x', '-y', $arc.FullName, "-o$to", '-xr!*.exe', '-xr!*.dll', '-bso0', '-bsp0')
+    $a = @('x', '-y', $arc.FullName, "-o$to", '-xr!*.exe', '-xr!*.dll', '-xr!*.mdmp', '-bso0', '-bsp0')
     if ($sub) { $a += "$sub\*" }
     if ((Run $sevenZip $a) -ne 0) { Fail "не распаковался $($arc.FullName)" }
     if ($sub) {
@@ -184,12 +222,14 @@ function Expand-DevGame($tag) {
     }
     # user.ltx пишет аддон при каждом запуске; настройки разработчиков остаются рядом
     if (Test-Path (Join-Path $game 'user.ltx')) { Move-Item (Join-Path $game 'user.ltx') (Join-Path $game 'user_original.ltx') -Force }
+    if (-not (Test-DevGame $game)) { Fail "в $game нет system.ltx: не тот архив?" }
     $ltx = Get-DevLtx $game
-    if (-not $ltx) { Fail "в $game нет system.ltx: не тот архив?" }
-    # system.ltx билда 1233 в архиве дополнен нулями: с ними разбор настроек выходит за конец файла
-    $bytes = [IO.File]::ReadAllBytes($ltx); $n = $bytes.Length
-    while ($n -and $bytes[$n - 1] -eq 0) { $n-- }
-    if ($n -lt $bytes.Length) { [Array]::Resize([ref]$bytes, $n); [IO.File]::WriteAllBytes($ltx, $bytes) }
+    if ($ltx) {
+        # system.ltx билда 1233 в архиве дополнен нулями: с ними разбор настроек выходит за конец файла
+        $bytes = [IO.File]::ReadAllBytes($ltx); $n = $bytes.Length
+        while ($n -and $bytes[$n - 1] -eq 0) { $n-- }
+        if ($n -lt $bytes.Length) { [Array]::Resize([ref]$bytes, $n); [IO.File]::WriteAllBytes($ltx, $bytes) }
+    }
     New-Item -ItemType Directory -Force (Join-Path $game (Get-DevData $game)) | Out-Null      # всё может быть в data.xrp; сюда аддон пишет текстуры
     return $game
 }
@@ -202,7 +242,8 @@ if ($DevInfo.Res -ne $DevTag) {
         # настройки и библиотеки — внутри gamedata, остальное — в gamedata.xrp
         $from = Join-Path $res $data; $to = Join-Path $DevGame $data
         New-Item -ItemType Directory -Force $to | Out-Null
-        foreach ($f in @('system.ltx', 'particles.xr')) { Copy-Item (Join-Path $from $f) $to -Force }
+        # чего нет рядом, то движок возьмёт из gamedata.xrp сам
+        foreach ($f in @('system.ltx', 'particles.xr')) { if (Test-Path (Join-Path $from $f)) { Copy-Item (Join-Path $from $f) $to -Force } }
     } else {
         $from = $res; $to = $DevGame
         foreach ($f in @('system.ltx', 'startup.ltx', 'particles.xr')) { Copy-Item (Join-Path $from $f) $to -Force }
@@ -212,6 +253,15 @@ if ($DevInfo.Res -ne $DevTag) {
     }
     $xrp = Join-Path $res "$data.xrp"                     # с июня 2002 ресурсы в архиве: вторая ссылка на тот же файл
     if ((Test-Path $xrp) -and -not (Test-Path (Join-Path $DevGame "$data.xrp"))) { New-Item -ItemType HardLink -Path (Join-Path $DevGame "$data.xrp") -Target $xrp | Out-Null }
+    # библиотека шейдеров, а с 2003 года и программы .vs (их D3DX читает с диска, мимо архива) — внутри gamedata.xrp
+    if (-not (Test-Path (Join-Path $from 'shaders.xr'))) {
+        $from = Join-Path $DevWork 'res'
+        if ((Run $py.Source @((Join-Path $DevHost 'xrp.py'), $xrp, $from, 'shaders.xr', 'shaders')) -ne 0) { Fail "не распаковались шейдеры из $xrp" }
+    }
+    if ($DevInfo.Dx9 -and (Test-Path (Join-Path $from 'shaders'))) {
+        New-Item -ItemType Directory -Force (Join-Path $to 'shaders') | Out-Null
+        Copy-Item (Join-Path $from 'shaders\*.vs') (Join-Path $to 'shaders') -Force
+    }
     $make = Join-Path $DevOwn 'make_shaders.py'
     if (-not (Test-Path $make)) { Copy-Item (Join-Path $from 'shaders.xr') $to -Force }        # формат тот же
     elseif ((Run $py.Source @($make, (Join-Path $from 'shaders.xr'), (Join-Path $to 'shaders.xr'))) -ne 0) { Fail 'не собралась библиотека шейдеров' }
@@ -220,8 +270,14 @@ Ok "ресурсы: $DevGame"
 
 $DevBin = Join-Path $DevRuntime 'bin'
 New-Item -ItemType Directory -Force $DevBin, (Join-Path $DevGame 'appdata') | Out-Null
-foreach ($f in @('XR_3DA.exe', 'XR_3DA.pdb', 'xrCPU_Pipe.dll', 'xrCDB.dll', 'xrGame.dll', 'xrGame.pdb')) {
+if ($DevInfo.Dx9) { New-Item -ItemType Directory -Force (Join-Path $DevGame 'logs') | Out-Null }      # без папки журнала движок сразу выходит
+$need = @('XR_3DA.exe', 'xrCPU_Pipe.dll', 'xrGame.dll')
+foreach ($l in 'xrCDB', 'xrCore') { if ($libs -like "*\$l.lib") { $need += "$l.dll" } }
+foreach ($f in $need + @('XR_3DA.pdb', 'xrCore.pdb', 'xrGame.pdb')) {
     $p = Join-Path $DevOut $f
-    if (Test-Path $p) { Copy-Item $p $DevBin -Force } elseif ($f -notlike '*.pdb' -and ($f -ne 'xrCDB.dll' -or $cdb)) { Fail "после сборки нет $p" }
+    if (Test-Path $p) { Copy-Item $p $DevBin -Force } elseif ($f -in $need) { Fail "после сборки нет $p" }
+}
+if ($dx9 -and -not (Test-Path (Join-Path $env:WINDIR 'SysWOW64\d3dx9_43.dll'))) {
+    Get-ChildItem $dx9 -Recurse -File | Where-Object { $_.Name -in 'd3dx9_43.dll', 'D3DCompiler_43.dll' -and $_.FullName -match '\\x86\\' } | Copy-Item -Destination $DevBin -Force
 }
 Ok "хост: $DevBin\XR_3DA.exe"

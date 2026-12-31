@@ -3,9 +3,14 @@
      Only compiler and linker settings and the DirectX 8.1 SDK paths; the sources are not changed.
      XrbEngineLib = import library of the engine, for DLLs whose .dsp names it as x:\game\xr_3da.lib.
      XrbCdbLib = import library of xrCDB.dll (collision, since June 2002; the sources name it as x:\xrCDB.lib).
+     XrbCoreLib = import library of xrCore.dll (memory, math, debug, since early 2003).
+     XrbDx9Sdk = build\native of the NuGet package Microsoft.DXSDK.D3DX, for the builds of 2003.
      XrbDx8Sdk = deps\dx81sdk (include, lib from the DirectX 8.1 SDK, October 2001). -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
+    <!-- 2003: DirectX 9 — d3d9 comes with the Windows SDK, d3dx9 from XrbDx9Sdk; DirectPlay is still taken from 8.1 -->
+    <IncludePath Condition="'$(XrbDx9Sdk)'!=''">$(XrbDx9Sdk)\include;$(IncludePath)</IncludePath>
+    <LibraryPath Condition="'$(XrbDx9Sdk)'!=''">$(XrbDx9Sdk)\release\lib\x86;$(LibraryPath)</LibraryPath>
     <IncludePath>$(MSBuildThisFileDirectory)include;$(XrbSharedInc);$(IncludePath);$(XrbDx8Sdk)\include</IncludePath>
     <LibraryPath>$(LibraryPath);$(XrbDx8Sdk)\lib</LibraryPath>
   </PropertyGroup>
@@ -28,8 +33,8 @@
     </ClCompile>
     <Link>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
-      <AdditionalDependencies>$(XrbEngineLib);$(XrbCdbLib);legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <IgnoreSpecificDefaultLibraries>libci.lib;libc.lib;libcp.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <AdditionalDependencies>$(XrbEngineLib);$(XrbCdbLib);$(XrbCoreLib);legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <IgnoreSpecificDefaultLibraries>dxerr9.lib;libci.lib;libc.lib;libcp.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <LargeAddressAware>true</LargeAddressAware>
       <AdditionalOptions>/FORCE:MULTIPLE %(AdditionalOptions)</AdditionalOptions>

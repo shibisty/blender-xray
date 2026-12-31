@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- xrGame.dll моста билдов разработки на DirectX 8 (2002). Свойства снаружи: XrbBuild (номер билда), XrbExhibit (имя экспоната), XrbSrc (каталог xr_3da), XrbDx8Sdk, OutDir (там XR_3DA.lib), IntDir. -->
+<!-- xrGame.dll моста билдов разработки на DirectX 8 и 9 (2002–2003). Свойства снаружи: XrbBuild (номер билда), XrbExhibit (имя экспоната), XrbSrc (каталог xr_3da), XrbDx8Sdk, XrbDx9Sdk, OutDir (там XR_3DA.lib), IntDir. -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
@@ -21,7 +21,10 @@
       <AdditionalIncludeDirectories>$(XrbSrc);$(XrbSrc)\..;$(XrbSrc)\scripting;$(MSBuildThisFileDirectory)..\..\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <!-- как у движка: статическая CRT (куча процесса общая) и __fastcall по умолчанию -->
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(XrbDx9Sdk)'!=''">MultiThreadedDLL</RuntimeLibrary>
       <CallingConvention>FastCall</CallingConvention>
+      <!-- 2003: проекты VC7 — общая CRT и __stdcall -->
+      <CallingConvention Condition="'$(XrbDx9Sdk)'!=''">StdCall</CallingConvention>
       <Optimization>MaxSpeed</Optimization>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>

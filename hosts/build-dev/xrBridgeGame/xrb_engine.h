@@ -32,6 +32,12 @@
 #	define XRB_DATE 20021112
 #elif XRB_BUILD == 1233
 #	define XRB_DATE 20021115
+#elif XRB_BUILD == 1254
+#	define XRB_DATE 20021206
+#elif XRB_BUILD == 1265
+#	define XRB_DATE 20021217
+#elif XRB_BUILD == 1485
+#	define XRB_DATE 20030225
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -45,11 +51,24 @@
 // Мосту нужны закрытые поля движка: список файлов CLocatorAPI::files (аддон пишет текстуры на ходу, а движок
 // читает список файлов один раз при старте) и список шейдеров CShaderManager::shaders (проверить имя: неизвестный
 // шейдер — фатальная ошибка движка). Раскладку классов это не меняет, исходники движка не тронуты.
+#if XRB_DATE >= 20030225			// с февраля 2003 — DirectX 9
+#include <d3d9.h>
+#include <d3dx9.h>
+typedef IDirect3DSurface9	xrb_surface;
+typedef D3DVIEWPORT9		xrb_viewport;
+typedef D3DCAPS9			xrb_caps;
+#else
 #include <d3d8.h>
 #include <d3dx8.h>
+typedef IDirect3DSurface8	xrb_surface;
+typedef D3DVIEWPORT8		xrb_viewport;
+typedef D3DCAPS8			xrb_caps;
+#endif
 #define private public
 #include "stdafx.h"
+#if XRB_DATE < 20030225
 #include "xr_list.h"
+#endif
 #if XRB_DATE >= 20020605			// заслонители CHOM::m_pModel: на подставке они от чужого уровня
 #include "fixedvector.h"
 #include "frustum.h"
@@ -64,7 +83,9 @@ class CTexture; class Shader; class CVertexStream;
 #endif
 #undef private
 
+#if XRB_DATE < 20030225
 #include "xr_list.h"
+#endif
 #include "fixedvector.h"
 #include "x_ray.h"
 #include "xr_creator.h"
@@ -80,13 +101,27 @@ class CTexture; class Shader; class CVertexStream;
 #include "xr_ini.h"
 #include "xr_ioconsole.h"
 #include "xr_ioc_cmd.h"
+#if XRB_DATE < 20021206				// старые шрифты остались в исходниках, но уже не собираются
 #include "xr_smallfont.h"
+#endif
 #if XRB_DATE >= 20020726			// рендер — за интерфейсом CRender_interface; мосту нужен сам CRender и список ламп CLightDB_Static
 #define private public
+#if XRB_DATE >= 20030225			// склад моделей очищает только его закрытая без слова private Destroy
+#define friend public: friend
+#include "modelpool.h"
+#undef friend
+// движок экспортирует их как закрытые, а доступ — часть имени символа
+#pragma comment(linker, "/alternatename:__imp_?Destroy@CModelPool@@QAEXXZ=__imp_?Destroy@CModelPool@@AAEXXZ")
+#pragma comment(linker, "/alternatename:__imp_?Invalidate@CBackend@@QAEXXZ=__imp_?Invalidate@CBackend@@AAEXXZ")
+#endif
 #include "fstaticrender.h"
 #undef private
+#if XRB_DATE >= 20021206			// сам объект больше не экспортируется; его методы виртуальные, указатель у движка есть
+#define XRB_RENDER			(*static_cast<CRender*>(::Render))
+#else
 extern ENGINE_API CRender	Render_Implementation;
 #define XRB_RENDER			Render_Implementation
+#endif
 typedef CVisual				FBasicVisual;
 #else
 #include "fstaticrender.h"
@@ -103,12 +138,42 @@ typedef CVisual				FBasicVisual;
 #include "SH_Texture.h"
 #endif
 
+// С 2003 года объекты движка живут в памяти xrCore: созданное мостом для движка (и наоборот) — только через неё
+#if XRB_DATE >= 20030225
+#define XRB_NEW(T)			xr_new<T>
+template <class T> inline void xrb_delete(T* p)	{ xr_delete(p); }
+#else
+#define XRB_NEW(T)			new T
+template <class T> inline void xrb_delete(T* p)	{ delete p; }
+#endif
+
 #if XRB_DATE >= 20021002			// строки движка — в выровненной памяти: чужие он освободить не сможет
 #define XRB_STRDUP			xr_strdup
 #define XRB_FREE			xr_free
 #else
 #define XRB_STRDUP			strdup
 #define XRB_FREE			free
+#endif
+
+// Кэш состояния устройства — свой класс CBackend с 2003 года, до этого поле менеджера шейдеров
+#if XRB_DATE >= 20030225
+#define XRB_CACHE			RCache
+#define XRB_BLENDERS		Device.Shader.m_blenders
+#define XRB_TEXTURES		Device.Shader.m_textures
+#define XRB_RTARGETS		Device.Shader.m_rtargets
+inline HRESULT xrb_set_rt	(xrb_surface* rt, xrb_surface* ds)
+{
+	HRESULT r = HW.pDevice->SetRenderTarget(0, rt);
+	return FAILED(r) ? r : HW.pDevice->SetDepthStencilSurface(ds);
+}
+inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarget(0, rt); }
+#else
+#define XRB_CACHE			Device.Shader.cache
+#define XRB_BLENDERS		Device.Shader.blenders
+#define XRB_TEXTURES		Device.Shader.textures
+#define XRB_RTARGETS		Device.Shader.rtargets
+inline HRESULT xrb_set_rt	(xrb_surface* rt, xrb_surface* ds)	{ return HW.pDevice->SetRenderTarget(rt, ds); }
+inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarget(rt); }
 #endif
 
 #include "xrb_proto.h"

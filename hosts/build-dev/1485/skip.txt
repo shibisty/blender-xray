@@ -1,0 +1,1 @@
+# Sources left out of no-1485: none by hand, the list of sources comes from XR_3DA.vcproj.

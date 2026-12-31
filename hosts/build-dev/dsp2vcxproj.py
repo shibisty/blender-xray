@@ -6,7 +6,7 @@ configuration: the list of sources, files excluded from the build, per-file swit
 header use, calling convention), the global compiler switches, defines, include dirs and libraries.
 The generated project lives outside the museum tree and points to the original files.
 
-usage: dsp2vcxproj.py <project.dsp> <out.vcxproj> [--name NAME] [--config "Win32 Release"]
+usage: dsp2vcxproj.py <project.dsp or .vcproj> <out.vcxproj> [--name NAME] [--config "Win32 Release"]
                       [--props extra.props] [--type Application|DynamicLibrary]
 """
 import argparse
@@ -128,6 +128,51 @@ def vc7_sources(path):
     return out
 
 
+def parse_vc7(path):
+    """The same as parse() for a .vcproj: since early 2003 the engine has no .dsp at all."""
+    with open(path, 'rb') as f:
+        root = ElementTree.fromstring(re.sub(r'<\?xml.*?\?>', '', f.read().decode('cp1251')))
+    PCH = {'0': None, '1': '/Yc', '3': '/Yu'}
+    CC = {'0': '/Gd', '1': '/Gr', '2': '/Gz'}
+    CRT = {'0': '/MT', '1': '/MTd', '2': '/MD', '3': '/MDd'}
+
+    def switches(tool):
+        o = []
+        for i in re.split('[;,]', tool.get('AdditionalIncludeDirectories', '')):
+            o += ['/I', i] if i else []
+        for d in re.split('[;,]', tool.get('PreprocessorDefinitions', '')):
+            o += ['/D', d] if d else []
+        if PCH.get(tool.get('UsePrecompiledHeader')):
+            o.append(PCH[tool.get('UsePrecompiledHeader')] + (tool.get('PrecompiledHeaderThrough') or ''))
+        for key, table in (('CallingConvention', CC), ('RuntimeLibrary', CRT)):
+            if tool.get(key) in table:
+                o.append(table[tool.get(key)])
+        return o
+
+    glob = {'cpp': [], 'link': [], 'type': None}
+    for c in root.find('Configurations'):
+        if c.get('Name') == 'Release|Win32':
+            glob['type'] = 'DynamicLibrary' if c.get('ConfigurationType') == '2' else 'Application'
+            for t in c.iter('Tool'):
+                if t.get('Name') == 'VCCLCompilerTool':
+                    glob['cpp'] = switches(t)
+                if t.get('Name') == 'VCLinkerTool':
+                    glob['link'] = t.get('AdditionalDependencies', '').split()
+    files = []
+    for f in root.iter('File'):
+        cur = {'path': f.get('RelativePath'), 'exclude': False, 'add': [], 'sub': []}
+        for c in f.iter('FileConfiguration'):
+            if c.get('Name') == 'Release|Win32':
+                cur['exclude'] = c.get('ExcludedFromBuild', '').upper() == 'TRUE'
+                for t in c.iter('Tool'):
+                    if t.get('Name') == 'VCCLCompilerTool':
+                        cur['add'] = switches(t)
+                        if t.get('UsePrecompiledHeader') == '0':
+                            cur['sub'] = ['/YX']
+        files.append(cur)
+    return glob, files
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('dsp')
@@ -142,7 +187,7 @@ def main():
     ap.add_argument('--lib', action='append', default=[], help='extra library (path)')
     a = ap.parse_args()
 
-    glob, files = parse(a.dsp, a.config)
+    glob, files = parse_vc7(a.dsp) if a.dsp.lower().endswith('.vcproj') else parse(a.dsp, a.config)
     src_dir = os.path.dirname(os.path.abspath(a.dsp))
     out_dir = os.path.dirname(os.path.abspath(a.out))
     name = a.name or os.path.splitext(os.path.basename(a.dsp))[0]

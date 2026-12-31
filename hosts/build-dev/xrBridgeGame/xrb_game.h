@@ -2,6 +2,19 @@
 #pragma once
 #include "xrb_engine.h"
 
+// с декабря 2002 (1254) движок пишет u32 = unsigned int: чистые функции с DWORD его не переопределяют
+#if XRB_DATE >= 20021206
+typedef u32		xrb_dword;
+#else
+typedef DWORD	xrb_dword;
+#endif
+
+#if XRB_DATE >= 20030225
+#define XRB_FORM_BOX	bv_box
+#else
+#define XRB_FORM_BOX	s_box
+#endif
+
 #define XRB_STAGE	"xrb_scene"			// пустой уровень-подставка для сцены Blender
 
 class CXrbHUD : public CCustomHUD
@@ -21,13 +34,13 @@ class CXrbViewer : public CObject
 	class CForm : public CCFModel
 	{
 	public:
-						CForm		(CObject* O) : CCFModel(O)							{ s_box.set(0, 0, 0, 0, 0, 0); dwQueryID = 0; }
+						CForm		(CObject* O) : CCFModel(O)							{ XRB_FORM_BOX.set(0, 0, 0, 0, 0, 0); dwQueryID = 0; }
 		virtual BOOL	_clRayTest	(RayQuery&)											{ return FALSE; }
 		virtual BOOL	_svRayTest	(RayQuery&)											{ return FALSE; }
-		virtual void	_BoxQuery	(const Fbox&, const Fmatrix&, DWORD)				{}
+		virtual void	_BoxQuery	(const Fbox&, const Fmatrix&, xrb_dword)				{}
 	};
 public:
-					CXrbViewer		()						{ cfModel = new CForm(this); light_none(); }
+					CXrbViewer		()						{ cfModel = XRB_NEW(CForm)(this); light_none(); }
 #if XRB_DATE >= 20021025			// чистые виртуальные: появление в сети — дело игры
 	virtual BOOL	net_Spawn		(LPVOID)				{ return FALSE; }
 	virtual void	net_Destroy		()						{}
@@ -46,9 +59,11 @@ class CXrbLit : public CObject
 public:
 					CXrbLit			()
 	{
+#if XRB_DATE < 20030225
 		// списки устройства — массивы постоянной длины без проверки, а таких объектов бывает по одному на модель
 		Device.seqDevCreate.Remove(this); Device.seqDevDestroy.Remove(this);
-		pLights = new CLightTrack; reset(0);
+#endif
+		pLights = XRB_NEW(CLightTrack)(); reset(0);
 	}
 	void			reset			(float ambient)			{ pLights->lights.clear(); pLights->ambient = ambient; pLights->dwFrame = 0; pLights->Shadowed_dwFrame = DWORD(-1); pLights->Shadowed_Slot = 0; }
 	void			add				(const xrLIGHT& L)
@@ -74,6 +89,9 @@ class CXrbLevel : public CCreator
 	bool			m_stage;
 	char			m_name[128];
 	CXrbViewer*		m_viewer;
+#if XRB_DATE >= 20030225
+	vector<CSun*>	m_suns;				// солнца уровня, чьё небо взято подставкой
+#endif
 
 	void			build_stage		();
 public:
@@ -86,13 +104,20 @@ public:
 
 	virtual void	OnFrame			();
 	virtual void	OnRender		();
-#if XRB_DATE >= 20021025
+#if XRB_DATE >= 20021206
+	virtual BOOL	net_Start		(LPCSTR, LPCSTR)		{ return FALSE; }
+#elif XRB_DATE >= 20021025
 	virtual BOOL	net_Start		(LPCSTR, BOOL)			{ return FALSE; }
+#endif
+#if XRB_DATE >= 20021025
 	virtual void	net_Load		(LPCSTR)				{}
 	virtual void	net_Save		(LPCSTR)				{}
 	virtual void	net_Stop		()						{}
 #endif
-	virtual void	OnEvent			(EVENT, DWORD, DWORD)			{}
+#if XRB_DATE >= 20030225			// материалы столкновений — дело игры
+	virtual void	Load_GameSpecific_CFORM	(CDB::TRI*, u32)	{}
+#endif
+	virtual void	OnEvent			(EVENT, xrb_dword, xrb_dword)			{}
 };
 
 extern CXrbLevel*	g_xrb_level;

@@ -103,6 +103,17 @@ void CXrbBridge::OnFrame()
 		reply(w);
 	}
 
+#if XRB_DATE >= 20030225
+	// Windows отобрала устройство: движок создал бы новое и упал (на нём нет целей кадра моста). Выходим сразу — аддон
+	// запустит хост ещё раз
+	HRESULT lost = HW.pDevice->TestCooperativeLevel();
+	if (FAILED(lost))
+	{
+		Msg("! [xrb] device lost (%08x), exit", DWORD(lost));
+		TerminateProcess(GetCurrentProcess(), 2);
+	}
+#endif
+
 	xrb_server::message* m;
 	while ((m = m_srv.pop()) != 0) { dispatch(m); xrb_server::free_message(m); }
 
@@ -119,11 +130,11 @@ void CXrbBridge::OnFrame()
 	{
 		if (m_rt)
 		{
-			CHK_DX(HW.pDevice->SetRenderTarget(m_rt, m_ds));
+			CHK_DX(xrb_set_rt(m_rt, m_ds));
 #if XRB_DATE >= 20020726			// CRender::Render сам ставит «основную» цель в начале и в конце кадра
 			if (!m_base_rt) { m_base_rt = HW.pBaseRT; m_base_ds = HW.pBaseZB; }
 			HW.pBaseRT = m_rt; HW.pBaseZB = m_ds;
-			Device.Shader.cache.pRT = m_rt; Device.Shader.cache.pZB = m_ds;
+			XRB_CACHE.pRT = m_rt; XRB_CACHE.pZB = m_ds;
 #endif
 			// движок чистит только глубину: кадр закрывает небо. Купол 1097 ниже горизонта кончается — там цвет тумана
 			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
@@ -148,8 +159,8 @@ static void shaders_forget()	{ Device.Shader.SetNULL(); }
 
 #else
 
-static bool shader_known(LPCSTR name)	{ return Device.Shader.blenders.find(LPSTR(name)) != Device.Shader.blenders.end(); }
-static void shaders_forget()			{ Device.Shader.cache.Invalidate(); }
+static bool shader_known(LPCSTR name)	{ return XRB_BLENDERS.find(LPSTR(name)) != XRB_BLENDERS.end(); }
+static void shaders_forget()			{ XRB_CACHE.Invalidate(); }
 
 #endif
 
@@ -167,7 +178,7 @@ static void level_textures(bool load)
 		LPCSTR name = T->cName;
 		bool used = T->dwRefCount != 0;
 #else
-	for (auto i = Device.Shader.textures.begin(); i != Device.Shader.textures.end(); ++i)
+	for (auto i = XRB_TEXTURES.begin(); i != XRB_TEXTURES.end(); ++i)
 	{
 		CTexture* T = i->second;
 		LPCSTR name = i->first;
@@ -195,7 +206,7 @@ static void lightmaps_unload()
 		if (0 == strncmp(T->cName, "xrb\\lm_", 7)) T->Unload();
 	}
 #else
-	for (auto i = Device.Shader.textures.begin(); i != Device.Shader.textures.end(); ++i)
+	for (auto i = XRB_TEXTURES.begin(); i != XRB_TEXTURES.end(); ++i)
 		if (0 == strncmp(i->first, "xrb\\lm_", 7)) i->second->Unload();
 #endif
 }
@@ -228,7 +239,11 @@ void CXrbBridge::unload_level()
 #endif
 	delete L;
 	// модели движок тоже помнит по имени, а небо ($Sky) у каждого уровня своё: следующий получил бы небо этого
+#if XRB_DATE >= 20030225
+	XRB_RENDER.Models.Destroy();
+#else
 	XRB_RENDER.Models.OnDeviceDestroy();
+#endif
 	shaders_forget();
 	level_textures(false);
 	pCreator = 0;
@@ -399,7 +414,7 @@ void CXrbBridge::put_xform(xrb_object* O, const Fmatrix& M)
 void CXrbBridge::destroy(xrb_object* O)
 {
 	shaders_forget();
-	for (size_t i = 0; i < O->parts.size(); ++i) { O->parts[i].V->Release(); delete O->parts[i].V; }
+	for (size_t i = 0; i < O->parts.size(); ++i) { O->parts[i].V->Release(); xrb_delete(O->parts[i].V); }
 #if XRB_DATE >= 20020813
 	delete O->lamps;
 #endif
@@ -564,19 +579,29 @@ bool CXrbBridge::set_target(DWORD w, DWORD h)
 	post_free();
 	if (m_rt)
 	{
-		IDirect3DSurface8* bb = 0;
+		xrb_surface* bb = 0;
+#if XRB_DATE >= 20030225
+		HW.pDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb);
+#else
 		HW.pDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &bb);
-		HW.pDevice->SetRenderTarget(bb, 0);
+#endif
+		xrb_set_rt(bb, 0);
 		_RELEASE(bb);
 #if XRB_DATE >= 20020726
 		if (m_base_rt) { HW.pBaseRT = m_base_rt; HW.pBaseZB = m_base_ds; }
-		Device.Shader.cache.pRT = 0; Device.Shader.cache.pZB = 0;
+		XRB_CACHE.pRT = 0; XRB_CACHE.pZB = 0;
 #endif
 	}
 	_RELEASE(m_rt); _RELEASE(m_ds); _RELEASE(m_sys);
+#if XRB_DATE >= 20030225
+	if (FAILED(HW.pDevice->CreateRenderTarget(w, h, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &m_rt, 0)) ||
+		FAILED(HW.pDevice->CreateDepthStencilSurface(w, h, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, FALSE, &m_ds, 0)) ||
+		FAILED(HW.pDevice->CreateOffscreenPlainSurface(w, h, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &m_sys, 0)))
+#else
 	if (FAILED(HW.pDevice->CreateRenderTarget(w, h, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, FALSE, &m_rt)) ||
 		FAILED(HW.pDevice->CreateDepthStencilSurface(w, h, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, &m_ds)) ||
 		FAILED(HW.pDevice->CreateImageSurface(w, h, D3DFMT_X8R8G8B8, &m_sys)))
+#endif
 	{
 		_RELEASE(m_rt); _RELEASE(m_ds); _RELEASE(m_sys);
 		m_rt_w = m_rt_h = 0;
@@ -601,12 +626,12 @@ void CXrbBridge::post_make()	{}
 #if XRB_DATE >= 20020726			// цели движок помнит по имени и отдаёт старую, даже если размер кадра уже другой
 static void target_forget()
 {
-	auto i = Device.Shader.rtargets.find(LPSTR("$user$rendertarget"));
-	if (i == Device.Shader.rtargets.end() || i->second->dwReference) return;
+	auto i = XRB_RTARGETS.find(LPSTR("$user$rendertarget"));
+	if (i == XRB_RTARGETS.end() || i->second->dwReference) return;
 	if (i->second->Valid()) i->second->Destroy();
-	delete i->second;
-	XRB_FREE(i->first);
-	Device.Shader.rtargets.erase(i);
+	xrb_delete(i->second);
+	LPSTR key = LPSTR(i->first); XRB_FREE(key);
+	XRB_RTARGETS.erase(i);
 }
 #else
 static void target_forget()	{}
@@ -615,7 +640,7 @@ static void target_forget()	{}
 void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста
 {
 	// движок ждёт флаг «произвольный размер с ограничениями»; у нынешних карт ограничений нет, и флаг не ставится
-	D3DCAPS8 caps;
+	xrb_caps caps;
 	if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
 	target_forget();
 #if XRB_DATE >= 20021112			// без суперсэмплинга цели больше нет; 1 — цель размером с кадр
@@ -626,17 +651,31 @@ void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «о�
 	if (!XRB_RENDER.Target.Available()) Msg("! [xrb] post-process target %dx%d is not available", int(m_rt_w), int(m_rt_h));
 }
 
+static void post_params()
+{
+	XRB_RENDER.Target.set_blur(s_blur); XRB_RENDER.Target.set_gray(s_gray);
+#if XRB_DATE >= 20021206			// шум из настроек билда случайный: кадры не совпадали бы; обесцвечивание — под общим флагом
+	XRB_RENDER.Target.set_noise(0);
+#if XRB_DATE >= 20030225			// двоение изображения — ещё один эффект цели
+	XRB_RENDER.Target.set_duality_h(0); XRB_RENDER.Target.set_duality_v(0);
+	psDeviceFlags.set(rsPostprocess, TRUE);
+#else
+	psDeviceFlags |= rsPostprocess;
+#endif
+#endif
+}
+
 bool CXrbBridge::post_begin()
 {
 	CRenderTarget& T = XRB_RENDER.Target;
-	T.set_blur(s_blur); T.set_gray(s_gray);
+	post_params();
 	if (!m_rt || !T.NeedPostProcess()) return false;
-	if (!m_post_ready) { post_make(); T.set_blur(s_blur); T.set_gray(s_gray); }	// при создании движок включает размытие
+	if (!m_post_ready) { post_make(); post_params(); }	// при создании движок включает размытие
 	if (!T.Available()) return false;
 	T.Begin();
 #if XRB_DATE >= 20020726			// для CRender::Render «основной» целью становится наша текстура, а своя постобработка выключена
-	IDirect3DSurface8* rt = 0;
-	HW.pDevice->GetRenderTarget(&rt); HW.pBaseRT = rt; _RELEASE(rt);
+	xrb_surface* rt = 0;
+	xrb_get_rt(&rt); HW.pBaseRT = rt; _RELEASE(rt);
 	T.set_blur(0); T.set_gray(0);
 #endif
 	CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
@@ -648,7 +687,7 @@ void CXrbBridge::post_end()
 #if XRB_DATE >= 20020726
 	HW.pBaseRT = m_rt;
 #endif
-	XRB_RENDER.Target.set_blur(s_blur); XRB_RENDER.Target.set_gray(s_gray);		// CRender::Render их обнулил
+	post_params();		// CRender::Render их обнулил
 	XRB_RENDER.Target.End();
 }
 
@@ -670,7 +709,12 @@ void CXrbBridge::post_free()
 void CXrbBridge::grab(xrb_json_writer& w)
 {
 	D3DLOCKED_RECT lr;
-	if (!m_rt || FAILED(HW.pDevice->CopyRects(m_rt, 0, 0, m_sys, 0)) || FAILED(m_sys->LockRect(&lr, 0, D3DLOCK_READONLY)))
+#if XRB_DATE >= 20030225
+	HRESULT copied = m_rt ? HW.pDevice->GetRenderTargetData(m_rt, m_sys) : E_FAIL;
+#else
+	HRESULT copied = m_rt ? HW.pDevice->CopyRects(m_rt, 0, 0, m_sys, 0) : E_FAIL;
+#endif
+	if (FAILED(copied) || FAILED(m_sys->LockRect(&lr, 0, D3DLOCK_READONLY)))
 	{
 		w.b("ok", false).s("error", "readback failed");
 		return;

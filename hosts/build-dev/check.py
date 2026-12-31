@@ -82,7 +82,7 @@ class Host:
                 try:
                     code = self.p.wait(15)
                 except subprocess.TimeoutExpired:           # a crashed engine shows a message box and stays
-                    raise RuntimeError('the host does not quit: see game/engine.log') from None
+                    raise RuntimeError('the host does not quit: see the log in the game folder') from None
                 if code:
                     raise RuntimeError('host exit code %d' % code)
         finally:

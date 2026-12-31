@@ -1,0 +1,56 @@
+"""Extract files from an .xrp archive of the 2002-2003 builds (the packer of xr_3da/LocatorAPI.cpp).
+
+An archive is two chunks: 0 - the data, 1 - the list of files, itself packed with LZHUF:
+name\\0, plain (0 = packed), offset from the start of the archive, size.
+
+usage: xrp.py <archive.xrp> [<output folder> <name or folder> ...]      without names - print the list
+"""
+import mmap
+import os
+import struct
+import sys
+
+import lzhuf
+
+
+def files(m):
+    p = 0
+    while p + 8 <= len(m):
+        i, n = struct.unpack_from('<II', m, p)
+        if i & 0x7fffffff == 1:
+            d = m[p + 8:p + 8 + n]
+            if i & 0x80000000:
+                d = lzhuf.decompress(d)
+            break
+        p += 8 + n
+    else:
+        raise ValueError('no list of files')
+    q = 0
+    while q < len(d):
+        e = d.index(b'\0', q)
+        plain, ptr, size = struct.unpack_from('<III', d, e + 1)
+        yield d[q:e].decode('cp1251').lower(), plain, ptr, size
+        q = e + 13
+
+
+def main(archive, out=None, *names):
+    names = [n.lower().replace('/', '\\') for n in names]
+    with open(archive, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        for name, plain, ptr, size in files(m):
+            if not out:
+                print('%10d %s %s' % (size, ' ' if plain else '*', name))
+                continue
+            if not any(name == n or name.startswith(n + '\\') for n in names):
+                continue
+            path = os.path.abspath(os.path.join(out, name.replace('\\', os.sep)))
+            if not path.startswith(os.path.abspath(out) + os.sep):
+                raise ValueError('path outside of the folder: ' + name)
+            data = m[ptr:ptr + size]
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as w:
+                w.write(data if plain else lzhuf.decompress(data))
+            print(name)
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:])
