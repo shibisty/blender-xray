@@ -17,6 +17,9 @@ struct xrb_portal		// b_portal из FStaticRender_Loader.cpp
 #endif
 };
 
+// с апреля 2003 дерево столкновений (уровня и порталов) требует хотя бы четыре вершины и два треугольника
+#define XRB_STAGE_VERTS		(XRB_DATE >= 20030430 ? 4 : 3)
+
 void CXrbLevel::build_stage()
 {
 	CFS_Memory&	F = m_mem;
@@ -58,8 +61,9 @@ void CXrbLevel::build_stage()
 
 	{
 		xrb_portal	P; ZeroMemory(&P, sizeof(P));
-		P.vert_count = 3;
+		P.vert_count = XRB_STAGE_VERTS;
 		P.vertices[0].set(0, far_y, 0); P.vertices[1].set(0, far_y, 1); P.vertices[2].set(1, far_y, 0);
+		if (XRB_STAGE_VERTS > 3) { P.vertices[2].set(1, far_y, 1); P.vertices[3].set(1, far_y, 0); }
 		F.write_chunk(fsL_PORTALS, &P, sizeof(P));
 	}
 
@@ -71,11 +75,11 @@ void CXrbLevel::build_stage()
 
 	F.open_chunk	(fsL_CFORM);
 	{
-		hdrCFORM	H; H.version = CFORM_CURRENT_VERSION; H.vertcount = 3; H.facecount = 2;	// дерево Opcode не строится из одного
+		hdrCFORM	H; H.version = CFORM_CURRENT_VERSION; H.vertcount = XRB_STAGE_VERTS; H.facecount = 2;	// дерево Opcode не строится из одного
 		H.aabb.min.set(0, far_y, 0); H.aabb.max.set(1, far_y, 1);
 		F.XRB_WRITE		(&H, sizeof(H));
-		Fvector		V[3]; V[0].set(0, far_y, 0); V[1].set(0, far_y, 1); V[2].set(1, far_y, 0);
-		F.XRB_WRITE		(V, sizeof(V));
+		Fvector		V[4]; V[0].set(0, far_y, 0); V[1].set(0, far_y, 1); V[2].set(1, far_y, 0); V[3].set(1, far_y, 1);
+		F.XRB_WRITE		(V, XRB_STAGE_VERTS * sizeof(Fvector));
 #if XRB_DATE >= 20020605			// столкновения — в xrCDB.dll
 		CDB::TRI	T; ZeroMemory(&T, sizeof(T));
 #else

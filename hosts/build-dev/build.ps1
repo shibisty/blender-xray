@@ -40,6 +40,10 @@ $DevTable = @{
     'no-1488'     = @{ Own = '1488';     Res = 'build-1465'; Dx9 = $true }
     'no-1468-apr' = @{ Own = '1468-apr'; Res = 'build-1465'; Dx9 = $true }
     'no-1479'     = @{ Own = '1479';     Res = 'build-1465'; Dx9 = $true }
+    'no-1490-apr' = @{ Own = '1490-apr'; Res = 'build-1465'; Dx9 = $true }
+    # Arc — какой архив брать: у 1469 это .rar с .7z внутри, у 1472 их три, полный — второй
+    'build-1469'  = @{ Own = '1469'; Res = 'build-1469'; Sub = ''; Dx9 = $true; Arc = '*build_1469_*.rar' }
+    'build-1472'  = @{ Own = '1472'; Res = 'build-1472'; Sub = ''; Dx9 = $true; Arc = '*build_1472_*_2.7z' }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -209,8 +213,11 @@ Step "Билд ${DevBuild}: ресурсы"
 
 $pathFile = Join-Path $Root 'runtime\dev_archives_path.txt'
 if (-not $DevArchives -and (Test-Path $pathFile)) { $DevArchives = (Get-Content $pathFile -Raw).Trim() }
+# с марта 2003 архивы ресурсов — .xp0, .xp1…; сборка переносит их в packed
+function Test-DevPacked($game) { (Test-Path (Join-Path $game 'gamedata.xp0')) -or (Test-Path (Join-Path $game 'packed\gamedata.xp0')) }
 # где у билда настройки и данные: с октября 2002 всё внутри gamedata, раньше system.ltx лежал рядом с data
 function Get-DevData($game) {
+    if (Test-DevPacked $game) { return 'gamedata' }
     foreach ($d in 'gamedata', 'data') { if (Test-Path (Join-Path $game $d)) { return $d } }
     return 'data'
 }
@@ -218,7 +225,7 @@ function Get-DevLtx($game) {
     foreach ($f in 'gamedata\system.ltx', 'system.ltx') { if (Test-Path (Join-Path $game $f)) { return (Join-Path $game $f) } }
 }
 # с декабря 2002 настройки могут быть только внутри gamedata.xrp
-function Test-DevGame($game) { (Get-DevLtx $game) -or (Test-Path (Join-Path $game 'gamedata.xrp')) }
+function Test-DevGame($game) { (Get-DevLtx $game) -or (Test-Path (Join-Path $game 'gamedata.xrp')) -or (Test-DevPacked $game) }
 # ресурсы билда $tag из его архива -> runtime\<tag>\game
 function Expand-DevGame($tag) {
     $game = Join-Path $Root "runtime\$tag\game"
@@ -227,7 +234,8 @@ function Expand-DevGame($tag) {
     $sub = $DevTable[$tag].Sub
     $arc = $null
     if ($DevArchives -and (Test-Path $DevArchives)) {
-        $arc = Get-ChildItem $DevArchives -File -Filter "*build_${n}_*.7z" | Select-Object -First 1
+        $mask = $DevTable[$tag].Arc; if (-not $mask) { $mask = "*build_${n}_*.7z" }
+        $arc = Get-ChildItem $DevArchives -File -Filter $mask | Select-Object -First 1
     }
     if (-not $arc) { Fail "нужен архив билда ${n}: build.bat -Exhibit $DevTag -DevArchives `"<папка с XRay_Engine_build_${n}_*.7z>`" (запомнится)" }
     New-Item -ItemType Directory -Force $game | Out-Null
@@ -235,9 +243,17 @@ function Expand-DevGame($tag) {
     if (-not (Test-Path $pathFile) -or "$(Get-Content $pathFile -Raw)".Trim() -ne $DevArchives) { Set-Content -Path $pathFile -Value $DevArchives -Encoding UTF8 }
     Info "распаковка $($arc.FullName)…"
     if ($sub) { $to = Join-Path $Root "runtime\$tag\unpack" } else { $to = $game }
+    $nested = $null
+    if ($arc.Extension -eq '.rar') {
+        $nested = Join-Path $Root "runtime\$tag\nested"
+        if ((Run $sevenZip @('e', '-y', $arc.FullName, "-o$nested", '*.7z', '-r', '-bso0', '-bsp0')) -ne 0) { Fail "не распаковался $($arc.FullName)" }
+        $arc = Get-ChildItem $nested -File -Filter '*.7z' | Sort-Object Length -Descending | Select-Object -First 1      # у 1469 рядом лежит маленькая заплатка
+        if (-not $arc) { Fail "в архиве билда $n нет вложенного .7z" }
+    }
     $a = @('x', '-y', $arc.FullName, "-o$to", '-xr!*.exe', '-xr!*.dll', '-xr!*.mdmp', '-bso0', '-bsp0')
     if ($sub) { $a += "$sub\*" }
     if ((Run $sevenZip $a) -ne 0) { Fail "не распаковался $($arc.FullName)" }
+    if ($nested) { Remove-Item -Recurse -Force $nested }
     if ($sub) {
         Get-ChildItem (Join-Path $to $sub) -Force | Move-Item -Destination $game -Force
         Remove-Item -Recurse -Force $to
@@ -275,19 +291,6 @@ if ($DevInfo.Res -ne $DevTag) {
     }
     $xrp = Join-Path $res "$data.xrp"                     # с июня 2002 ресурсы в архиве: вторая ссылка на тот же файл
     if ((Test-Path $xrp) -and -not (Test-Path (Join-Path $DevGame "$data.xrp"))) { New-Item -ItemType HardLink -Path (Join-Path $DevGame "$data.xrp") -Target $xrp | Out-Null }
-    if ($DevDll) {
-        # пути ресурсов — в fs.ltx; архив теперь .xp0 и берётся только из папки с обходом вглубь, путь к которой без точек.
-        # Папку, которой нет на диске, движок не примет, даже если она есть в архиве
-        $packed = Join-Path $DevGame 'packed'
-        New-Item -ItemType Directory -Force $packed | Out-Null
-        Move-Item (Join-Path $DevGame "$data.xrp") (Join-Path $packed 'gamedata.xp0') -Force
-        Ensure-Junction (Join-Path $packed 'gamedata') $to
-        # настройки и описания шрифтов движок читает только с диска
-        if ((Run $py.Source @((Join-Path $DevHost 'xrp.py'), (Join-Path $packed 'gamedata.xp0'), $to, '*.ltx', '*.ini')) -ne 0) { Fail 'не распаковались настройки (*.ltx, *.ini)' }
-        foreach ($d in @('ai', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
-        foreach ($d in @('logs', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
-        Copy-Item (Join-Path $DevHost 'fs.ltx') $DevGame -Force
-    }
     # библиотека шейдеров, а с 2003 года и программы .vs (их D3DX читает с диска, мимо архива) — внутри gamedata.xrp
     if (-not (Test-Path (Join-Path $from 'shaders.xr'))) {
         $from = Join-Path $DevWork 'res'
@@ -309,6 +312,25 @@ if ($DevInfo.Res -ne $DevTag) {
     elseif ((Run $py.Source @($make, (Join-Path $from 'shaders.xr'), (Join-Path $to 'shaders.xr'))) -ne 0) { Fail 'не собралась библиотека шейдеров' }
 }
 Ok "ресурсы: $DevGame"
+
+if ($DevDll) {
+    # пути ресурсов — в fs.ltx; архив теперь .xp0 и берётся только из папки с обходом вглубь, путь к которой без точек.
+    # Папку, которой нет на диске, движок не примет, даже если она есть в архиве
+    $to = Join-Path $DevGame 'gamedata'
+    $packed = Join-Path $DevGame 'packed'
+    New-Item -ItemType Directory -Force $packed, $to | Out-Null
+    $xrp = Join-Path $DevGame 'gamedata.xrp'               # чекпоинт: ссылка на архив билда 1465
+    if (Test-Path $xrp) { Move-Item $xrp (Join-Path $packed 'gamedata.xp0') -Force }
+    Get-ChildItem $DevGame -File -Filter 'gamedata.xp?' | Move-Item -Destination $packed -Force
+    Ensure-Junction (Join-Path $packed 'gamedata') $to
+    # настройки и описания шрифтов движок читает только с диска
+    foreach ($xp in Get-ChildItem $packed -File -Filter 'gamedata.xp?' | Sort-Object Name) {
+        if ((Run $py.Source @((Join-Path $DevHost 'xrp.py'), $xp.FullName, $to, '*.ltx', '*.ini')) -ne 0) { Fail 'не распаковались настройки (*.ltx, *.ini)' }
+    }
+    foreach ($d in @('ai', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
+    foreach ($d in @('logs', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
+    Copy-Item (Join-Path $DevHost 'fs.ltx') $DevGame -Force
+}
 
 $DevBin = Join-Path $DevRuntime 'bin'
 New-Item -ItemType Directory -Force $DevBin, (Join-Path $DevGame 'appdata') | Out-Null

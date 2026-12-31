@@ -50,6 +50,12 @@
 #	define XRB_DATE 20030408
 #elif XRB_BUILD == 1479
 #	define XRB_DATE 20030419
+#elif XRB_BUILD == 149004			// 1490-apr: номер повторяется в мае
+#	define XRB_DATE 20030430
+#elif XRB_BUILD == 1469
+#	define XRB_DATE 20030509
+#elif XRB_BUILD == 1472
+#	define XRB_DATE 20030512
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -135,6 +141,11 @@ class CTexture; class Shader; class CVertexStream;
 #endif
 #if XRB_DATE >= 20030328			// рендер — отдельная xrRender_R1.dll; её методы, нужные мосту, экспортирует xrRender.def
 #include "render.h"
+#if XRB_DATE >= 20030512			// общий с R2 portal.h различает рендеры: без этих имён взялась бы ветка R2
+#define R_R1	1
+#define R_R2	2
+#define RENDER	R_R1
+#endif
 #include "xrRender_R1/FStaticRender.h"
 #include "FBasicVisual.h"
 #if XRB_DATE >= 20030408

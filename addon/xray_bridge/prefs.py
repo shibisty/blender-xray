@@ -73,7 +73,7 @@ class XRB_Preferences(bpy.types.AddonPreferences):
         subtype="FILE_PATH")
     dev_runtime: StringProperty(
         name="Development builds",
-        description="Folder with the hosts of the 2002-2003 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479) "
+        description="Folder with the hosts of the 2002-2003 builds (build-1097, build-1098, no-1102, no-1105, no-1125, build-1114, build-1096, no-1109, no-1121, no-1139, build-1154, no-1189, no-1212, build-1230, build-1233, build-1254, build-1265, no-1277, no-1476, no-1485, build-1465, no-1488, no-1468-apr, no-1479, no-1490-apr, build-1469, build-1472) "
                     "made by build.bat -Exhibit <build>. Empty: next to the SoC host",
         subtype="DIR_PATH")
     xr2_exe: StringProperty(
