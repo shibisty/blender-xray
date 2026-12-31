@@ -107,7 +107,7 @@ void CXrbLevel::load(LPCSTR name)
 
 	pApp->LoadBegin();
 	FILE_NAME	fn;
-	strconcat	(fn, Path.Current, "level.ltx");
+	xrb_path	(fn, XRB_LEVEL_DIR, "level.ltx");
 	pLevel		= XRB_NEW(CInifile)(fn);
 
 	if (m_stage)
@@ -125,8 +125,8 @@ void CXrbLevel::load(LPCSTR name)
 	else
 	{
 #if XRB_DATE >= 20021206			// уровни этих билдов — в архиве .xrp
-		strconcat	(fn, Path.Current, "level");
-		LL_Stream	= Engine.FS.Open(fn);
+		xrb_path	(fn, XRB_LEVEL_DIR, "level");
+		LL_Stream	= XRB_FS.XRB_OPEN(fn);
 #else
 		strconcat	(fn, Path.Current, "level.");
 		LL_Stream	= new CVirtualFileStream(fn);
@@ -188,7 +188,11 @@ void CXrbLevel::OnFrame()
 	if (m_viewer) m_viewer->ForcePosition(Device.vCameraPosition);
 #endif
 	if (g_xrb) g_xrb->env_override(Environment, m_stage);
+#if XRB_DATE >= 20030408
+	Environment.OnFrame			();
+#else
 	Environment.OnMove			();
+#endif
 }
 
 // как CCreator::OnRender; модели и статика моста добавляются в граф сцены между Calculate и Render
@@ -208,8 +212,13 @@ void CXrbLevel::OnRender()
 #endif
 	Environment.RenderFirst		();
 #if XRB_DATE >= 20020605			// заслонители HOM загружены от чужого уровня: они скрыли бы сцену Blender
+#if XRB_DATE >= 20030419			// у HOM появился свой выключатель, а без модели он теперь падает
+	BOOL hom = XRB_RENDER.HOM.bEnabled;
+	if (m_stage) XRB_RENDER.HOM.bEnabled = FALSE;
+#else
 	CDB::MODEL* hom = XRB_RENDER.HOM.m_pModel;
 	if (m_stage) XRB_RENDER.HOM.m_pModel = 0;
+#endif
 #endif
 	XRB_RENDER.Calculate			();
 	if (g_xrb) g_xrb->add_scene	();
@@ -248,7 +257,11 @@ void CXrbLevel::OnRender()
 	XRB_RENDER.Render				();
 #endif
 #if XRB_DATE >= 20020605
+#if XRB_DATE >= 20030419
+	XRB_RENDER.HOM.bEnabled = hom;
+#else
 	XRB_RENDER.HOM.m_pModel = hom;
+#endif
 #endif
 	if (post) g_xrb->post_end	();
 	Environment.RenderLast		();

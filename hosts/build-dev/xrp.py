@@ -3,7 +3,7 @@
 An archive is two chunks: 0 - the data, 1 - the list of files, itself packed with LZHUF:
 name\\0, plain (0 = packed), offset from the start of the archive, size.
 
-usage: xrp.py <archive.xrp> [<output folder> <name or folder> ...]      without names - print the list
+usage: xrp.py <archive.xrp> [<output folder> <name, folder or *.ext> ...]      without names - print the list
 """
 import mmap
 import os
@@ -40,7 +40,7 @@ def main(archive, out=None, *names):
             if not out:
                 print('%10d %s %s' % (size, ' ' if plain else '*', name))
                 continue
-            if not any(name == n or name.startswith(n + '\\') for n in names):
+            if not any(name == n or name.startswith(n + '\\') or n[:1] == '*' and name.endswith(n[1:]) for n in names):
                 continue
             path = os.path.abspath(os.path.join(out, name.replace('\\', os.sep)))
             if not path.startswith(os.path.abspath(out) + os.sep):

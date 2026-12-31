@@ -144,7 +144,7 @@ void CXrbBridge::OnFrame()
 #if XRB_DATE >= 20020726			// CRender::Render сам ставит «основную» цель в начале и в конце кадра
 			if (!m_base_rt) { m_base_rt = HW.pBaseRT; m_base_ds = HW.pBaseZB; }
 			HW.pBaseRT = m_rt; HW.pBaseZB = m_ds;
-			XRB_CACHE.pRT = m_rt; XRB_CACHE.pZB = m_ds;
+			XRB_CACHE_RT = m_rt; XRB_CACHE.pZB = m_ds;
 #endif
 			// движок чистит только глубину: кадр закрывает небо. Купол 1097 ниже горизонта кончается — там цвет тумана
 			CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, g_xrb_level->Environment.Current.Fog.get(), 0, 0));
@@ -195,7 +195,7 @@ static void level_textures(bool load)
 		bool used = T->dwReference != 0;
 #endif
 		FILE_NAME fn;
-		if (strchr(name, '$') || !Engine.FS.Exist(fn, Path.Current, name, ".dds")) continue;
+		if (strchr(name, '$') || !xrb_exist(fn, XRB_LEVEL_DIR, name, ".dds")) continue;
 		if (!load)					T->Unload();
 		else if (used && !T->pSurface)
 #if XRB_DATE < 20020307
@@ -308,16 +308,16 @@ static bool texture_known(LPCSTR name)
 	FILE_NAME fn;
 	if (0 == strcmp(name, "$null"))	return true;
 	if (strlen(name) > 60)			return false;
-	if (Engine.FS.Exist(fn, Path.Current, name, ".dds") || Engine.FS.Exist(fn, Path.Textures, name, ".dds"))	return true;
-	if (Engine.FS.Exist(fn, Path.Current, name, ".tga") || Engine.FS.Exist(fn, Path.Textures, name, ".tga"))	return true;
-	strconcat(fn, Path.Textures, name, ".dds");
+	if (xrb_exist(fn, XRB_LEVEL_DIR, name, ".dds") || xrb_exist(fn, XRB_TEXTURES_DIR, name, ".dds"))	return true;
+	if (xrb_exist(fn, XRB_LEVEL_DIR, name, ".tga") || xrb_exist(fn, XRB_TEXTURES_DIR, name, ".tga"))	return true;
+	{ FILE_NAME file; strconcat(file, name, ".dds"); xrb_path(fn, XRB_TEXTURES_DIR, file); }
 	if (GetFileAttributes(fn) == 0xffffffff) return false;
 #if XRB_DATE >= 20020531			// файлы теперь с размером и местом в архиве .xrp
 	CLocatorAPI::file f; ZeroMemory(&f, sizeof(f));
 	f.name = strlwr(XRB_STRDUP(fn)); f.vfs = 0xffffffff;
-	Engine.FS.files.insert(f);
+	XRB_FS.files.insert(f);
 #else
-	Engine.FS.files.insert(strlwr(XRB_STRDUP(fn)));
+	XRB_FS.files.insert(strlwr(XRB_STRDUP(fn)));
 #endif
 	return true;
 }
@@ -599,7 +599,7 @@ bool CXrbBridge::set_target(DWORD w, DWORD h)
 		_RELEASE(bb);
 #if XRB_DATE >= 20020726
 		if (m_base_rt) { HW.pBaseRT = m_base_rt; HW.pBaseZB = m_base_ds; }
-		XRB_CACHE.pRT = 0; XRB_CACHE.pZB = 0;
+		XRB_CACHE_RT = 0; XRB_CACHE.pZB = 0;
 #endif
 	}
 	_RELEASE(m_rt); _RELEASE(m_ds); _RELEASE(m_sys);
@@ -647,6 +647,10 @@ static void target_forget()
 static void target_forget()	{}
 #endif
 
+#if XRB_DATE == 20030408
+extern __declspec(dllimport) int psSupersample;		// xrRender.def
+#endif
+
 void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста
 {
 	// движок ждёт флаг «произвольный размер с ограничениями»; у нынешних карт ограничений нет, и флаг не ставится
@@ -654,7 +658,13 @@ void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «о�
 	if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
 	target_forget();
 #if XRB_DATE >= 20021112			// без суперсэмплинга цели больше нет; 1 — цель размером с кадр
+#if XRB_DATE == 20030408			// переименование не закончено: команда консоли меняет новую переменную, а рендер читает старую
+	psSupersample = 1;
+#elif XRB_DATE > 20030408
+	Console.Execute("r__supersample 1");
+#else
 	Console.Execute("rs_supersample 1");
+#endif
 #endif
 	XRB_RENDER.Target.OnDeviceCreate();
 	m_post_ready = true;

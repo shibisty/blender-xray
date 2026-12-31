@@ -4,6 +4,8 @@
      XrbEngineLib = import library of the engine, for DLLs whose .dsp names it as x:\game\xr_3da.lib.
      XrbCdbLib = import library of xrCDB.dll (collision, since June 2002; the sources name it as x:\xrCDB.lib).
      XrbCoreLib = import library of xrCore.dll (memory, math, debug, since early 2003).
+     XrbSoundLib, XrbParticlesLib = import libraries of xrSound.dll (since March 2003) and ParticleDLL.dll (since April 2003).
+     XrbRenderDef = exports added to xrRender_R1.dll: methods of the renderer the bridge calls (hosts\build-dev\<build>\xrRender.def).
      XrbDx9Sdk = build\native of the NuGet package Microsoft.DXSDK.D3DX, for the builds of 2003.
      XrbDx8Sdk = deps\dx81sdk (include, lib from the DirectX 8.1 SDK, October 2001). -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
@@ -33,7 +35,7 @@
     </ClCompile>
     <Link>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
-      <AdditionalDependencies>$(XrbEngineLib);$(XrbCdbLib);$(XrbCoreLib);legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(XrbEngineLib);$(XrbCdbLib);$(XrbCoreLib);$(XrbSoundLib);$(XrbParticlesLib);legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>dxerr9.lib;libci.lib;libc.lib;libcp.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <LargeAddressAware>true</LargeAddressAware>
@@ -42,6 +44,11 @@
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='xrRender_R1'">
+    <Link>
+      <ModuleDefinitionFile>$(XrbRenderDef)</ModuleDefinitionFile>
+    </Link>
   </ItemDefinitionGroup>
   <!-- OPCODE refuses RTTI and exceptions; both were off by default in VC6 -->
   <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='xrCDB'">

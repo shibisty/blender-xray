@@ -44,6 +44,12 @@
 #	define XRB_DATE 20030225
 #elif XRB_BUILD == 1465
 #	define XRB_DATE 20030305
+#elif XRB_BUILD == 1488
+#	define XRB_DATE 20030328
+#elif XRB_BUILD == 146804			// 1468-apr: номер повторяется в июле
+#	define XRB_DATE 20030408
+#elif XRB_BUILD == 1479
+#	define XRB_DATE 20030419
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -75,7 +81,7 @@ typedef D3DCAPS8			xrb_caps;
 #if XRB_DATE < 20030225
 #include "xr_list.h"
 #endif
-#if XRB_DATE >= 20020605			// заслонители CHOM::m_pModel: на подставке они от чужого уровня
+#if XRB_DATE >= 20020605 && XRB_DATE < 20030328	// заслонители CHOM::m_pModel: на подставке они от чужого уровня
 #include "fixedvector.h"
 #include "frustum.h"
 class CTexture; class Shader; class CVertexStream;
@@ -100,7 +106,9 @@ class CTexture; class Shader; class CVertexStream;
 #define private public
 #include "xr_object.h"
 #undef private
+#if XRB_DATE < 20030328
 #include "LightTrack.h"
+#endif
 #else
 #include "xr_object.h"
 #endif
@@ -114,13 +122,29 @@ class CTexture; class Shader; class CVertexStream;
 #define private public
 #if XRB_DATE >= 20030225			// склад моделей очищает только его закрытая без слова private Destroy
 #define friend public: friend
+#if XRB_DATE >= 20030408
+#include "PSLibrary.h"
+#include "xrRender_R1/ModelPool.h"
+#else
 #include "modelpool.h"
+#endif
 #undef friend
 // движок экспортирует их как закрытые, а доступ — часть имени символа
 #pragma comment(linker, "/alternatename:__imp_?Destroy@CModelPool@@QAEXXZ=__imp_?Destroy@CModelPool@@AAEXXZ")
 #pragma comment(linker, "/alternatename:__imp_?Invalidate@CBackend@@QAEXXZ=__imp_?Invalidate@CBackend@@AAEXXZ")
 #endif
+#if XRB_DATE >= 20030328			// рендер — отдельная xrRender_R1.dll; её методы, нужные мосту, экспортирует xrRender.def
+#include "render.h"
+#include "xrRender_R1/FStaticRender.h"
+#include "FBasicVisual.h"
+#if XRB_DATE >= 20030408
+#include "xrRender_R1/LightTrack.h"
+#else
+#include "LightTrack.h"
+#endif
+#else
 #include "fstaticrender.h"
+#endif
 #undef private
 #if XRB_DATE >= 20021206			// сам объект больше не экспортируется; его методы виртуальные, указатель у движка есть
 #define XRB_RENDER			(*static_cast<CRender*>(::Render))
@@ -128,7 +152,11 @@ class CTexture; class Shader; class CVertexStream;
 extern ENGINE_API CRender	Render_Implementation;
 #define XRB_RENDER			Render_Implementation
 #endif
+#if XRB_DATE >= 20030328
+typedef IVisual				FBasicVisual;
+#else
 typedef CVisual				FBasicVisual;
+#endif
 #else
 #include "fstaticrender.h"
 #define XRB_RENDER			Render
@@ -183,6 +211,23 @@ template <class T> inline void xrb_delete(T* p)	{ delete p; }
 #define XRB_WRITE			write
 #endif
 
+// С марта 2003 файловая система — в xrCore, пути — по именам из fs.ltx
+#if XRB_DATE >= 20030328
+#define XRB_FS				FS
+#define XRB_OPEN			r_open
+#define XRB_LEVEL_DIR		"$level$"
+#define XRB_TEXTURES_DIR	"$game_textures$"
+inline bool xrb_exist		(LPSTR fn, LPCSTR dir, LPCSTR name, LPCSTR ext)	{ return 0 != FS.exist(fn, dir, name, ext); }
+inline void xrb_path		(LPSTR fn, LPCSTR dir, LPCSTR name)				{ FS.update_path(fn, dir, name); }
+#else
+#define XRB_FS				Engine.FS
+#define XRB_OPEN			Open
+#define XRB_LEVEL_DIR		Path.Current
+#define XRB_TEXTURES_DIR	Path.Textures
+inline bool xrb_exist		(LPSTR fn, LPCSTR dir, LPCSTR name, LPCSTR ext)	{ return 0 != Engine.FS.Exist(fn, dir, name, ext); }
+inline void xrb_path		(LPSTR fn, LPCSTR dir, LPCSTR name)				{ strconcat(fn, dir, name); }
+#endif
+
 // Кэш состояния устройства — свой класс CBackend с 2003 года, до этого поле менеджера шейдеров
 #if XRB_DATE >= 20030225
 #define XRB_CACHE			RCache
@@ -202,6 +247,12 @@ inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarg
 #define XRB_RTARGETS		Device.Shader.rtargets
 inline HRESULT xrb_set_rt	(xrb_surface* rt, xrb_surface* ds)	{ return HW.pDevice->SetRenderTarget(rt, ds); }
 inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarget(rt); }
+#endif
+
+#if XRB_DATE >= 20030408			// целей у кадра до четырёх (для R2)
+#define XRB_CACHE_RT		XRB_CACHE.pRT[0]
+#else
+#define XRB_CACHE_RT		XRB_CACHE.pRT
 #endif
 
 #include "xrb_proto.h"

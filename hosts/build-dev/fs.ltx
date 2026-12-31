@@ -1,0 +1,14 @@
+; Paths of the builds since March 2003, made for the museum after fs.ltx of build 1469.
+; An archive is only picked up in a folder that is scanned with its subfolders (true), and the path to it may not contain a dot:
+; packed\gamedata.xp0 is the archive, packed\gamedata is a link to gamedata
+$fs_root$ = true, false, packed\
+$game_data$ = false, false, $fs_root$, gamedata\
+$game_ai$ = false, false, $game_data$, ai\
+$game_levels$ = false, false, $game_data$, levels\
+$game_meshes$ = false, false, $game_data$, meshes\
+$game_shaders$ = false, false, $game_data$, shaders\
+$game_sounds$ = false, false, $game_data$, sounds\
+$game_textures$ = false, false, $game_data$, textures\
+$level$ = false, false, $game_levels$
+$logs$ = false, false, logs\
+$screenshots$ = false, false, screenshots\

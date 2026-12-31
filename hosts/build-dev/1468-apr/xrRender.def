@@ -1,0 +1,9 @@
+; Methods of the renderer the bridge calls (xrBridgeGame); the renderer itself exports nothing.
+EXPORTS
+	?OnDeviceCreate@CRenderTarget@@QAEXXZ
+	?OnDeviceDestroy@CRenderTarget@@QAEXXZ
+	?Begin@CRenderTarget@@QAEXXZ
+	?End@CRenderTarget@@QAEXXZ
+	?Instance_Create@CModelPool@@QAEPAVIVisual@@I@Z
+	?Destroy@CModelPool@@QAEXXZ=?Destroy@CModelPool@@AAEXXZ
+	?psSupersample@@3HA DATA

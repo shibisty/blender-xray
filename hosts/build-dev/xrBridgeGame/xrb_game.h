@@ -46,7 +46,11 @@ public:
 	virtual void	net_Destroy		()						{}
 #endif
 #if XRB_DATE >= 20020813			// ~CObject удаляет pLights, а создаёт его только загрузка модели
+#if XRB_DATE >= 20030408			// лампы модели — данные рендера у объекта (ROS): CLightTrack живёт в его DLL
+	void			light_none		()						{ pROS = 0; }
+#else
 	void			light_none		()						{ pLights = 0; }
+#endif
 #else
 	void			light_none		()						{}
 #endif
@@ -56,6 +60,9 @@ public:
 // С августа 2002 рендер берёт лампы и окружающий свет у объекта, которому принадлежит модель: у моделей моста это он.
 class CXrbLit : public CObject
 {
+#if XRB_DATE >= 20030408
+	CLightTrack*	pLights;
+#endif
 public:
 					CXrbLit			()
 	{
@@ -64,6 +71,9 @@ public:
 		Device.seqDevCreate.Remove(this); Device.seqDevDestroy.Remove(this);
 #endif
 		pLights = XRB_NEW(CLightTrack)(); reset(0);
+#if XRB_DATE >= 20030408
+		pROS = pLights;
+#endif
 	}
 	void			reset			(float ambient)			{ pLights->lights.clear(); pLights->ambient = ambient; pLights->dwFrame = 0; pLights->Shadowed_dwFrame = DWORD(-1); pLights->Shadowed_Slot = 0; }
 	void			add				(const xrLIGHT& L)

@@ -163,9 +163,9 @@ check-in перед первым, которого в нём нет. 1569 и 158
 | 1277 | 2002-12-29 | [`no-1277`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1277) | build-1265 | Стенд xray2render: deferred G-buffer и свет с shadow map. **Работает** (рендер движка, без стенда): `hosts/build-dev` ([заметки](doc/no-1277.md)) |
 | 1476 | 2003-01-16 | [`no-1476`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1476) | build-1265 | Стенд: бамп-маппинг, gloss и bloom. **Работает** (рендер движка, без стенда): `hosts/build-dev` ([заметки](doc/no-1476.md)) |
 | 1485 | 2003-02-25 | [`no-1485`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1485) | build-1465 | Шейдерный конвейер DX9 в движке: таблицы констант, детейл. **Работает**: `hosts/build-dev` ([заметки](doc/no-1485.md)) |
-| 1488 | 2003-03-28 | [`no-1488`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1488) | build-1469 | Рендер вынесен в отдельную DLL xrRender_R1 |
-| 1468-apr | 2003-04-08 | [`no-1468-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-apr) | build-1469 | Отложенный рендер R2 выводит G-буфер |
-| 1479 | 2003-04-19 | [`no-1479`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1479) | build-1469 | R2: тени от солнца и точечный свет со стенсил-маской |
+| 1488 | 2003-03-28 | [`no-1488`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1488) | build-1465 | Рендер вынесен в отдельную DLL xrRender_R1. **Работает**: `hosts/build-dev` ([заметки](doc/no-1488.md)) |
+| 1468-apr | 2003-04-08 | [`no-1468-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-apr) | build-1465 | Отложенный рендер R2 выводит G-буфер. **Работает** (R1, без недописанного R2): `hosts/build-dev` ([заметки](doc/no-1468-apr.md)) |
+| 1479 | 2003-04-19 | [`no-1479`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1479) | build-1465 | R2: тени от солнца и точечный свет со стенсил-маской. **Работает** (R1, без недописанного R2): `hosts/build-dev` ([заметки](doc/no-1479.md)) |
 | 1490-apr | 2003-04-30 | [`no-1490-apr`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1490-apr) | build-1469 | R2: bloom, небо отдельным проходом, прожекторы |
 | 1490-may | 2003-05-30 | [`no-1490-may`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1490-may) | build-1475 | R2: постобработочное сглаживание в фазе combine |
 | 1468-jul | 2003-07-08 | [`no-1468-jul`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1468-jul) | build-1475 | Источники света и объекты через пространственную базу |
@@ -219,7 +219,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты
