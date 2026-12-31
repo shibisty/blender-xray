@@ -80,6 +80,14 @@
 #	define XRB_DATE 20031112
 #elif XRB_BUILD == 1610
 #	define XRB_DATE 20031127
+#elif XRB_BUILD == 1616
+#	define XRB_DATE 20031203
+#elif XRB_BUILD == 1623
+#	define XRB_DATE 20031210
+#elif XRB_BUILD == 1629
+#	define XRB_DATE 20031216
+#elif XRB_BUILD == 1632
+#	define XRB_DATE 20031219
 #else
 #	error "xrb: add the date of this build"
 #endif

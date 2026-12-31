@@ -83,10 +83,10 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1569 ² | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 — DLL (DX9) | ✅ 618 | `hosts/build-dev`, R1 ([заметки](doc/build-1569.md)) |
 | 1580 ² | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 — DLL (DX9) | ✅ 867 | `hosts/build-dev`, R1 ([заметки](doc/build-1580.md)) |
 | 1610 ² | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 — DLL (DX9) | ✅ 1517 | `hosts/build-dev`, R1 ([заметки](doc/build-1610.md)) |
-| 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 — DLL (DX9) | ✅ 599 | планируется |
-| 1623 ² | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 — DLL (DX9) | ✅ 393 | планируется |
-| 1629 ² | 2003-12-16 | [`build-1629`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1629) | R1, R2 — DLL (DX9) | ✅ 171 | планируется |
-| 1632 ² | 2003-12-19 | [`build-1632`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1632) | R1, R2 — DLL (DX9) | ✅ 126 | планируется |
+| 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 — DLL (DX9) | ✅ 599 | `hosts/build-dev`, R1 ([заметки](doc/build-1616.md)) |
+| 1623 ² | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 — DLL (DX9) | ✅ 393 | `hosts/build-dev`, R1 ([заметки](doc/build-1623.md)) |
+| 1629 ² | 2003-12-16 | [`build-1629`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1629) | R1, R2 — DLL (DX9) | ✅ 171 | `hosts/build-dev`, R1 ([заметки](doc/build-1629.md)) |
+| 1632 ² | 2003-12-19 | [`build-1632`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1632) | R1, R2 — DLL (DX9) | ✅ 126 | `hosts/build-dev`, R1 ([заметки](doc/build-1632.md)) |
 | 1851 ² | 2004-01-26 | [`build-1851`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1851) | R1, R2 — DLL (DX9) | ✅ 1648 | планируется |
 | 1828 ¹ ² | 2004-02-03 | [`build-1828`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1828) | R1, R2 — DLL (DX9) | ✅ 799 | планируется |
 | 1829 ² | 2004-02-04 | [`build-1829`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1829) | R1, R2 — DLL (DX9) | ✅ 110 | планируется |
@@ -219,7 +219,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482|build-1510|build-1512|build-1537|build-1558|build-1569|build-1580|no-1595|build-1610`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482|build-1510|build-1512|build-1537|build-1558|build-1569|build-1580|no-1595|build-1610|build-1616|build-1623|build-1629|build-1632`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты

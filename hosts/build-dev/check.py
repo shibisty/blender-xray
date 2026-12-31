@@ -62,6 +62,15 @@ def box(tex, shader='models\\model', s=1.0):
             chunk(4, struct.pack('<I', len(idx)) + struct.pack('<%dH' % len(idx), *idx)))
 
 
+def same(a, b):
+    """Equal up to one step of 255: from 1537 on the engine blends two equal weathers every frame and the fog colour of the
+    background falls on either side of a rounding border."""
+    def steps(x):
+        x = np.clip(x[..., :3], 0, 1)
+        return np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055) * 255
+    return float(np.abs(steps(a) - steps(b)).max()) < 1.5
+
+
 def baked(tex, kind, s=1.0):
     """The same box as addon/xray_bridge/lightmaps.py sends it: white light in the vertices or a lightmap, no normals."""
     data, out, p = box(tex, 'xrb_lit\\' + kind, s), b'', 0
@@ -136,18 +145,25 @@ class Host:
 
     def texture(self):
         root = os.path.join(self.game, 'gamedata' if os.path.isdir(os.path.join(self.game, 'gamedata')) else 'data', 'textures')
+        detailed, ltx = set(), os.path.join(root, 'textures.ltx')       # they need vert_dt, which some archives do not have
+        if os.path.isfile(ltx):
+            with open(ltx, encoding='cp1251') as f:
+                detailed = {n.split('=')[0].strip().lower() for n in f if '=' in n}
         for d, dirs, files in os.walk(root):
             dirs.sort()
             for f in sorted(files):
                 if f.lower().endswith('.dds') and f.lower().startswith(('ston', 'wall')):
-                    return os.path.relpath(os.path.join(d, f), root)[:-4].lower()
+                    name = os.path.relpath(os.path.join(d, f), root)[:-4].lower()
+                    if name not in detailed:
+                        return name
         if any(f.lower() in ('data.xrp', 'gamedata.xrp', 'packed') for f in os.listdir(self.game)):         # since June 2002 the resources are packed
             names = ['ston\\ston_asfalt_a', 'ston\\ston_asfalt_b']
             packed = os.path.join(self.game, 'packed', 'gamedata.xp0')
             if os.path.isfile(packed):                      # since October 2003 there are only a few textures, others every time
                 with open(packed, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
                     have = {n[0][9:-4] for n in xrp.files(m) if n[0].startswith('textures\\') and n[0].endswith('.dds')}
-                names = [n for n in names if n in have] + sorted(n for n in have if n.startswith('crete\\'))
+                names = [n for n in names if n in have] + sorted(n for n in have if n.startswith(('crete\\', 'ston\\')))
+                names = [n for n in names if n not in detailed]
             return names[0]
         raise RuntimeError('no wall texture in ' + root)
 
@@ -226,14 +242,15 @@ def post(exhibit, port, out, _levels):
             return h.shot(w, k)
         base = shot(0, 0)
         # the mean: no-1139 moves the image by half a pixel (its half texel is for a 512x512 target)
-        assert diff(shot(.0101, 0), base)[0] < .002, 'the pass itself changes the frame'
+        through = shot(.0101, 0)
+        assert same(through, base) or diff(through, base)[0] < .002, 'the pass itself changes the frame'
         gray, blur = shot(0, 1), shot(1, 0)
         png(os.path.join(out, 'gray.png'), gray)
         assert diff(gray, base)[1] > .02 and diff(blur, base)[1] > .01, 'no effect'
         assert float((gray[..., :3].max(2) - gray[..., :3].min(2)).max()) < .002, 'gray frame has colour'
         for w, k in ((1280, 720), (321, 201), (960, 540)):
             shot(1, .7, w, k)
-        assert diff(shot(0, 0), base)[1] < .002, 'the effect does not switch off'
+        assert same(shot(0, 0), base), 'the effect does not switch off'
     return 'ok'
 
 

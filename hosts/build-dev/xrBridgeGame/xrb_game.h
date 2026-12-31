@@ -161,6 +161,9 @@ public:
 #if XRB_DATE >= 20031028			// погода идёт и без уровня, а молния ищет землю лучом по его столкновениям
 	virtual void	OnFrame			()						{ if (g_pGameLevel) IGame_Persistent::OnFrame(); }
 #endif
+#if XRB_DATE >= 20031210
+	virtual void	RegisterModel	(IRender_Visual*)		{}
+#endif
 };
 #endif
 

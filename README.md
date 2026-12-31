@@ -80,10 +80,10 @@ What the archive shows:
 | 1569 ² | 2003-10-17 | [`build-1569`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1569) | R1, R2 as DLLs (DX9) | ✅ 618 | `hosts/build-dev`, R1 ([notes](doc/build-1569.md)) |
 | 1580 ² | 2003-10-28 | [`build-1580`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1580) | R1, R2 as DLLs (DX9) | ✅ 867 | `hosts/build-dev`, R1 ([notes](doc/build-1580.md)) |
 | 1610 ² | 2003-11-27 | [`build-1610`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1610) | R1, R2 as DLLs (DX9) | ✅ 1517 | `hosts/build-dev`, R1 ([notes](doc/build-1610.md)) |
-| 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 as DLLs (DX9) | ✅ 599 | planned |
-| 1623 ² | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 as DLLs (DX9) | ✅ 393 | planned |
-| 1629 ² | 2003-12-16 | [`build-1629`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1629) | R1, R2 as DLLs (DX9) | ✅ 171 | planned |
-| 1632 ² | 2003-12-19 | [`build-1632`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1632) | R1, R2 as DLLs (DX9) | ✅ 126 | planned |
+| 1616 | 2003-12-03 | [`build-1616`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1616) | R1, R2 as DLLs (DX9) | ✅ 599 | `hosts/build-dev`, R1 ([notes](doc/build-1616.md)) |
+| 1623 ² | 2003-12-10 | [`build-1623`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1623) | R1, R2 as DLLs (DX9) | ✅ 393 | `hosts/build-dev`, R1 ([notes](doc/build-1623.md)) |
+| 1629 ² | 2003-12-16 | [`build-1629`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1629) | R1, R2 as DLLs (DX9) | ✅ 171 | `hosts/build-dev`, R1 ([notes](doc/build-1629.md)) |
+| 1632 ² | 2003-12-19 | [`build-1632`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1632) | R1, R2 as DLLs (DX9) | ✅ 126 | `hosts/build-dev`, R1 ([notes](doc/build-1632.md)) |
 | 1851 ² | 2004-01-26 | [`build-1851`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1851) | R1, R2 as DLLs (DX9) | ✅ 1648 | planned |
 | 1828 ¹ ² | 2004-02-03 | [`build-1828`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1828) | R1, R2 as DLLs (DX9) | ✅ 799 | planned |
 | 1829 ² | 2004-02-04 | [`build-1829`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1829) | R1, R2 as DLLs (DX9) | ✅ 110 | planned |
@@ -218,7 +218,7 @@ addon/xray_bridge/   Blender 4.2+ extension (RenderEngine "X-Ray (museum)")
 hosts/common/        C++98 protocol side: TCP server, JSON, frame in shared memory
 hosts/soc-1.0/       xrBridgeGame (replaces xrGame.dll) and patches/ for the X-Ray 1.0 tree
 build.bat, build.ps1 environment check, sources, build and runtime layout in one command
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482|build-1510|build-1512|build-1537|build-1558|build-1569|build-1580|no-1595|build-1610|xray-2.0`, `-DevArchives` folder with the build archives, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|lost-alpha-dc|olr-3.0|ixray-1.6|ogsr-soc|ogsr-cop|monolith|funnystalker|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482|build-1510|build-1512|build-1537|build-1558|build-1569|build-1580|no-1595|build-1610|build-1616|build-1623|build-1629|build-1632|xray-2.0`, `-DevArchives` folder with the build archives, `-Game` SoC folder, `-CsGame` Clear Sky folder, `-CopGame` CoP folder, `-LaGame` Lost Alpha folder, `-LadcGame` Lost Alpha DC folder, `-OlrGame` OLR folder, `-AnomalyGame` Anomaly 1.5.3 folder, `-Xr2Archive` X-Ray 2.0 prototype archive)
 test.bat, test.ps1   add-on tests (unit and inside Blender)
 tests/               the tests
 tools/fake_host.py   host without an engine (sky and floor grid from the camera): add-on checks and tests

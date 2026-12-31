@@ -1,0 +1,470 @@
+diff --git a/xrCore/_sphere.cpp b/xrCore/_sphere.cpp
+index 6fcaa14e05..ac3642f264 100644
+--- a/xrCore/_sphere.cpp
++++ b/xrCore/_sphere.cpp
+@@ -48,8 +48,8 @@ class Miniball
+ public:
+ 	// types
+ 	typedef xr_list<Fvector>			VectorList;
+-	typedef VectorList::iterator        It;
+-	typedef VectorList::const_iterator  Cit;
++	typedef typename VectorList::iterator        It;
++	typedef typename VectorList::const_iterator  Cit;
+ 
+ private:
+ 	// data members
+diff --git a/xrCore/_stl_extensions.h b/xrCore/_stl_extensions.h
+index b9dc8813ea..305550d53a 100644
+--- a/xrCore/_stl_extensions.h
++++ b/xrCore/_stl_extensions.h
+@@ -40,11 +40,11 @@ public:
+ 	template<class _Other>							xr_allocator_t	(const xr_allocator_t<_Other>&)			{	}
+ 	template<class _Other>	xr_allocator_t<T>&		operator=		(const xr_allocator_t<_Other>&)			{	return (*this);	}
+ 							pointer					allocate		(size_type n, const void* p=0) const	{	return xr_alloc<T>((u32)n);	}
+-							char _FARQ *			_Charalloc		(size_type n)							{	return (char _FARQ *)allocate(n); }
++							char *			_Charalloc		(size_type n)							{	return (char *)allocate(n); }
+ 							void					deallocate		(pointer p, size_type n) const			{	xr_free	(p);				}
+-							void					deallocate		(void _FARQ* p, size_type n) const		{	xr_free	(p);				}
+-							void					construct		(pointer p, const T& _Val)				{	std::_Construct(p, _Val);	}
+-							void					destroy			(pointer p)								{	std::_Destroy(p);			}
++							void					deallocate		(void* p, size_type n) const		{	xr_free	(p);				}
++							void					construct		(pointer p, const T& _Val)				{	new ((void*)p) T(_Val);	}
++							void					destroy			(pointer p)								{	p->~T();			}
+ 							size_type				max_size		() const								{	size_type _Count = (size_type)(-1) / sizeof (T);	return (0 < _Count ? _Count : 1);	}
+ };
+ template<class _Ty,	class _Other>	inline	bool operator==(const xr_allocator_t<_Ty>&, const xr_allocator_t<_Other>&)			{	return (true);							}
+@@ -65,7 +65,7 @@ template	<typename T>									class	xr_vector		: public std::vector<T,xr_allocat
+ #ifdef _M_AMD64
+ 	void	clear_and_free()								{ __super::clear();		}
+ #else
+-	void	clear_and_free()								{ __super::_Tidy();		}
++	void	clear_and_free()								{ xr_vector<T> _none; swap(_none);		}
+ #endif
+ 	const_reference operator[](size_type _Pos) const		{ {VERIFY(_Pos<size());} return (*(begin() + _Pos)); }
+ 	reference operator[](size_type _Pos)					{ {VERIFY(_Pos<size());} return (*(begin() + _Pos)); }
+diff --git a/xrCore/rt_lzo.cpp b/xrCore/rt_lzo.cpp
+index 51f936cf13..9b916b66cb 100644
+--- a/xrCore/rt_lzo.cpp
++++ b/xrCore/rt_lzo.cpp
+@@ -838,6 +838,7 @@ static lzo_bool basic_ptr_check(void)
+ 	return r;
+ }
+ 
++#pragma optimize("",off)	// museum: the self-check of LZO 1.08 fails under the optimizer of today
+ static lzo_bool ptr_check(void)
+ {
+ 	lzo_bool r = 1;
+@@ -942,6 +943,7 @@ static lzo_bool ptr_check(void)
+ 	return r;
+ }
+ 
++#pragma optimize("",on)
+ LZO_PUBLIC(int)
+ _lzo_config_check(void)
+ {
+diff --git a/xrCore/xrCore.h b/xrCore/xrCore.h
+index 1f37b8f262..20b59cff4b 100644
+--- a/xrCore/xrCore.h
++++ b/xrCore/xrCore.h
+@@ -137,7 +137,7 @@
+ 	#define MODULE_NAME 	"xrCore.dll"
+     #ifndef DEBUG
+     #pragma inline_depth	( 254 )
+-    #pragma inline_recursion( on )
++    #pragma inline_recursion( off )	// xrb: VC7 stopped earlier; a current compiler expands FixedMap.h 16 levels deep
+     #pragma intrinsic		(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+     #define inline			__forceinline
+     #define _inline			__forceinline
+diff --git a/xrCore/xrDebug.cpp b/xrCore/xrDebug.cpp
+index 2d5e37620c..f1220ad28c 100644
+--- a/xrCore/xrDebug.cpp
++++ b/xrCore/xrDebug.cpp
+@@ -298,8 +298,7 @@ namespace std{
+     }
+ #else
+     typedef int		(__cdecl * _PNH)( size_t );
+-    _CRTIMP int		__cdecl _set_new_mode( int );
+-    _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the old CRT)
+ 
+     void	xrDebug::_initialize		()
+     {
+diff --git a/xrCore/xrMemory_subst_msvc.cpp b/xrCore/xrMemory_subst_msvc.cpp
+index 7fb684f573..d7883ac89c 100644
+--- a/xrCore/xrMemory_subst_msvc.cpp
++++ b/xrCore/xrMemory_subst_msvc.cpp
+@@ -35,7 +35,7 @@ void*	xrMemory::mem_alloc		(size_t size)
+ 	if (!mem_initialized || debug_mode)		
+ 	{
+ 		// generic
+-		void*	_real			=	xr_aligned_offset_malloc	(size + _footer, 16, 0x1);
++		void*	_real			=	xr_aligned_offset_malloc	((size + _footer>1)?size + _footer:2, 16, 0x1);
+ 		_ptr					=	(void*)(((u8*)_real)+1);
+ 		*acc_header(_ptr)		=	mem_generic;
+ 	} else {
+diff --git a/xrCore/xrMemory_subst_msvc.h b/xrCore/xrMemory_subst_msvc.h
+index 469511ddd2..ce84a571de 100644
+--- a/xrCore/xrMemory_subst_msvc.h
++++ b/xrCore/xrMemory_subst_msvc.h
+@@ -95,7 +95,7 @@ IC	void	xr_delete	(T* const &ptr)
+ {
+ 	if (ptr) 
+ 	{
+-		xr_special_free<is_polymorphic<T>::result,T>(ptr);
++		xr_special_free<is_polymorphic<T>::result,T>()(const_cast<T*&>(ptr));
+ 		const_cast<T*&>(ptr) = NULL;
+ 	}
+ }
+diff --git a/xrLUA/stdafx.h b/xrLUA/stdafx.h
+index a95ea14a16..d16577a238 100644
+--- a/xrLUA/stdafx.h
++++ b/xrLUA/stdafx.h
+@@ -25,7 +25,7 @@
+ #ifdef __BORLANDC__
+ #pragma comment( lib, "x:\\xrCoreB.lib"	)
+ #else
+-#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
+ #endif
+ 
+ #endif //stdafxH
+diff --git a/xrParticles/psystem.h b/xrParticles/psystem.h
+index 474998492a..f88d616331 100644
+--- a/xrParticles/psystem.h
++++ b/xrParticles/psystem.h
+@@ -7,9 +7,9 @@
+ #else
+ 	#define PARTICLEDLL_API __declspec(dllimport)
+ 	#ifdef _EDITOR
+-		#pragma comment(lib,"x:\\ParticleDLLB.lib")
++		//#pragma comment(lib,"x:\\ParticleDLLB.lib")
+ 	#else
+-		#pragma comment(lib,"x:\\ParticleDLL.lib")
++		//#pragma comment(lib,"x:\\ParticleDLL.lib")
+ 	#endif
+ #endif
+ 
+diff --git a/xrParticles/stdafx.h b/xrParticles/stdafx.h
+index 506502787c..ef28189148 100644
+--- a/xrParticles/stdafx.h
++++ b/xrParticles/stdafx.h
+@@ -14,9 +14,9 @@
+ #include "psystem.h"
+ 
+ #ifdef __BORLANDC__
+-#pragma comment( lib, "x:\\xrCoreB.lib"	)
++//#pragma comment( lib, "x:\\xrCoreB.lib"	)
+ #else
+-#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
+ #endif
+ 
+ #endif //stdafxH
+diff --git a/xr_3da/Environment.cpp b/xr_3da/Environment.cpp
+index 148d5cba2e..97ee2b4a38 100644
+--- a/xr_3da/Environment.cpp
++++ b/xr_3da/Environment.cpp
+@@ -181,7 +181,7 @@ CEnvironment::~CEnvironment	()
+ 	OnDeviceDestroy			();
+ }
+ 
+-IC bool sort_env_pred(const CEnvDescriptor*& x, const CEnvDescriptor*& y)
++IC bool sort_env_pred(const CEnvDescriptor* x, const CEnvDescriptor* y)
+ {	return x->exec_time < y->exec_time;	}
+ 
+ void CEnvironment::load		()
+@@ -261,7 +261,7 @@ void CEnvironment::SetWeather(LPCSTR name)
+     }
+ }
+ 
+-IC bool lb_env_pred(const CEnvDescriptor*& x, float val)
++IC bool lb_env_pred(const CEnvDescriptor* x, float val)
+ {	return x->exec_time < val;	}
+ 
+ void CEnvironment::SelectEnvs(float gt)
+diff --git a/xr_3da/ResourceManager_Resources.cpp b/xr_3da/ResourceManager_Resources.cpp
+index bcc5d2928f..f8f0a2a2db 100644
+--- a/xr_3da/ResourceManager_Resources.cpp
++++ b/xr_3da/ResourceManager_Resources.cpp
+@@ -173,7 +173,7 @@ SVS*	CResourceManager::_CreateVS		(LPCSTR name)
+ 		// vertex
+ 		IReader*					fs			= FS.r_open(cname);
+ 		R_ASSERT2					(fs,cname);
+-		_hr = D3DXCompileShader		(LPCSTR(fs->pointer()),fs->length(), NULL, &Includer, "main", target, D3DXSHADER_DEBUG | D3DXSHADER_PACKMATRIX_ROWMAJOR, &pShaderBuf, &pErrorBuf, NULL);
++		_hr = D3DXCompileShader		(LPCSTR(fs->pointer()),fs->length(), NULL, &Includer, "main", target, D3DXSHADER_ENABLE_BACKWARDS_COMPATIBILITY | D3DXSHADER_DEBUG | D3DXSHADER_PACKMATRIX_ROWMAJOR, &pShaderBuf, &pErrorBuf, NULL);
+ 		FS.r_close					(fs);
+ 
+ 		if (SUCCEEDED(_hr))
+@@ -246,13 +246,14 @@ SPS*	CResourceManager::_CreatePS			(LPCSTR name)
+ 		if (strstr(text,"main_ps_1_2"))			{ c_target = "ps_1_2"; c_entry = "main_ps_1_2";	}
+ 		if (strstr(text,"main_ps_1_3"))			{ c_target = "ps_1_3"; c_entry = "main_ps_1_3";	}
+ 		if (strstr(text,"main_ps_1_4"))			{ c_target = "ps_1_4"; c_entry = "main_ps_1_4";	}
++		c_target								= "ps_2_0";	// XRB: D3DX9 43 has no ps_1_x profiles (and "half" globals need the compatibility flag)
+ 
+ 		// Compile
+ 		LPD3DXBUFFER				pShaderBuf	= NULL;
+ 		LPD3DXBUFFER				pErrorBuf	= NULL;
+ 		LPD3DXSHADER_CONSTANTTABLE	pConstants	= NULL;
+ 		HRESULT						_hr			= S_OK;
+-		_hr = D3DXCompileShader		(text,text_size, NULL, &Includer, c_entry, c_target, D3DXSHADER_DEBUG | D3DXSHADER_PACKMATRIX_ROWMAJOR, &pShaderBuf, &pErrorBuf, NULL);
++		_hr = D3DXCompileShader		(text,text_size, NULL, &Includer, c_entry, c_target, D3DXSHADER_ENABLE_BACKWARDS_COMPATIBILITY | D3DXSHADER_DEBUG | D3DXSHADER_PACKMATRIX_ROWMAJOR, &pShaderBuf, &pErrorBuf, NULL);
+ 		FS.r_close					(fs);
+ 		if (SUCCEEDED(_hr))
+ 		{
+@@ -470,6 +471,8 @@ void	CResourceManager::DBG_VerifyTextures	()
+ 		R_ASSERT(0==strcmp(I->first,*I->second->cName));
+ 	}
+ }
++#else
++void	CResourceManager::DBG_VerifyTextures	()	{}
+ #endif
+ 
+ //--------------------------------------------------------------------------------------------------------------
+diff --git a/xr_3da/_scripting.cpp b/xr_3da/_scripting.cpp
+index 5bdfcdeead..9b9e1dd44e 100644
+--- a/xr_3da/_scripting.cpp
++++ b/xr_3da/_scripting.cpp
+@@ -2,7 +2,7 @@
+ 
+ // Dima needs this because we have to exclude option /EHsc (exception handling) from the project
+ namespace boost {
+-	void __stdcall throw_exception(const exception &A)
++	void __stdcall throw_exception(const std::exception &A)
+ 	{
+ 		Debug.fatal("Boost exception raised %s",A.what());
+ 	}
+diff --git a/xr_3da/psystem.h b/xr_3da/psystem.h
+index 474998492a..f88d616331 100644
+--- a/xr_3da/psystem.h
++++ b/xr_3da/psystem.h
+@@ -7,9 +7,9 @@
+ #else
+ 	#define PARTICLEDLL_API __declspec(dllimport)
+ 	#ifdef _EDITOR
+-		#pragma comment(lib,"x:\\ParticleDLLB.lib")
++		//#pragma comment(lib,"x:\\ParticleDLLB.lib")
+ 	#else
+-		#pragma comment(lib,"x:\\ParticleDLL.lib")
++		//#pragma comment(lib,"x:\\ParticleDLL.lib")
+ 	#endif
+ #endif
+ 
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index d9183ecf64..83088a4df5 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -45,10 +45,10 @@
+ #include "sound.h"
+ 
+ // TODO: reference additional headers your program requires here
+-#pragma comment( lib, "x:\\xrCore.lib"	)
+-#pragma comment( lib, "x:\\xrCDB.lib"	)
+-#pragma comment( lib, "x:\\xrSound.lib"	)
+-#pragma comment( lib, "x:\\xrLUA.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCDB.lib"	)
++//#pragma comment( lib, "x:\\xrSound.lib"	)
++//#pragma comment( lib, "x:\\xrLUA.lib"	)
+ 
+ #pragma comment( lib, "winmm.lib"		)
+ 
+@@ -61,7 +61,7 @@
+ #define LUABIND_NO_EXCEPTIONS
+ #define LUABIND_DONT_COPY_STRINGS
+ #define BOOST_THROW_EXCEPTION_HPP_INCLUDED
+-namespace boost {	ENGINE_API	void __stdcall throw_exception(const exception &A);	};
++namespace boost {	ENGINE_API	void __stdcall throw_exception(const std::exception &A);	};
+ 
+ //{{AFX_INSERT_LOCATION}}
+ // Microsoft Visual C++ will insert additional declarations immediately before the previous line.
+diff --git a/xr_3da/xrCDB/StdAfx.cpp b/xr_3da/xrCDB/StdAfx.cpp
+index eb19630f3a..e793afdbf4 100644
+--- a/xr_3da/xrCDB/StdAfx.cpp
++++ b/xr_3da/xrCDB/StdAfx.cpp
+@@ -8,7 +8,7 @@
+ #ifdef __BORLANDC__
+ 	#pragma comment(lib,"xrCoreB.lib")
+ #else
+-	#pragma comment(lib,"x:\\xrCore.lib")
++	//#pragma comment(lib,"x:\\xrCore.lib")
+ #endif
+ 
+ #pragma comment(lib,"winmm.lib")
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 7d1b9ab760..8bce529b69 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -53,6 +53,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp b/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp
+index 4357fc77f7..99415d47a5 100644
+--- a/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp
++++ b/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp
+@@ -11,7 +11,8 @@
+ 
+ extern float r_ssaLOD_A;
+ extern float r_ssaLOD_B;
+-enIC u32	color					(u32 rgbh, u8 sun, u32 Alpha)
++
++IC u32	color		(u32 rgbh, u8 sun, u32 Alpha)
+ {
+ 	CEnvDescriptor&	desc		= g_pGamePersistent->Environment.CurrentEnv;
+ 	Fvector						c_sun,c_ambient,c_lmap,c_hemi;
+@@ -19,17 +20,21 @@ enIC u32	color					(u32 rgbh, u8 sun, u32 Alpha)
+ 	c_lmap.set					(desc.lmap_color.x,	desc.lmap_color.y,	desc.lmap_color.z);
+ 	c_ambient.set				(desc.ambient.x,	desc.ambient.y,		desc.ambient.z);
+ 	c_hemi.set					(desc.hemi_color.x, desc.hemi_color.y,	desc.hemi_color.z);
+-C,	Fvector C,rgb; 
+-			(float(color_get_R(rgbh)),float(color_get_G(rgbh)),float(color_get_B(rgbh)));
+-	rgb.div				rgb.div						(255.f);
++
++	Fvector C,rgb; 
++	rgb.set						(float(color_get_R(rgbh)),float(color_get_G(rgbh)),float(color_get_B(rgbh)));
++	rgb.div						(255.f);
+ 	float h						= float(color_get_A(rgbh))/255.f;
+ 	float s						= float(sun)/255.f;
+-	(c_ambient);
++	C.set						(c_ambient);
+ 	C.mad						(c_lmap,rgb);
+ 	C.mad						(c_hemi,h);
+-	C.mad						C.mad						(c_sun,	s);
+-ub	return subst_alpha			(color_rgba_f(C.x,C.y,C.z,0),Alpha);
+-_dsgraph_structure::r_dsgraph_render_lods	()
++	C.mad						(c_sun,	s);
++
++	return subst_alpha			(color_rgba_f(C.x,C.y,C.z,0),Alpha);
++}
++
++void R_dsgraph_structure::r_dsgraph_render_lods	()
+ {
+ 	mapLOD.getRL				(lstLODs);
+ 	if (lstLODs.empty())		return;
+@@ -39,8 +44,8 @@ _dsgraph_structure::r_dsgraph_render_lods	()
+ 	ref_shader					cur_S		= &*firstV->hShader;
+ 	int							cur_count	= 0;
+ 	u32							vOffset;
+-	FVF::LIT*		FVF::LIT*					V			= (FVF::LIT*)RCache.Vertex.Lock	(lstLODs.size()*4,firstV->hGeom->vb_stride, vOffset);
+-ange						= r_ssaLOD_A - r_ssaLOD_B;
++	FVF::LIT*					V			= (FVF::LIT*)RCache.Vertex.Lock	(lstLODs.size()*4,firstV->hGeom->vb_stride, vOffset);
++	float	ssaRange						= r_ssaLOD_A - r_ssaLOD_B;
+ 	for (u32 i=0; i<lstLODs.size(); i++)
+ 	{
+ 		// sort out redundancy
+@@ -57,8 +62,9 @@ ange						= r_ssaLOD_A - r_ssaLOD_B;
+ 		float	scale					= ssaDiff/ssaRange;
+ 		int		iA						= iFloor((1-scale)*255.f);	clamp(iA,0,255);
+ 		u32		uA						= u32(iA);
+-		// float			// float	shift_scale				= scale;					clamp(shift_scale,0.f,1.f);
+-ulate direction and shift
++		// float	shift_scale				= scale;					clamp(shift_scale,0.f,1.f);
++
++		// calculate direction and shift
+ 		FLOD*							lodV		= (FLOD*)P.pVisual;
+ 		Fvector							Ldir,shift,_P;
+ 		Ldir.sub						(lodV->vis.sphere.P,Device.vCameraPosition);
+@@ -67,31 +73,34 @@ ulate direction and shift
+ 
+ 		// gen geometry
+ 		FLOD::_face*					facets		= lodV->facets;
+-		int								int								best_id		= 0;
++		int								best_id		= 0;
+ 		float							best_dot	= Ldir.dotproduct(facets[0].N);
+-			dot;
++		float							dot;
+ 
+-		dot	= Ldi		dot	= Ldir.dotproduct			(facets[1].N); if (dot>best_dot) { best_id=1; best_dot=dot; }
++		dot	= Ldir.dotproduct			(facets[1].N); if (dot>best_dot) { best_id=1; best_dot=dot; }
+ 		dot	= Ldir.dotproduct			(facets[2].N); if (dot>best_dot) { best_id=2; best_dot=dot; }
+ 		dot	= Ldir.dotproduct			(facets[3].N); if (dot>best_dot) { best_id=3; best_dot=dot; }
+ 		dot	= Ldir.dotproduct			(facets[4].N); if (dot>best_dot) { best_id=4; best_dot=dot; }
+ 		dot	= Ldir.dotproduct			(facets[5].N); if (dot>best_dot) { best_id=5; best_dot=dot; }
+ 		dot	= Ldir.dotproduct			(facets[6].N); if (dot>best_dot) { best_id=6; best_dot=dot; }
+ 		dot	= Ldir.dotproduct			(facets[7].N); if (dot>best_dot) { best_id=7; best_dot=dot; }
+- V#pragma todo("Smooth transitions")
+-B
+-		FLOD::_fa		FLOD::_face&	F				= facets[best_id];
++
++#pragma todo("Smooth transitions")
++		// Fill VB
++		FLOD::_face&	F				= facets[best_id];
+ 		_P.add(F.v[3].v,shift);	V->set	(_P,color(F.v[3].c_rgb_hemi,F.v[3].c_sun,uA),F.v[3].t.x,F.v[3].t.y); V++;	// 3
+ 		_P.add(F.v[0].v,shift);	V->set	(_P,color(F.v[0].c_rgb_hemi,F.v[0].c_sun,uA),F.v[0].t.x,F.v[0].t.y); V++;	// 0
+ 		_P.add(F.v[2].v,shift);	V->set	(_P,color(F.v[2].c_rgb_hemi,F.v[2].c_sun,uA),F.v[2].t.x,F.v[2].t.y); V++;	// 2
+ 		_P.add(F.v[1].v,shift);	V->set	(_P,color(F.v[1].c_rgb_hemi,F.v[1].c_sun,uA),F.v[1].t.x,F.v[1].t.y); V++;	// 1
+-groups.push_back				(cur_count);
+-	RCache.Ver	RCache.Vertex.Unlock			(lstLODs.size()*4,firstV->hGeom->vb_stride);
+-ender
+-	int curren	int current=0;
++	}
++	lstLODgroups.push_back				(cur_count);
++	RCache.Vertex.Unlock			(lstLODs.size()*4,firstV->hGeom->vb_stride);
++
++	// *** Render
++	int current=0;
+ 	for (u32 g=0; g<lstLODgroups.size(); g++)
+ 	{
+-nt				= lstLODgroups[g];
++		int p_count				= lstLODgroups[g];
+ 		RCache.set_Shader		(lstLODs[current].pVisual->hShader);
+ 		RCache.set_Geometry		(firstV->hGeom);
+ 		RCache.Render			(D3DPT_TRIANGLELIST,vOffset,0,4*p_count,0,2*p_count);
+@@ -99,7 +108,7 @@ nt				= lstLODgroups[g];
+ 		vOffset	+=	4*p_count;
+ 	}
+ 
+-	mapLOD.clear		();
+-	lstLODs.clear		();
++	mapLOD.clear	();
++	lstLODs.clear	();
+ 	lstLODgroups.clear	();
+ }
+diff --git a/xr_3da/xrRender_R1/xrRender_R1.cpp b/xr_3da/xrRender_R1/xrRender_R1.cpp
+index e0059dee1c..426fe40f78 100644
+--- a/xr_3da/xrRender_R1/xrRender_R1.cpp
++++ b/xr_3da/xrRender_R1/xrRender_R1.cpp
+@@ -4,7 +4,7 @@
+ #include "stdafx.h"
+ #include "xrRender_console.h"
+ 
+-#pragma comment(lib,"x:\\xr_3DA")
++//#pragma comment(lib,"x:\\xr_3DA")
+ 
+ BOOL APIENTRY DllMain( HANDLE hModule, 
+                        DWORD  ul_reason_for_call, 
+diff --git a/xr_3da/xrSound/stdafx.cpp b/xr_3da/xrSound/stdafx.cpp
+index 305659ce42..88be6e9151 100644
+--- a/xr_3da/xrSound/stdafx.cpp
++++ b/xr_3da/xrSound/stdafx.cpp
+@@ -15,10 +15,10 @@
+     #pragma comment(lib,	"dsound.lib" 		)
+     #pragma comment(lib,	"msacm32.lib"		)
+ #else
+-	#pragma comment(lib,	"x:\\vorbis.lib")
+-	#pragma comment(lib,	"x:\\vorbisfile.lib")
+-    #pragma comment(lib,	"x:\\xrCore"		)
+-    #pragma comment(lib,	"x:\\xrCDB"			)
++	//#pragma comment(lib,	"x:\\vorbis.lib")
++	//#pragma comment(lib,	"x:\\vorbisfile.lib")
++    //#pragma comment(lib,	"x:\\xrCore"		)
++    //#pragma comment(lib,	"x:\\xrCDB"			)
+     #pragma comment(lib,	"dsound"			)
+     #pragma comment(lib,	"msacm32"			)
+ #endif
+diff --git a/xr_3da/xrSound/stdafx.h b/xr_3da/xrSound/stdafx.h
+index ad16fe3f4a..0e98f8b9cf 100644
+--- a/xr_3da/xrSound/stdafx.h
++++ b/xr_3da/xrSound/stdafx.h
+@@ -8,6 +8,7 @@
+ 
+ #include <xrCore.h>
+ 
++#define DIRECTSOUND_VERSION 0x0800	// xrb: the default of the DirectX SDK of the time; a modern one falls back to 6
+ #include <dsound.h>
+ #include <vorbis/codec.h>
+ #include <vorbis/vorbisfile.h>

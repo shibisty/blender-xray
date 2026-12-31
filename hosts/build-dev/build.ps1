@@ -57,6 +57,10 @@ $DevTable = @{
     'build-1580'  = @{ Own = '1580'; Res = 'build-1580'; Sub = ''; Dx9 = $true }
     'no-1595'     = @{ Own = '1595'; Res = 'build-1610'; Dx9 = $true }
     'build-1610'  = @{ Own = '1610'; Res = 'build-1610'; Sub = ''; Dx9 = $true; Lua = $true }       # шейдеры — ещё и сценарии Lua, движок собирается с xrLUA.dll
+    'build-1616'  = @{ Own = '1616'; Res = 'build-1616'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1623'  = @{ Own = '1623'; Res = 'build-1623'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1629'  = @{ Own = '1629'; Res = 'build-1629'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1632'  = @{ Own = '1632'; Res = 'build-1632'; Sub = ''; Dx9 = $true; Lua = $true; Arc = '*build_1632_*_2.7z' }       # архивов четыре; во втором все ресурсы — в gamedata.xp0
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -362,6 +366,9 @@ if ($DevDll) {
     # чекпоинт 1595 играет ещё .wav, а в ресурсах соседнего билда звуки уже .ogg
     $make = Join-Path $DevOwn 'make_sounds.py'
     if ((Test-Path $make) -and (Run $py.Source @($make, (Join-Path $packed 'gamedata.xp0'), $to)) -ne 0) { Fail 'не сделались звуки' }
+    # в архивах 1616, 1629 и 1632 нет текстуры шума, а её требует постобработка
+    $xp0 = Join-Path $packed 'gamedata.xp0'
+    if ((Test-Path $xp0) -and $DevInfo.Lua -and (Run $py.Source @((Join-Path $DevHost 'make_noise.py'), $xp0, $to)) -ne 0) { Fail 'не сделалась текстура шума' }
     foreach ($d in @('ai', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
     foreach ($d in @('logs', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
     Copy-Item (Join-Path $DevHost 'fs.ltx') $DevGame -Force

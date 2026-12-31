@@ -120,7 +120,11 @@ void CXrbLevel::stage_cform()
 	CDB::TRI	T[2]; ZeroMemory(T, sizeof(T));
 	for (int k = 0; k < 2; ++k) for (int i = 0; i < 3; ++i)
 	{
+#if XRB_DATE >= 20031203				// вместо указателей — сразу номера вершин
+		T[k].verts[i] = i + k;
+#else
 		T[k].IDverts()[i] = i + k;
+#endif
 #if XRB_DATE < 20030915				// соседей у треугольника больше не хранят
 		T[k].IDadj()[i] = 0xffffffff;
 #endif
