@@ -83,6 +83,7 @@ $DevTable = @{
     'no-1841'     = @{ Own = '1841'; Res = 'build-1865'; Dx9 = $true; Lua = $true }
     'build-1865'  = @{ Own = '1865'; Res = 'build-1865'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1893'  = @{ Own = '1893'; Res = 'build-1893'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1902'  = @{ Own = '1902'; Res = 'build-1902'; Arc = '*build_1902_*1.7z'; Sub = ''; Dx9 = $true; Lua = $true }     # архивов два, ресурсы в них одни
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -250,8 +251,14 @@ $lcOut = Join-Path $Root 'runtime\tools'
 $lcExe = Join-Path $lcOut 'xrb_lc.exe'
 if ($Rebuild -or -not (Test-Path $lcExe) -or (Get-Item $lcExe).LastWriteTime -lt (Get-Item (Join-Path $lcDir 'xrb_lc.cpp')).LastWriteTime) {
     Info 'xrb_lc'
-    New-Item -ItemType Directory -Force $lcOut | Out-Null
-    if ((Run (Join-Path $lcDir 'build.bat') @($lcOut, (Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'))) -ne 0) { Fail 'не собрался xrb_lc' }
+    # инструмент общий: одновременные сборки собирают его каждая у себя, готовый кладут на место
+    $lcTmp = Join-Path $DevWork 'obj\xrb_lc'
+    New-Item -ItemType Directory -Force $lcOut, $lcTmp | Out-Null
+    if ((Run (Join-Path $lcDir 'build.bat') @($lcTmp, (Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'))) -ne 0) { Fail 'не собрался xrb_lc' }
+    for ($i = 1; ; $i++) {
+        try { Copy-Item (Join-Path $lcTmp 'xrb_lc.exe') $lcExe -Force; break }
+        catch { if ($i -ge 10) { Fail "не записался $lcExe" }; Start-Sleep -Milliseconds 500 }
+    }
 }
 Ok "xrb_lc: $lcExe"
 
