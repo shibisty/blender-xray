@@ -118,7 +118,8 @@ BUILTIN = {"no-1105": _POST, "no-1125": _POST, "build-1114": _POST, "build-1096"
            "no-1844": _POST, "build-1851": _POST, "build-1828": _POST, "build-1829": _POST,
            "build-1834": _POST, "build-1835": _POST, "build-1844": _POST, "build-1849": _POST,
            "no-1849": _POST, "no-1828": _POST, "no-1840": _POST, "no-1853": _POST,
-           "build-1833": _POST, "build-1834-may": _POST, "no-1835": _POST, "build-1842": _POST}
+           "build-1833": _POST, "build-1834-may": _POST, "no-1835": _POST, "build-1842": _POST,
+           "build-1850": _POST, "no-1841": _POST, "build-1865": _POST, "build-1893": _POST}
 
 LANGS = {"ru": "rus", "uk": "ukr", "de": "ger", "fr": "fra", "es": "spa", "it": "ita", "pl": "pol", "cs": "cze"}
 

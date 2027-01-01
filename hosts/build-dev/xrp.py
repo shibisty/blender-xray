@@ -27,15 +27,16 @@ def files(m):
         p += 8 + n
     else:
         raise ValueError('no list of files')
-    q = 0
+    q, rows = 0, []
     while q < len(d):
         e = d.index(b'\0', q)
-        a, b, c = struct.unpack_from('<III', d, e + 1)
-        if not q:
-            lzo = a > 1                 # an offset is never less than 8: the header of the chunk comes first
-        name = d[q:e].decode('cp1251').lower()
-        yield (name, b == c, a, c, b) if lzo else (name, a, b, c, None)
+        rows.append((d[q:e].decode('cp1251').lower(),) + struct.unpack_from('<III', d, e + 1))
         q = e + 13
+    lzo = any(a > 1 for _, a, _, _ in rows)     # not a flag but an offset: the header of the chunk comes first, so it is 8 or more
+    for name, a, b, c in rows:
+        if lzo and not a and not b:             # since July 2004 folders are listed too
+            continue
+        yield (name, b == c, a, c, b) if lzo else (name, a, b, c, None)
 
 
 def unpack(data, plain, real):

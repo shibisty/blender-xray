@@ -79,6 +79,10 @@ $DevTable = @{
     'build-1834-may' = @{ Own = '1834-may'; Res = 'build-1834-may'; Arc = '*build_1834_*May*.rar'; Sub = ''; Dx9 = $true; Lua = $true }
     'no-1835'     = @{ Own = '1835-jun'; Res = 'build-1842'; Dx9 = $true; Lua = $true }
     'build-1842'  = @{ Own = '1842'; Res = 'build-1842'; Arc = '*build_1842_*1.7z'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1850'  = @{ Own = '1850'; Res = 'build-1850'; Arc = '*build_1850_*.rar'; Sub = 'xray_first\Stalker'; Dx9 = $true; Lua = $true }     # рядом в архиве исходники ресурсов
+    'no-1841'     = @{ Own = '1841'; Res = 'build-1865'; Dx9 = $true; Lua = $true }
+    'build-1865'  = @{ Own = '1865'; Res = 'build-1865'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1893'  = @{ Own = '1893'; Res = 'build-1893'; Sub = ''; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }

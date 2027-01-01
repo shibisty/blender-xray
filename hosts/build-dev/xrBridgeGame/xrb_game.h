@@ -164,6 +164,9 @@ public:
 #if XRB_DATE >= 20031210
 	virtual void	RegisterModel	(IRender_Visual*)		{}
 #endif
+#if XRB_DATE >= 20040809
+	virtual void	Statistics		(CGameFont*)			{}
+#endif
 };
 #endif
 

@@ -455,9 +455,7 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 #endif
 
 	CFS_Memory F;
-	ogf_header H; H.format_version = xrOGF_FormatVersion; H.type = MT_NORMAL; H.XRB_OGF_FLAGS = 0;
-	F.write_chunk	(OGF_HEADER, &H, sizeof(H));
-	F.write_chunk	(OGF_BBOX, (void*)(h + 4), sizeof(ogf_bbox));
+	xrb_ogf_header	(F, MT_NORMAL, *(const ogf_bbox*)(h + 4));
 	F.open_chunk	(OGF_TEXTURE); F.WstringZ(tex); F.WstringZ(sh); F.close_chunk();
 	F.write_chunk	(OGF_VERTICES, (void*)v, nv);
 	F.write_chunk	(OGF_INDICES, (void*)i, ni);

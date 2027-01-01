@@ -1,0 +1,355 @@
+diff --git a/xrCore/LocatorAPI.cpp b/xrCore/LocatorAPI.cpp
+index c0caa36562..90154c79fc 100644
+--- a/xrCore/LocatorAPI.cpp
++++ b/xrCore/LocatorAPI.cpp
+@@ -608,7 +608,7 @@ IReader* CLocatorAPI::r_open	(LPCSTR path, LPCSTR _fname)
+ 						if (fit!=files.end())	
+ 						{
+ 							// use
+-							file&	fc	= *fit;
++							file&	fc	= const_cast<file&>(*fit);
+ 							if ((fc.size_real == desc.size_real)&&(fc.modif==desc.modif))	{
+ 								// use
+ 							} else {
+diff --git a/xrCore/_quaternion.h b/xrCore/_quaternion.h
+index 9771b12cba..1ae2c213e9 100644
+--- a/xrCore/_quaternion.h
++++ b/xrCore/_quaternion.h
+@@ -140,7 +140,7 @@
+ #define QEPSILON				0.00001f
+ 
+ template <class T>
+-struct XRCORE_API _quaternion {
++struct /*XRCORE_API*/ _quaternion {
+ public:
+ 	typedef T				TYPE;
+ 	typedef _quaternion<T>	Self;
+diff --git a/xrCore/_sphere.cpp b/xrCore/_sphere.cpp
+index c143bfc876..4bf5ae56f2 100644
+--- a/xrCore/_sphere.cpp
++++ b/xrCore/_sphere.cpp
+@@ -48,8 +48,8 @@ class Miniball
+ public:
+ 	// types
+ 	typedef xr_list<Fvector>			VectorList;
+-	typedef VectorList::iterator        It;
+-	typedef VectorList::const_iterator  Cit;
++	typedef typename VectorList::iterator        It;
++	typedef typename VectorList::const_iterator  Cit;
+ 
+ private:
+ 	// data members
+diff --git a/xrCore/_stl_extensions.h b/xrCore/_stl_extensions.h
+index 55f9cd1aa6..d2ec21df7f 100644
+--- a/xrCore/_stl_extensions.h
++++ b/xrCore/_stl_extensions.h
+@@ -76,11 +76,11 @@ public:
+ 	template<class _Other>							xr_allocator_t	(const xr_allocator_t<_Other>&)			{	}
+ 	template<class _Other>	xr_allocator_t<T>&		operator=		(const xr_allocator_t<_Other>&)			{	return (*this);	}
+ 							pointer					allocate		(size_type n, const void* p=0) const	{	return xr_alloc<T>((u32)n);	}
+-							char _FARQ *			_Charalloc		(size_type n)							{	return (char _FARQ *)allocate(n); }
++							char *			_Charalloc		(size_type n)							{	return (char *)allocate(n); }
+ 							void					deallocate		(pointer p, size_type n) const			{	xr_free	(p);				}
+-							void					deallocate		(void _FARQ* p, size_type n) const		{	xr_free	(p);				}
+-							void					construct		(pointer p, const T& _Val)				{	std::_Construct(p, _Val);	}
+-							void					destroy			(pointer p)								{	std::_Destroy(p);			}
++							void					deallocate		(void* p, size_type n) const		{	xr_free	(p);				}
++							void					construct		(pointer p, const T& _Val)				{	new ((void*)p) T(_Val);	}
++							void					destroy			(pointer p)								{	p->~T();			}
+ 							size_type				max_size		() const								{	size_type _Count = (size_type)(-1) / sizeof (T);	return (0 < _Count ? _Count : 1);	}
+ };
+ template<class _Ty,	class _Other>	inline	bool operator==(const xr_allocator_t<_Ty>&, const xr_allocator_t<_Other>&)			{	return (true);							}
+diff --git a/xrCore/rt_lzo.cpp b/xrCore/rt_lzo.cpp
+index d07383f214..08000457f8 100644
+--- a/xrCore/rt_lzo.cpp
++++ b/xrCore/rt_lzo.cpp
+@@ -839,6 +839,7 @@ static lzo_bool basic_ptr_check(void)
+ 	return r;
+ }
+ 
++#pragma optimize("",off)	// museum: the self-check of LZO 1.08 fails under the optimizer of today
+ static lzo_bool ptr_check(void)
+ {
+ 	lzo_bool r = 1;
+@@ -943,6 +944,7 @@ static lzo_bool ptr_check(void)
+ 	return r;
+ }
+ 
++#pragma optimize("",on)
+ LZO_PUBLIC(int)
+ _lzo_config_check(void)
+ {
+diff --git a/xrCore/xrCore.h b/xrCore/xrCore.h
+index f91bd681be..4480069aae 100644
+--- a/xrCore/xrCore.h
++++ b/xrCore/xrCore.h
+@@ -56,7 +56,7 @@
+ 
+ #ifndef DEBUG
+ 	#pragma inline_depth	( 254 )
+-	#pragma inline_recursion( on )
++	#pragma inline_recursion( off )	// xrb: VC7 stopped earlier; a current compiler expands FixedMap.h 16 levels deep
+ 	#ifndef __BORLANDC__
+ 		#pragma intrinsic	(abs, fabs, fmod, sin, cos, tan, asin, acos, atan, sqrt, exp, log, log10, strcpy, strcat)
+ 	#endif
+diff --git a/xrCore/xrDebug.cpp b/xrCore/xrDebug.cpp
+index 545e314528..b87d9f4a16 100644
+--- a/xrCore/xrDebug.cpp
++++ b/xrCore/xrDebug.cpp
+@@ -303,8 +303,7 @@ namespace std{
+     }
+ #else
+     typedef int		(__cdecl * _PNH)( size_t );
+-    _CRTIMP int		__cdecl _set_new_mode( int );
+-    _CRTIMP _PNH	__cdecl _set_new_handler( _PNH );
++#include <new.h>					// xrb: _set_new_mode/_set_new_handler (were C++ prototypes for the old CRT)
+ 
+     void	xrDebug::_initialize		()
+     {
+diff --git a/xrCore/xrMemory_subst_msvc.cpp b/xrCore/xrMemory_subst_msvc.cpp
+index d3aa4e4300..e33bb2887d 100644
+--- a/xrCore/xrMemory_subst_msvc.cpp
++++ b/xrCore/xrMemory_subst_msvc.cpp
+@@ -35,7 +35,7 @@ void*	xrMemory::mem_alloc		(size_t size)
+ 	if (!mem_initialized || debug_mode)		
+ 	{
+ 		// generic
+-		void*	_real			=	xr_aligned_offset_malloc	(size + _footer, 16, 0x1);
++		void*	_real			=	xr_aligned_offset_malloc	((size + _footer>1)?size + _footer:2, 16, 0x1);
+ 		_ptr					=	(void*)(((u8*)_real)+1);
+ 		*acc_header(_ptr)		=	mem_generic;
+ 	} else {
+diff --git a/xrCore/xrMemory_subst_msvc.h b/xrCore/xrMemory_subst_msvc.h
+index 469511ddd2..ce84a571de 100644
+--- a/xrCore/xrMemory_subst_msvc.h
++++ b/xrCore/xrMemory_subst_msvc.h
+@@ -95,7 +95,7 @@ IC	void	xr_delete	(T* const &ptr)
+ {
+ 	if (ptr) 
+ 	{
+-		xr_special_free<is_polymorphic<T>::result,T>(ptr);
++		xr_special_free<is_polymorphic<T>::result,T>()(const_cast<T*&>(ptr));
+ 		const_cast<T*&>(ptr) = NULL;
+ 	}
+ }
+diff --git a/xrLUA/stdafx.h b/xrLUA/stdafx.h
+index bc0319bfa6..b93a92f919 100644
+--- a/xrLUA/stdafx.h
++++ b/xrLUA/stdafx.h
+@@ -27,7 +27,7 @@
+ #ifdef __BORLANDC__
+ #pragma comment( lib, "x:\\xrCoreB.lib"	)
+ #else
+-#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
+ #endif
+ 
+ #endif //stdafxH
+diff --git a/xrParticles/psystem.h b/xrParticles/psystem.h
+index 6b57a7b5f2..b0070942ec 100644
+--- a/xrParticles/psystem.h
++++ b/xrParticles/psystem.h
+@@ -7,9 +7,9 @@
+ #else
+ 	#define PARTICLES_API __declspec(dllimport)
+ 	#ifdef _EDITOR
+-		#pragma comment(lib,"x:\\xrParticlesB.lib")
++		//#pragma comment(lib,"x:\\xrParticlesB.lib")
+ 	#else
+-		#pragma comment(lib,"x:\\xrParticles.lib")
++		//#pragma comment(lib,"x:\\xrParticles.lib")
+ 	#endif
+ #endif
+ 
+diff --git a/xrParticles/stdafx.h b/xrParticles/stdafx.h
+index 506502787c..ef28189148 100644
+--- a/xrParticles/stdafx.h
++++ b/xrParticles/stdafx.h
+@@ -14,9 +14,9 @@
+ #include "psystem.h"
+ 
+ #ifdef __BORLANDC__
+-#pragma comment( lib, "x:\\xrCoreB.lib"	)
++//#pragma comment( lib, "x:\\xrCoreB.lib"	)
+ #else
+-#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
+ #endif
+ 
+ #endif //stdafxH
+diff --git a/xr_3da/ResourceManager_Resources.cpp b/xr_3da/ResourceManager_Resources.cpp
+index dc1e306e6d..84f3703a80 100644
+--- a/xr_3da/ResourceManager_Resources.cpp
++++ b/xr_3da/ResourceManager_Resources.cpp
+@@ -259,6 +259,7 @@ SPS*	CResourceManager::_CreatePS			(LPCSTR name)
+ 		if (strstr(data,"main_ps_1_2"))			{ c_target = "ps_1_2"; c_entry = "main_ps_1_2";	}
+ 		if (strstr(data,"main_ps_1_3"))			{ c_target = "ps_1_3"; c_entry = "main_ps_1_3";	}
+ 		if (strstr(data,"main_ps_1_4"))			{ c_target = "ps_1_4"; c_entry = "main_ps_1_4";	}
++		c_target								= "ps_2_0";	// XRB: D3DX9 43 has no ps_1_x profiles (and "half" globals need the compatibility flag)
+ 
+ 		// Compile
+ 		LPD3DXBUFFER				pShaderBuf	= NULL;
+@@ -483,6 +484,8 @@ void	CResourceManager::DBG_VerifyTextures	()
+ 		R_ASSERT(0==xr_strcmp(I->first,*I->second->cName));
+ 	}
+ }
++#else
++void	CResourceManager::DBG_VerifyTextures	()	{}
+ #endif
+ 
+ //--------------------------------------------------------------------------------------------------------------
+diff --git a/xr_3da/psystem.h b/xr_3da/psystem.h
+index 6b57a7b5f2..b0070942ec 100644
+--- a/xr_3da/psystem.h
++++ b/xr_3da/psystem.h
+@@ -7,9 +7,9 @@
+ #else
+ 	#define PARTICLES_API __declspec(dllimport)
+ 	#ifdef _EDITOR
+-		#pragma comment(lib,"x:\\xrParticlesB.lib")
++		//#pragma comment(lib,"x:\\xrParticlesB.lib")
+ 	#else
+-		#pragma comment(lib,"x:\\xrParticles.lib")
++		//#pragma comment(lib,"x:\\xrParticles.lib")
+ 	#endif
+ #endif
+ 
+diff --git a/xr_3da/stdafx.h b/xr_3da/stdafx.h
+index b7cb86f4aa..9290fa570a 100644
+--- a/xr_3da/stdafx.h
++++ b/xr_3da/stdafx.h
+@@ -51,10 +51,10 @@
+ #include "sound.h"
+ 
+ // TODO: reference additional headers your program requires here
+-#pragma comment( lib, "x:\\xrCore.lib"	)
+-#pragma comment( lib, "x:\\xrCDB.lib"	)
+-#pragma comment( lib, "x:\\xrSound.lib"	)
+-#pragma comment( lib, "x:\\xrLUA.lib"	)
++//#pragma comment( lib, "x:\\xrCore.lib"	)
++//#pragma comment( lib, "x:\\xrCDB.lib"	)
++//#pragma comment( lib, "x:\\xrSound.lib"	)
++//#pragma comment( lib, "x:\\xrLUA.lib"	)
+ 
+ #pragma comment( lib, "winmm.lib"		)
+ 
+diff --git a/xr_3da/xrCDB/StdAfx.cpp b/xr_3da/xrCDB/StdAfx.cpp
+index eb19630f3a..e793afdbf4 100644
+--- a/xr_3da/xrCDB/StdAfx.cpp
++++ b/xr_3da/xrCDB/StdAfx.cpp
+@@ -8,7 +8,7 @@
+ #ifdef __BORLANDC__
+ 	#pragma comment(lib,"xrCoreB.lib")
+ #else
+-	#pragma comment(lib,"x:\\xrCore.lib")
++	//#pragma comment(lib,"x:\\xrCore.lib")
+ #endif
+ 
+ #pragma comment(lib,"winmm.lib")
+diff --git a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+index 7d1b9ab760..8bce529b69 100644
+--- a/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
++++ b/xr_3da/xrCPU_Pipe/3DNow!Lib.cpp
+@@ -53,6 +53,7 @@ static const __int32 one        =       0x3F800000;
+ static const __int32 half       =       0x3F000000;
+ static const __int32 two        =       0x40000000;
+ static const __int32 oob        =       0x00000000;
++#define nan xrb_nan	// xrb: "nan" is a function in the current math.h
+ static const __int32 nan        =       0x7fffffff;
+ static const __int32 pnan       =       0x7fc00000;
+ static const __int32 n0         =       0x40A008EF;
+diff --git a/xr_3da/xrRender_R1/FStaticRender.cpp b/xr_3da/xrRender_R1/FStaticRender.cpp
+index abcacf75c2..ee62f8955c 100644
+--- a/xr_3da/xrRender_R1/FStaticRender.cpp
++++ b/xr_3da/xrRender_R1/FStaticRender.cpp
+@@ -511,5 +511,5 @@ HRESULT	CRender::shader_compile			(
+ 	LPD3DXBUFFER*                   ppShader		= (LPD3DXBUFFER*)		_ppShader;
+ 	LPD3DXBUFFER*                   ppErrorMsgs		= (LPD3DXBUFFER*)		_ppErrorMsgs;
+ 	LPD3DXCONSTANTTABLE*            ppConstantTable	= (LPD3DXCONSTANTTABLE*)_ppConstantTable;
+-	return D3DXCompileShader		(pSrcData,SrcDataLen,defines,pInclude,pFunctionName,pTarget,Flags,ppShader,ppErrorMsgs,ppConstantTable);
++	return D3DXCompileShader		(pSrcData,SrcDataLen,defines,pInclude,pFunctionName,pTarget,Flags|D3DXSHADER_ENABLE_BACKWARDS_COMPATIBILITY,ppShader,ppErrorMsgs,ppConstantTable);
+ }
+diff --git a/xr_3da/xrRender_R1/LightShadows.cpp b/xr_3da/xrRender_R1/LightShadows.cpp
+index 4eb6d4c43f..0dd93d2ac0 100644
+--- a/xr_3da/xrRender_R1/LightShadows.cpp
++++ b/xr_3da/xrRender_R1/LightShadows.cpp
+@@ -371,7 +371,7 @@ void CLightShadows::render	()
+ 		// Search the cache
+ 		cache_item*						CI		= 0; BOOL	bValid = FALSE;
+ 		cache_item						CI_what; CI_what.O	= S.O; CI_what.L = S.L; CI_what.tris=0;
+-		xr_vector<cache_item>::iterator	CI_ptr	= lower_bound(cache.begin(),cache.end(),CI_what,cache_search);
++		xr_vector<cache_item>::iterator	CI_ptr	= std::lower_bound(cache.begin(),cache.end(),CI_what,cache_search);
+ 		if (CI_ptr==cache.end())		
+ 		{	// empty ?
+ 			CI_ptr	= cache.insert		(CI_ptr,CI_what);
+diff --git a/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp b/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp
+index a3250907d5..ed8bbaaaa4 100644
+--- a/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp
++++ b/xr_3da/xrRender_R1/r__dsgraph_render_lods.cpp
+@@ -22,7 +22,7 @@ IC u32	color					(Fvector& N, u32 rgbh, u8 sun, u32 Alpha)
+ 	c_ambient.set				(desc.ambient.x,	desc.ambient.y,		desc.ambient.z);
+ 	c_hemi.set					(desc.hemi_color.x, desc.hemi_color.y,	desc.hemi_color.z);
+ 	float	sun_factor			= .333f * clampr	(c_sun_dir.dotproduct(N),0.f,1.f);	//. hack to immitate sun
+-C,rgb; 
++	Fvector	C,rgb; 
+ 	rgb.set						(float(color_get_R(rgbh)),float(color_get_G(rgbh)),float(color_get_B(rgbh)));
+ 	rgb.div						(127.f);
+ 	float h						= float(color_get_A(rgbh))/127.f;
+@@ -116,7 +116,7 @@ void R_dsgraph_structure::r_dsgraph_render_lods	()
+ 		vOffset	+=	4*p_count;
+ 	}
+ 
+-	mapLOD.clear		();
+-	lstLODs.clear		();
++	mapLOD.clear	();
++	lstLODs.clear	();
+ 	lstLODgroups.clear	();
+ }
+diff --git a/xr_3da/xrRender_R1/xrRender_R1.cpp b/xr_3da/xrRender_R1/xrRender_R1.cpp
+index e0059dee1c..426fe40f78 100644
+--- a/xr_3da/xrRender_R1/xrRender_R1.cpp
++++ b/xr_3da/xrRender_R1/xrRender_R1.cpp
+@@ -4,7 +4,7 @@
+ #include "stdafx.h"
+ #include "xrRender_console.h"
+ 
+-#pragma comment(lib,"x:\\xr_3DA")
++//#pragma comment(lib,"x:\\xr_3DA")
+ 
+ BOOL APIENTRY DllMain( HANDLE hModule, 
+                        DWORD  ul_reason_for_call, 
+diff --git a/xr_3da/xrSound/stdafx.cpp b/xr_3da/xrSound/stdafx.cpp
+index b23c3c084c..ebe1484fe4 100644
+--- a/xr_3da/xrSound/stdafx.cpp
++++ b/xr_3da/xrSound/stdafx.cpp
+@@ -16,12 +16,12 @@
+ #	pragma comment(lib,	"wrap_oalB.lib"		)
+ #	pragma comment(lib,	"dsoundb.lib" 		)
+ #else
+-#	pragma comment(lib,	"x:\\eax.lib"		)
+-#	pragma comment(lib,	"x:\\vorbis.lib"	)
+-#	pragma comment(lib,	"x:\\vorbisfile.lib")
+-#	pragma comment(lib,	"x:\\xrCore"		)
+-#	pragma comment(lib,	"x:\\xrCDB"			)
+-#	pragma comment(lib,	"x:\\wrap_oal.lib"	)
++//#	pragma comment(lib,	"x:\\eax.lib"		)
++//#	pragma comment(lib,	"x:\\vorbis.lib"	)
++//#	pragma comment(lib,	"x:\\vorbisfile.lib")
++//#	pragma comment(lib,	"x:\\xrCore"		)
++//#	pragma comment(lib,	"x:\\xrCDB"			)
++//#	pragma comment(lib,	"x:\\wrap_oal.lib"	)
+ #	pragma comment(lib,	"dsound.lib" 		)
+ #endif
+ 
+diff --git a/xr_3da/xrSound/stdafx.h b/xr_3da/xrSound/stdafx.h
+index b8e92981c8..903abcc59a 100644
+--- a/xr_3da/xrSound/stdafx.h
++++ b/xr_3da/xrSound/stdafx.h
+@@ -24,6 +24,7 @@
+ #define NOBITMAP
+ #include <mmreg.h>
+ 
++#define DIRECTSOUND_VERSION 0x0800	// xrb: the default of the DirectX SDK of the time; a modern one falls back to 6
+ #include <vorbis/codec.h>
+ #include <vorbis/vorbisfile.h>
+ #include <eax.h>             

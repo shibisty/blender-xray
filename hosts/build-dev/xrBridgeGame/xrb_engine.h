@@ -124,6 +124,14 @@
 #	define XRB_DATE 20040610
 #elif XRB_BUILD == 1842
 #	define XRB_DATE 20040617
+#elif XRB_BUILD == 1850
+#	define XRB_DATE 20040625
+#elif XRB_BUILD == 1841
+#	define XRB_DATE 20040716
+#elif XRB_BUILD == 1865
+#	define XRB_DATE 20040809
+#elif XRB_BUILD == 1893
+#	define XRB_DATE 20040906
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -268,6 +276,9 @@ typedef CVisual				FBasicVisual;
 #endif
 #include "fvisual.h"
 #include "fmesh.h"
+#if XRB_DATE >= 20040625
+#include <mmsystem.h>			// с июня 2004 ядро его не подключает
+#endif
 #include "xrLevel.h"
 #if XRB_DATE >= 20031028			// вместо флагов — номер шейдера уровня, 0 — имя в самой модели
 #define XRB_OGF_FLAGS		shader_id
@@ -393,6 +404,26 @@ inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarg
 #define XRB_TARGET			XRB_RENDER.Target
 #define XRB_MODELS			XRB_RENDER.Models
 #define XRB_DETAILS			XRB_RENDER.Details
+#endif
+
+// Заголовок модели: тип и габариты. С сентября 2004 (OGF версии 4) рамка и сфера — в самом заголовке, сферу движок
+// больше не считает: она здесь та же, что получалась у него из рамки
+inline void xrb_ogf_header(CFS_Memory& F, BYTE type, const ogf_bbox& B)
+{
+	ogf_header	H; H.format_version = xrOGF_FormatVersion; H.type = type; H.XRB_OGF_FLAGS = 0;
+#if XRB_DATE >= 20040906
+	H.bb		= B;
+	Fvector		R; R.sub(B.max, B.min); R.div(2);
+	H.bs.r		= R.magnitude();
+	H.bs.c.add	(R, B.min);
+	F.write_chunk(OGF_HEADER, &H, sizeof(H));
+#else
+	F.write_chunk(OGF_HEADER, &H, sizeof(H));
+	F.write_chunk(OGF_BBOX, (void*)&B, sizeof(B));
+#endif
+}
+#if XRB_DATE >= 20040906
+#define OGF_CHIELDS_L		OGF_CHILDREN_L
 #endif
 
 #include "xrb_proto.h"

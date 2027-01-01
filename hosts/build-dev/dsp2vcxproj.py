@@ -161,7 +161,7 @@ def parse_vc7(path):
                     glob['link'] = t.get('AdditionalDependencies', '').split()
     files = []
     for f in root.iter('File'):
-        cur = {'path': f.get('RelativePath'), 'exclude': False, 'add': [], 'sub': []}
+        cur = {'path': f.get('RelativePath'), 'exclude': False, 'add': [], 'sub': [], 'cpp': False}
         for c in f.iter('FileConfiguration'):
             if c.get('Name') == 'Release|Win32':
                 cur['exclude'] = c.get('ExcludedFromBuild', '').upper() == 'TRUE'
@@ -170,7 +170,11 @@ def parse_vc7(path):
                         cur['add'] = switches(t)
                         if t.get('UsePrecompiledHeader') == '0':
                             cur['sub'] = ['/YX']
+                        cur['cpp'] = t.get('CompileAs') == '2'
         files.append(cur)
+    # Lua is C built as C++ file by file; the one .c left without the switch (the dlmalloc allocator) is real C
+    for cur in files:
+        cur['c'] = any(x['cpp'] for x in files) and not cur['cpp'] and cur['path'].lower().endswith('.c')
     return glob, files
 
 
@@ -230,6 +234,8 @@ def main():
                     meta.append('<PrecompiledHeaderFile>%s</PrecompiledHeaderFile>' % escape(fo['pchfile']))
             elif re.search(r'/Y[ucX]', sub):
                 meta.append('<PrecompiledHeader>NotUsing</PrecompiledHeader>')
+            if f.get('c'):
+                meta.append('<CompileAs>CompileAsC</CompileAs>')
             if 'cc' in fo:
                 meta.append('<CallingConvention>%s</CallingConvention>' % fo['cc'])
             if fo['def']:

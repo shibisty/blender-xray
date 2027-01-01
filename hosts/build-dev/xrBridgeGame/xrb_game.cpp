@@ -37,10 +37,8 @@ void CXrbLevel::build_stage()
 	F.open_chunk	(fsL_VISUALS);
 	F.open_chunk	(0);
 	{
-		ogf_header	H; H.format_version = xrOGF_FormatVersion; H.type = MT_HIERRARHY; H.XRB_OGF_FLAGS = 0;
-		F.write_chunk(OGF_HEADER, &H, sizeof(H));
 		ogf_bbox	B; B.min.set(-1.f, far_y - 1.f, -1.f); B.max.set(1.f, far_y, 1.f);
-		F.write_chunk(OGF_BBOX, &B, sizeof(B));
+		xrb_ogf_header(F, MT_HIERRARHY, B);
 		DWORD		none = 0;
 		F.write_chunk(OGF_CHIELDS_L, &none, 4);
 	}
