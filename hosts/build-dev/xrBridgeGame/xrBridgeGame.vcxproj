@@ -17,8 +17,8 @@
   <Import Project="..\compat\xrb.dev.props" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <PreprocessorDefinitions>NDEBUG;WIN32;_WINDOWS;XRB_BUILD=$(XrbBuild.Replace('-jan','01').Replace('-feb','02').Replace('-apr','04').Replace('-may','05').Replace('-jul','07'));XRB_ENGINE_NAME="$(XrbExhibit)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(XrbSrc);$(XrbSrc)\..;$(XrbSrc)\scripting;$(MSBuildThisFileDirectory)..\..\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;WIN32;_WINDOWS;XRB_BUILD=$(XrbBuild.Replace('-jan','01').Replace('-feb','02').Replace('-mar','03').Replace('-apr','04').Replace('-may','05').Replace('-jul','07'));XRB_ENGINE_NAME="$(XrbExhibit)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(XrbSrc);$(XrbSrc)\..;$(XrbSrc)\scripting;$(MSBuildThisFileDirectory)..\..\common;$(XrbSrc)\xrRender_R1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <!-- как у движка: статическая CRT (куча процесса общая) и __fastcall по умолчанию -->
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <RuntimeLibrary Condition="'$(XrbDx9Sdk)'!=''">MultiThreadedDLL</RuntimeLibrary>

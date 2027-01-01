@@ -4,7 +4,7 @@
      XrbEngineLib = import library of the engine, for DLLs whose .dsp names it as x:\game\xr_3da.lib.
      XrbCdbLib = import library of xrCDB.dll (collision, since June 2002; the sources name it as x:\xrCDB.lib).
      XrbCoreLib = import library of xrCore.dll (memory, math, debug, since early 2003).
-     XrbSoundLib, XrbParticlesLib = import libraries of xrSound.dll (since March 2003) and ParticleDLL.dll (since April 2003).
+     XrbSoundLib, XrbParticlesLib = import libraries of xrSound.dll (since March 2003) and ParticleDLL.dll (since April 2003; xrParticles.dll since April 2004).
      XrbLuaLib = import library of xrLUA.dll (shader scripts, since November 2003).
      XrbRenderDef = exports added to xrRender_R1.dll: methods of the renderer the bridge calls (hosts\build-dev\<build>\xrRender.def).
      XrbDx9Sdk = build\native of the NuGet package Microsoft.DXSDK.D3DX, for the builds of 2003.

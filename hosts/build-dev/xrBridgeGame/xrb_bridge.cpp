@@ -786,7 +786,12 @@ void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «о�
 {
 	// движок ждёт флаг «произвольный размер с ограничениями»; у нынешних карт ограничений нет, и флаг не ставится
 	xrb_caps caps;
-	if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2)) HW.Caps.pixel.bNonPow2 = TRUE;
+	if (SUCCEEDED(HW.pDevice->GetDeviceCaps(&caps)) && !(caps.TextureCaps & D3DPTEXTURECAPS_POW2))
+#if XRB_DATE >= 20040318
+		HW.Caps.raster.bNonPow2 = TRUE;
+#else
+		HW.Caps.pixel.bNonPow2 = TRUE;
+#endif
 	target_forget();
 #if XRB_DATE >= 20021112			// без суперсэмплинга цели больше нет; 1 — цель размером с кадр
 #if XRB_DATE == 20030408			// переименование не закончено: команда консоли меняет новую переменную, а рендер читает старую
@@ -1104,7 +1109,7 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 		xrb_json_writer w; w.i("id", id).b("ok", true).b("known", known);
 		if (known)
 		{
-			CConsoleCommand* C = XRB_CONSOLE.Commands.find(LPSTR(name))->second;
+			auto* C = XRB_CONSOLE.Commands.find(LPSTR(name))->second;
 			char st[256] = "", inf[256] = "";
 			C->Status(st); C->Info(inf);
 			w.s("kind", dynamic_cast<CCC_Float*>(C) ? "float" : dynamic_cast<CCC_Integer*>(C) ? "int" :

@@ -108,6 +108,14 @@
 #	define XRB_DATE 20040219
 #elif XRB_BUILD == 1849
 #	define XRB_DATE 20040224
+#elif XRB_BUILD == 184903			// 1849-mar и 1828-apr: номера повторяются у билдов в феврале
+#	define XRB_DATE 20040324
+#elif XRB_BUILD == 182804
+#	define XRB_DATE 20040403
+#elif XRB_BUILD == 1840
+#	define XRB_DATE 20040415
+#elif XRB_BUILD == 1853
+#	define XRB_DATE 20040428
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -201,6 +209,9 @@ typedef Flight				xrLIGHT;
 #define private public
 #if XRB_DATE >= 20030225			// склад моделей очищает только его закрытая без слова private Destroy
 #define friend public: friend
+#if XRB_DATE >= 20040428			// типы частиц больше не объявлены заранее
+#include "psystem.h"
+#endif
 #if XRB_DATE >= 20030408
 #include "PSLibrary.h"
 #include "xrRender_R1/ModelPool.h"

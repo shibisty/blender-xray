@@ -211,6 +211,9 @@ public:
 	virtual void	net_Save		(LPCSTR)				{}
 	virtual void	net_Stop		()						{}
 #endif
+#if XRB_DATE >= 20040415
+	virtual void	net_Update		()						{}
+#endif
 #if XRB_DATE >= 20021229			// материалы столкновений — дело игры
 	virtual void	Load_GameSpecific_CFORM	(CDB::TRI*, u32)	{}
 #endif

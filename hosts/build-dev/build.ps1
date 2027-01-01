@@ -71,6 +71,10 @@ $DevTable = @{
     'build-1835'  = @{ Own = '1835'; Res = 'build-1835'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1844'  = @{ Own = '1844'; Res = 'build-1844'; Arc = '*build_1844_*.rar'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1849'  = @{ Own = '1849'; Res = 'build-1849'; Arc = '*build_1849_*3.7z'; Sub = ''; Dx9 = $true; Lua = $true }
+    'no-1849'     = @{ Own = '1849-mar'; Res = 'build-1849'; Dx9 = $true; Lua = $true }     # ближе по дате билд 1833, но в его архиве нет шейдеров R1
+    'no-1828'     = @{ Own = '1828-apr'; Res = 'build-1849'; Dx9 = $true; Lua = $true }
+    'no-1840'     = @{ Own = '1840'; Res = 'build-1849'; Dx9 = $true; Lua = $true }
+    'no-1853'     = @{ Own = '1853'; Res = 'build-1849'; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -210,9 +214,11 @@ if (Test-Path (Join-Path $DevSrc 'xr_3da\xrSound\xrSound.vcproj')) {
     Build-Dev 'xrSound' (Convert-Dsp 'xrSound' 'xr_3da\xrSound\xrSound.vcproj' @()) $libs
     $libs += "/p:XrbSoundLib=$DevOut\xrSound.lib"
 }
-if (Test-Path (Join-Path $DevSrc 'xrParticles\ParticleDLL.vcproj')) {
-    Build-Dev 'ParticleDLL' (Convert-Dsp 'ParticleDLL' 'xrParticles\ParticleDLL.vcproj' @()) ($libs | Where-Object { $_ -like '*xrCore*' })
-    $libs += "/p:XrbParticlesLib=$DevOut\ParticleDLL.lib"
+foreach ($l in 'ParticleDLL', 'xrParticles') {       # с апреля 2004 (no-1853) библиотека переписана и зовётся xrParticles
+    if (Test-Path (Join-Path $DevSrc "xrParticles\$l.vcproj")) {
+        Build-Dev $l (Convert-Dsp $l "xrParticles\$l.vcproj" @()) ($libs | Where-Object { $_ -like '*xrCore*' })
+        $libs += "/p:XrbParticlesLib=$DevOut\$l.lib"
+    }
 }
 # Lua — отдельная dll; движок ссылается на неё, когда из неё берёт luabind (список skip.txt)
 if ($DevInfo.Lua) {
@@ -381,6 +387,9 @@ if ($DevDll) {
     # в архивах 1616, 1629 и 1632 нет текстуры шума, а её требует постобработка
     $xp0 = Join-Path $packed 'gamedata.xp0'
     if ((Test-Path $xp0) -and $DevInfo.Lua -and (Run $py.Source @((Join-Path $DevHost 'make_noise.py'), $xp0, $to)) -ne 0) { Fail 'не сделалась текстура шума' }
+    # в ресурсах соседнего билда нет файлов, которые чекпоинту уже нужны
+    $make = Join-Path $DevOwn 'make_data.py'
+    if ((Test-Path $make) -and (Run $py.Source @($make, $xp0, $to)) -ne 0) { Fail 'не сделались недостающие файлы' }
     if ($DevInfo.LuaRoot) {
         $tmp = Join-Path $DevWork 'res'
         if ((Run $py.Source @((Join-Path $DevHost 'xrp.py'), $xp0, $tmp, 'shaders')) -ne 0) { Fail "не распаковались шейдеры из $xp0" }
@@ -396,7 +405,7 @@ $DevBin = Join-Path $DevRuntime 'bin'
 New-Item -ItemType Directory -Force $DevBin, (Join-Path $DevGame 'appdata') | Out-Null
 if ($DevInfo.Dx9) { New-Item -ItemType Directory -Force (Join-Path $DevGame 'logs') | Out-Null }      # без папки журнала движок сразу выходит
 $need = @('XR_3DA.exe', 'xrCPU_Pipe.dll', 'xrGame.dll')
-foreach ($l in 'xrCDB', 'xrCore', 'xrSound', 'ParticleDLL', 'xrLUA', 'xrRender_R1') { if (($libs + $renderLib) -like "*\$l.lib") { $need += "$l.dll" } }
+foreach ($l in 'xrCDB', 'xrCore', 'xrSound', 'ParticleDLL', 'xrParticles', 'xrLUA', 'xrRender_R1') { if (($libs + $renderLib) -like "*\$l.lib") { $need += "$l.dll" } }
 foreach ($f in $need + @('XR_3DA.pdb', 'xrCore.pdb', 'xrRender_R1.pdb', 'xrGame.pdb')) {
     $p = Join-Path $DevOut $f
     if (Test-Path $p) { Copy-Item $p $DevBin -Force } elseif ($f -in $need) { Fail "после сборки нет $p" }
