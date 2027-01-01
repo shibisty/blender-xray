@@ -75,6 +75,10 @@ $DevTable = @{
     'no-1828'     = @{ Own = '1828-apr'; Res = 'build-1849'; Dx9 = $true; Lua = $true }
     'no-1840'     = @{ Own = '1840'; Res = 'build-1849'; Dx9 = $true; Lua = $true }
     'no-1853'     = @{ Own = '1853'; Res = 'build-1849'; Dx9 = $true; Lua = $true }
+    'build-1833'  = @{ Own = '1833'; Res = 'build-1834-may'; Dx9 = $true; Lua = $true }     # в его архиве нет шейдеров R1
+    'build-1834-may' = @{ Own = '1834-may'; Res = 'build-1834-may'; Arc = '*build_1834_*May*.rar'; Sub = ''; Dx9 = $true; Lua = $true }
+    'no-1835'     = @{ Own = '1835-jun'; Res = 'build-1842'; Dx9 = $true; Lua = $true }
+    'build-1842'  = @{ Own = '1842'; Res = 'build-1842'; Arc = '*build_1842_*1.7z'; Sub = ''; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }

@@ -41,6 +41,7 @@
    Со 2 февраля (1828) постобработка — один шейдер `postprocess`, а её цель мост выключает через `ps_r__Supersample` из `xrRender.def`.
    С марта 2004 (no-1849) звуку нужен EAX, которого в хранилище нет: `compat/include/eax.h` заменяет его обычным DirectSound.
    С конца апреля (no-1853) частицы — в `xrParticles.dll`.
+   С июня (no-1835) заголовки OpenAL тоже заменяет заглушка: `compat/include/AL`.
    Билды подряд без пропусков, даже если рендер в них не менялся.
 3. **Сборка**, правка оставшихся ошибок в `deps/build-dev/<N>/src`, затем сохранить патч:
    `git add -AN . ; git diff --ignore-space-at-eol > hosts/build-dev/<N>/0001-<тег>-compile.patch`.

@@ -148,7 +148,9 @@ class Host:
         detailed, ltx = set(), os.path.join(root, 'textures.ltx')       # they need vert_dt, which some archives do not have
         if os.path.isfile(ltx):
             with open(ltx, encoding='cp1251') as f:
-                detailed = {n.split('=')[0].strip().lower() for n in f if '=' in n}
+                # since May 2004 another section, [specification], lists every texture
+                lines = f.read().split('[association]')[-1].split('\n[')[0].split('\n')
+                detailed = {n.split('=')[0].strip().lower() for n in lines if '=' in n}
         for d, dirs, files in os.walk(root):
             dirs.sort()
             for f in sorted(files):

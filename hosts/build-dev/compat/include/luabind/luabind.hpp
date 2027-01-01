@@ -22,6 +22,7 @@ namespace luabind
 	struct self_t			{};
 	struct returns_self		{};
 	static const self_t		self = {};
+	static const self_t		_1 = {};		// its name since May 2004: the first argument of the call
 	inline returns_self		return_reference_to	(const self_t&)		{ return returns_self();	}
 
 	template <class... A>	struct constructor	{};

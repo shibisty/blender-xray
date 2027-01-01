@@ -116,6 +116,14 @@
 #	define XRB_DATE 20040415
 #elif XRB_BUILD == 1853
 #	define XRB_DATE 20040428
+#elif XRB_BUILD == 1833
+#	define XRB_DATE 20040508
+#elif XRB_BUILD == 183405			// 1834-may и 1835-jun: номера повторились в третий раз
+#	define XRB_DATE 20040510
+#elif XRB_BUILD == 183506
+#	define XRB_DATE 20040610
+#elif XRB_BUILD == 1842
+#	define XRB_DATE 20040617
 #else
 #	error "xrb: add the date of this build"
 #endif

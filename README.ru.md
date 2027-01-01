@@ -94,9 +94,9 @@ Blender отдаёт сцену (камеру, меши, материалы, л�
 | 1835 ² | 2004-02-10 | [`build-1835`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1835) | R1, R2 — DLL (DX9) | ✅ 139 | `hosts/build-dev`, R1 ([заметки](doc/build-1835.md)) |
 | 1844 ² | 2004-02-19 | [`build-1844`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1844) | R1, R2 — DLL (DX9) | ✅ 978 | `hosts/build-dev`, R1 ([заметки](doc/build-1844.md)) |
 | 1849 ² | 2004-02-24 | [`build-1849`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1849) | R1, R2 — DLL (DX9) | ✅ 352 | `hosts/build-dev`, R1 ([заметки](doc/build-1849.md)) |
-| 1833 ¹ ² | 2004-05-08 | [`build-1833`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1833) | R1, R2 — DLL (DX9) | ✅ 5150 | планируется |
-| 1834 (май) ² | 2004-05-09 | [`build-1834-may`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1834-may) | R1, R2 — DLL (DX9) | ✅ 106 | планируется |
-| 1842 | 2004-06-17 | [`build-1842`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1842) | R1, R2 — DLL (DX9) | ✅ 2207 | планируется |
+| 1833 ¹ ² | 2004-05-08 | [`build-1833`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1833) | R1, R2 — DLL (DX9) | ✅ 5150 | `hosts/build-dev`, R1 ([заметки](doc/build-1833.md)) |
+| 1834 (май) ² | 2004-05-09 | [`build-1834-may`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1834-may) | R1, R2 — DLL (DX9) | ✅ 106 | `hosts/build-dev`, R1 ([заметки](doc/build-1834-may.md)) |
+| 1842 | 2004-06-17 | [`build-1842`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1842) | R1, R2 — DLL (DX9) | ✅ 2207 | `hosts/build-dev`, R1 ([заметки](doc/build-1842.md)) |
 | 1850 ² | 2004-06-25 | [`build-1850`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1850) | R1, R2 — DLL (DX9) | ✅ 563 | планируется |
 | 1865 | 2004-08-09 | [`build-1865`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1865) | R1, R2 — DLL (DX9) | ✅ 2929 | планируется |
 | 1893 ² | 2004-09-06 | [`build-1893`](https://github.com/shibisty/xray-vss-archive/releases/tag/build-1893) | R1, R2 — DLL (DX9) | ✅ 1695 | планируется |
@@ -178,7 +178,7 @@ check-in перед первым, которого в нём нет. 1569 и 158
 | 1828 | 2004-04-03 | [`no-1828`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1828) | build-1849 | R2: непрямой свет, таблица материалов, быстрый bloom. **Работает**: `hosts/build-dev` ([заметки](doc/no-1828.md)) |
 | 1840 | 2004-04-15 | [`no-1840`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1840) | build-1849 | R2: излучающая геометрия и карты высот. **Работает**: `hosts/build-dev` ([заметки](doc/no-1840.md)) |
 | 1853 | 2004-04-28 | [`no-1853`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1853) | build-1849 | R2: тонмаппинг по яркости, небо, искажения. **Работает**: `hosts/build-dev` ([заметки](doc/no-1853.md)) |
-| 1835 | 2004-06-10 | [`no-1835`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1835) | build-1842 | R1: аппаратный скининг на вершинных шейдерах |
+| 1835 | 2004-06-10 | [`no-1835`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1835) | build-1842 | R1: аппаратный скининг на вершинных шейдерах. **Работает**: `hosts/build-dev` ([заметки](doc/no-1835.md)) |
 | 1841 | 2004-07-16 | [`no-1841`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-1841) | build-1865 | Прототип теней солнца LiSPSM в TestBed |
 | 2194 | 2005-02-04 | [`no-2194`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2194) | build-2205 | R1/R2: новые классы визуалов и быстрая геометрия |
 | 2205-feb | 2005-02-15 | [`no-2205-feb`](https://github.com/shibisty/xray-vss-archive/releases/tag/no-2205-feb) | build-2205 | R2: Z-prefill и быстрая геометрия для теней |
@@ -219,7 +219,7 @@ addon/xray_bridge/   расширение Blender 4.2+ (RenderEngine «X-Ray (м
 hosts/common/        протокол на C++98: TCP-сервер, JSON, кадр в разделяемой памяти
 hosts/soc-1.0/       xrBridgeGame (замена xrGame.dll) и patches/ для дерева X-Ray 1.0
 build.bat, build.ps1 проверка окружения, исходники, сборка, раскладка — одной командой
-                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482|build-1510|build-1512|build-1537|build-1558|build-1569|build-1580|no-1595|build-1610|build-1616|build-1623|build-1629|build-1632|no-1640|no-1834|no-1844|build-1851|build-1828|build-1829|build-1834|build-1835|build-1844|build-1849|no-1849|no-1828|no-1840|no-1853`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
+                     (`-Exhibit soc-1.0|cs-1.5|cop-1.6|openxray|lost-alpha|olr-3.0|build-1097|build-1098|no-1102|no-1105|no-1125|build-1114|build-1096|no-1109|no-1121|no-1139|build-1154|no-1189|no-1212|build-1230|build-1233|build-1254|build-1265|no-1277|no-1476|no-1485|build-1465|no-1488|no-1468-apr|no-1479|no-1490-apr|build-1469|build-1472|no-1490-may|no-1468-jul|build-1475|no-1482|build-1510|build-1512|build-1537|build-1558|build-1569|build-1580|no-1595|build-1610|build-1616|build-1623|build-1629|build-1632|no-1640|no-1834|no-1844|build-1851|build-1828|build-1829|build-1834|build-1835|build-1844|build-1849|no-1849|no-1828|no-1840|no-1853|build-1833|build-1834-may|no-1835|build-1842`, `-DevArchives` папка с архивами билдов, `-Game` каталог ТЧ, `-CsGame` каталог ЧН, `-CopGame` каталог ЗП, `-LaGame` каталог Lost Alpha, `-OlrGame` каталог OLR)
 test.bat, test.ps1   тесты аддона (модульные и в Blender)
 tests/               тесты
 tools/fake_host.py   хост без движка (небо и сетка по камере): проверка аддона и тесты
