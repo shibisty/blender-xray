@@ -84,6 +84,10 @@ $DevTable = @{
     'build-1865'  = @{ Own = '1865'; Res = 'build-1865'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1893'  = @{ Own = '1893'; Res = 'build-1893'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-1902'  = @{ Own = '1902'; Res = 'build-1902'; Arc = '*build_1902_*1.7z'; Sub = ''; Dx9 = $true; Lua = $true }     # архивов два, ресурсы в них одни
+    'build-1911'  = @{ Own = '1911'; Res = 'build-1911'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1917'  = @{ Own = '1917'; Res = 'build-1911'; Dx9 = $true; Lua = $true }     # его архив — показ R2: шейдеров R1 в нём нет
+    'build-1925'  = @{ Own = '1925'; Res = 'build-1911'; Dx9 = $true; Lua = $true }     # то же самое
+    'build-1935'  = @{ Own = '1935'; Res = 'build-1935'; Sub = ''; Skip = @('gamedata', '*!!!'); Dx9 = $true; Lua = $true }     # gamedata рядом с архивом — мод 2008–2009 годов
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -413,7 +417,9 @@ if ($DevDll) {
     }
     foreach ($d in @('ai', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
     foreach ($d in @('logs', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
-    Copy-Item (Join-Path $DevHost 'fs.ltx') $DevGame -Force
+    # с октября 2004 (билд 1935) движок ищет эти пути в fsgame.ltx
+    $fsName = if (Select-String -Path (Join-Path $DevSrc 'xrCore\LocatorAPI.cpp') -SimpleMatch 'fsgame.ltx' -Quiet) { 'fsgame.ltx' } else { 'fs.ltx' }
+    Copy-Item (Join-Path $DevHost 'fs.ltx') (Join-Path $DevGame $fsName) -Force
 }
 
 $DevBin = Join-Path $DevRuntime 'bin'

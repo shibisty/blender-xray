@@ -777,7 +777,7 @@ static void target_create()	{ XRB_TARGET.OnDeviceCreate(); }
 #if XRB_DATE == 20030408
 extern __declspec(dllimport) int psSupersample;		// xrRender.def
 #elif XRB_DATE >= 20040202
-extern __declspec(dllimport) int ps_r__Supersample;	// xrRender.def: ноль — «без цели» — консоль больше не принимает
+extern __declspec(dllimport) int ps_r__Supersample;	// xrRender.def: ноль — «без цели» — консоль больше не принимает; с октября 2004 (1935) переменная у движка
 #endif
 
 void CXrbBridge::post_make()		// размер — Device.dwWidth/dwHeight, «основная» цель — текущая: обе уже от моста

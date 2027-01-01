@@ -134,6 +134,14 @@
 #	define XRB_DATE 20040906
 #elif XRB_BUILD == 1902
 #	define XRB_DATE 20040915
+#elif XRB_BUILD == 1911
+#	define XRB_DATE 20040924
+#elif XRB_BUILD == 1917
+#	define XRB_DATE 20040930
+#elif XRB_BUILD == 1925
+#	define XRB_DATE 20041008
+#elif XRB_BUILD == 1935
+#	define XRB_DATE 20041018
 #else
 #	error "xrb: add the date of this build"
 #endif

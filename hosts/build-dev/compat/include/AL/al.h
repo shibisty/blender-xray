@@ -43,6 +43,7 @@ static __inline void		alGenBuffers			(ALsizei, ALuint*)						{}
 static __inline void		alDeleteBuffers			(ALsizei, const ALuint*)				{}
 static __inline void		alBufferData			(ALuint, ALenum, const ALvoid*, ALsizei, ALsizei)	{}
 static __inline void		alGenSources			(ALsizei, ALuint*)						{}
+static __inline ALboolean	alIsSource				(ALuint)								{ return AL_FALSE; }
 static __inline void		alDeleteSources			(ALsizei, const ALuint*)				{}
 static __inline void		alSourcef				(ALuint, ALenum, ALfloat)				{}
 static __inline void		alSource3f				(ALuint, ALenum, ALfloat, ALfloat, ALfloat)	{}
