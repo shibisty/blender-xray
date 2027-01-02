@@ -79,7 +79,11 @@ class CXrbLit : public IRenderable
 	std::vector<xrLIGHT>	m_lamps;
 #endif
 public:
+#if XRB_DATE >= 20051025			// с билда 2307 трек ламп создаётся по первому запросу
+					CXrbLit			()						{ pLights = (CLightTrack*)renderable_ROS(); reset(0); }
+#else
 					CXrbLit			()						{ pLights = (CLightTrack*)renderable.ROS; reset(0); }
+#endif
 	virtual void	renderable_Render ()					{}
 #if XRB_DATE >= 20031006
 	// Лампы моделям рендер больше не ставит, их свет — в карте проектора теней, а в ней только объекты игры.

@@ -455,7 +455,7 @@ extern "C" __declspec(dllexport) DLL_Pure* __cdecl xrFactory_Create(CLASS_ID cls
 	if (cls == CLSID_HUDMANAGER)	return new CXrbHUD();
 #if XRB_DATE >= 20030708
 	if (cls == CLSID_GAME_LEVEL)	return new CXrbLevel();
-#if XRB_DATE >= 20050913			// погоду читает уже конструктор, а погодных эффектов в ресурсах 2232 ещё нет; секции лежат по алфавиту
+#if XRB_DATE >= 20050913 && XRB_DATE < 20051222	// погоду читает уже конструктор, а погодных эффектов в ресурсах 2232 ещё нет; секции лежат по алфавиту
 	if (cls == CLSID_GAME_PERSISTANT && !pSettings->section_exist("weather_effects"))
 	{
 		CInifile::Root& all = pSettings->sections();

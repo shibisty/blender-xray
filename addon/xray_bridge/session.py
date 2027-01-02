@@ -156,6 +156,10 @@ RENDERERS = {
     "build-2232": ("r1",),
     "no-2246": ("r1",),
     "no-2265": ("r1",),
+    "build-2307": ("r1",),
+    "no-2365": ("r1",),
+    "no-2566": ("r1",),
+    "no-2562": ("r1",),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
     "xray-2.0": ("dx11",),
 }
@@ -176,7 +180,7 @@ DEV_BUILDS = ("build-1097", "build-1098", "no-1102", "no-1105", "no-1125", "buil
               "build-1834", "build-1835", "build-1844", "build-1849",
               "no-1849", "no-1828", "no-1840", "no-1853",
               "build-1833", "build-1834-may", "no-1835", "build-1842",
-              "build-1850", "no-1841", "build-1865", "build-1893", "build-1902", "build-1911", "build-1917", "build-1925", "build-1935", "build-1936", "build-1964", "build-1971", "build-1994", "build-2008", "build-2212", "build-2218", "no-2194", "no-2205-feb", "no-2205-mar", "build-2205", "build-2215", "build-2217", "build-2232", "no-2246", "no-2265")
+              "build-1850", "no-1841", "build-1865", "build-1893", "build-1902", "build-1911", "build-1917", "build-1925", "build-1935", "build-1936", "build-1964", "build-1971", "build-1994", "build-2008", "build-2212", "build-2218", "no-2194", "no-2205-feb", "no-2205-mar", "build-2205", "build-2215", "build-2217", "build-2232", "no-2246", "no-2265", "build-2307", "no-2365", "no-2566", "no-2562")
 
 # профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
 PLAIN_OGF = SOC_FAMILY + DEV_BUILDS + ("xray-2.0",)
@@ -281,7 +285,7 @@ def host_command(cfg, port):
         # движок 2002 года ищет system.ltx, shaders.xr и data\\ в рабочем каталоге; -q — без окна журнала при старте
         cwd = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(cfg.exe))), "game")
         # с октября 2002 (no-1212) настройки лежат внутри gamedata, с декабря (1254) — внутри gamedata.xrp
-        if not any(os.path.isfile(os.path.join(cwd, f)) for f in ("system.ltx", "gamedata\\system.ltx", "gamedata\\config\\system.ltx", "gamedata.xrp", "packed\\gamedata.xp0")):
+        if not any(os.path.isfile(os.path.join(cwd, f)) for f in ("system.ltx", "gamedata\\system.ltx", "gamedata\\config\\system.ltx", "gamedata.xrp", "packed\\gamedata.xp0", "packed\\gamedata.db0")):
             raise client.XrbError("%s not found: host not built by build.ps1?", os.path.join(cwd, "system.ltx"))
         appdata = cwd                                       # user.ltx читается оттуда же
         args = [cfg.exe, "-q", "-xrb_port", str(port)]

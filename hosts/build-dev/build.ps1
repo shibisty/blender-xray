@@ -104,6 +104,11 @@ $DevTable = @{
     'build-2232'  = @{ Own = '2232'; Res = 'build-2232'; Arc = '*build_2232_*.rar'; Sub = ''; Dx9 = $true; Lua = $true; Skip = 'gamedata\sounds' }
     'no-2246'     = @{ Own = '2246'; Res = 'build-2232'; Dx9 = $true; Lua = $true }
     'no-2265'     = @{ Own = '2265'; Res = 'build-2232'; Dx9 = $true; Lua = $true }
+    'build-2307'  = @{ Own = '2307'; Res = 'build-2232'; Dx9 = $true; Lua = $true }     # в архиве 2307 нет шрифтов и описания текстур
+    'no-2365'     = @{ Own = '2365'; Res = 'build-2571'; Dx9 = $true; Lua = $true }
+    'no-2566'     = @{ Own = '2566'; Res = 'build-2571'; Dx9 = $true; Lua = $true }
+    'no-2562'     = @{ Own = '2562'; Res = 'build-2571'; Dx9 = $true; Lua = $true }
+    'build-2571'  = @{ Own = '2571'; Res = 'build-2571'; Sub = '2006_03_15'; Dx9 = $true; Lua = $true; Skip = '2006_03_15\gamedata.db1' }     # в .db1 только уровни
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -288,8 +293,9 @@ Step "Билд ${DevBuild}: ресурсы"
 
 $pathFile = Join-Path $Root 'runtime\dev_archives_path.txt'
 if (-not $DevArchives -and (Test-Path $pathFile)) { $DevArchives = (Get-Content $pathFile -Raw).Trim() }
-# с марта 2003 архивы ресурсов — .xp0, .xp1…; сборка переносит их в packed
-function Test-DevPacked($game) { (Test-Path (Join-Path $game 'gamedata.xp0')) -or (Test-Path (Join-Path $game 'packed\gamedata.xp0')) }
+# с марта 2003 архивы ресурсов — .xp0, .xp1…, с декабря 2005 — .db0, .db1…; сборка переносит их в packed
+function Get-DevPacks($dir) { Get-ChildItem $dir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^gamedata\.(xp|db).$' } | Sort-Object Name }
+function Test-DevPacked($game) { [bool](@(Get-DevPacks $game) + @(Get-DevPacks (Join-Path $game 'packed'))) }
 # где у билда настройки и данные: с октября 2002 всё внутри gamedata, раньше system.ltx лежал рядом с data, с ноября 2004 — в gamedata\config
 function Get-DevData($game) {
     if (Test-DevPacked $game) { return 'gamedata' }
@@ -352,7 +358,7 @@ if ($DevInfo.Res -ne $DevTag -and (Test-DevPacked $res)) {
     # соседний билд целиком в архивах .xp?: вторые ссылки на те же файлы
     $packed = Join-Path $DevGame 'packed'
     New-Item -ItemType Directory -Force $packed | Out-Null
-    foreach ($xp in Get-ChildItem (Join-Path $res 'packed'), $res -File -Filter 'gamedata.xp?' -ErrorAction SilentlyContinue) {
+    foreach ($xp in @(Get-DevPacks (Join-Path $res 'packed')) + @(Get-DevPacks $res)) {
         if (-not (Test-Path (Join-Path $packed $xp.Name))) { New-Item -ItemType HardLink -Path (Join-Path $packed $xp.Name) -Target $xp.FullName | Out-Null }
     }
 } elseif ($DevInfo.Res -ne $DevTag -and $DevDll -and -not (Test-Path (Join-Path $res 'gamedata.xrp'))) {
@@ -411,10 +417,10 @@ if ($DevDll) {
     New-Item -ItemType Directory -Force $packed, $to | Out-Null
     $xrp = Join-Path $DevGame 'gamedata.xrp'               # чекпоинт: ссылка на архив билда 1465
     if (Test-Path $xrp) { Move-Item $xrp (Join-Path $packed 'gamedata.xp0') -Force }
-    Get-ChildItem $DevGame -File -Filter 'gamedata.xp?' | Move-Item -Destination $packed -Force
+    Get-DevPacks $DevGame | Move-Item -Destination $packed -Force
     Ensure-Junction (Join-Path $packed 'gamedata') $to
     # настройки и описания шрифтов движок читает только с диска
-    foreach ($xp in Get-ChildItem $packed -File -Filter 'gamedata.xp?' | Sort-Object Name) {
+    foreach ($xp in Get-DevPacks $packed) {
         if ((Run $py.Source @((Join-Path $DevHost 'xrp.py'), $xp.FullName, $to, '*.ltx', '*.ini')) -ne 0) { Fail 'не распаковались настройки (*.ltx, *.ini)' }
     }
     # чекпоинт 1595 играет ещё .wav, а в ресурсах соседнего билда звуки уже .ogg
@@ -422,7 +428,8 @@ if ($DevDll) {
     if ((Test-Path $make) -and (Run $py.Source @($make, (Join-Path $packed 'gamedata.xp0'), $to)) -ne 0) { Fail 'не сделались звуки' }
     # в архивах 1616, 1629 и 1632 нет текстуры шума, а её требует постобработка
     $xp0 = Join-Path $packed 'gamedata.xp0'
-    if ((Test-Path $xp0) -and $DevInfo.Lua -and (Run $py.Source @((Join-Path $DevHost 'make_noise.py'), $xp0, $to)) -ne 0) { Fail 'не сделалась текстура шума' }
+    $packs = @(Get-DevPacks $packed | ForEach-Object { $_.FullName })
+    if ($packs -and $DevInfo.Lua -and (Run $py.Source (@((Join-Path $DevHost 'make_noise.py'), $to) + $packs)) -ne 0) { Fail 'не сделались недостающие текстуры' }
     # в ресурсах соседнего билда нет файлов, которые чекпоинту уже нужны
     $make = Join-Path $DevOwn 'make_data.py'
     if ((Test-Path $make) -and (Run $py.Source @($make, $xp0, $to)) -ne 0) { Fail 'не сделались недостающие файлы' }

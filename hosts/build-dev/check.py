@@ -160,10 +160,13 @@ class Host:
                         return name
         if any(f.lower() in ('data.xrp', 'gamedata.xrp', 'packed') for f in os.listdir(self.game)):         # since June 2002 the resources are packed
             names = ['ston\\ston_asfalt_a', 'ston\\ston_asfalt_b']
-            packed = os.path.join(self.game, 'packed', 'gamedata.xp0')
-            if os.path.isfile(packed):                      # since October 2003 there are only a few textures, others every time
-                with open(packed, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-                    have = {n[0][9:-4] for n in xrp.files(m) if n[0].startswith('textures\\') and n[0].endswith('.dds')}
+            packed = os.path.join(self.game, 'packed')
+            packed = [os.path.join(packed, f) for f in sorted(os.listdir(packed)) if f == 'gamedata.xp0' or '.db' in f] if os.path.isdir(packed) else []
+            if packed:                                      # since October 2003 there are only a few textures, others every time
+                have = set()
+                for p in packed:
+                    with open(p, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                        have |= {n[0][9:-4] for n in xrp.files(m, xrp.is_db(p)) if n[0].startswith('textures\\') and n[0].endswith('.dds')}
                 names = [n for n in names if n in have] + sorted(n for n in have if n.startswith(('crete\\', 'ston\\')))
                 names = [n for n in names if n not in detailed]
             return names[0]

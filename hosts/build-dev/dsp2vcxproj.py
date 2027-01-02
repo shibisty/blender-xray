@@ -199,7 +199,7 @@ def main():
     ptype = a.type or glob['type'] or 'Application'
     g = cpp_opts(glob['cpp'])
     libs = [x for x in glob['link'] if x.lower().endswith('.lib') and ':' not in x and '\\' not in x
-            and not x.lower().startswith(('ogg_', 'theora_', 'vorbisfile_'))] + a.lib    # compat\include stands in for them (no-2265)
+            and not x.lower().startswith(('ogg_', 'theora_', 'vorbisfile_', 'openal32'))] + a.lib    # compat\include stands in for them (no-2265)
 
     def rel(p):
         return os.path.normpath(os.path.join(src_dir, p))

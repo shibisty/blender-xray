@@ -267,6 +267,9 @@ void CXrbBridge::env_override(CEnvironment& E, bool stage)
 	{
 		(*E.CurrentWeather)[i]->fog_density = 0.f;
 		(*E.CurrentWeather)[i]->far_plane = m_cam_far * 1.3f;
+#if XRB_DATE >= 20060111			// туман считается от своей дальности
+		(*E.CurrentWeather)[i]->fog_distance = m_cam_far * 1.3f;
+#endif
 	}
 	return;
 #else

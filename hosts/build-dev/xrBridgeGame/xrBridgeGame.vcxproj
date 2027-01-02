@@ -25,6 +25,8 @@
       <CallingConvention>FastCall</CallingConvention>
       <!-- 2003: проекты VC7 — общая CRT и __stdcall -->
       <CallingConvention Condition="'$(XrbDx9Sdk)'!=''">StdCall</CallingConvention>
+      <!-- с октября 2005 (билд 2307) движок собирается с cdecl -->
+      <CallingConvention Condition="'$(XrbBuild.Substring(0, 4))' &gt;= '2307'">Cdecl</CallingConvention>
       <Optimization>MaxSpeed</Optimization>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
