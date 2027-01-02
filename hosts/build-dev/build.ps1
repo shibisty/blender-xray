@@ -96,6 +96,10 @@ $DevTable = @{
     'build-2212'  = @{ Own = '2212'; Res = 'build-2212'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-2218'  = @{ Own = '2218'; Res = 'build-2218'; Arc = '*build_2218_*.rar'; Sub = ''; Dx9 = $true; Lua = $true }
     'no-2194'     = @{ Own = '2194'; Res = 'build-2218'; Dx9 = $true; Lua = $true }
+    'no-2205-feb' = @{ Own = '2205-feb'; Res = 'build-2205'; Dx9 = $true; Lua = $true }
+    'no-2205-mar' = @{ Own = '2205-mar'; Res = 'build-2205'; Dx9 = $true; Lua = $true }
+    'build-2205'  = @{ Own = '2205'; Res = 'build-2205'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-2215'  = @{ Own = '2215'; Res = 'build-2215'; Arc = '*build_2215_*.rar'; Sub = 'MODDED.XRAY.ENGINE.BUILD.2215.APR.25.2005'; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -314,8 +318,8 @@ function Expand-DevGame($tag) {
     if ($arc.Extension -eq '.rar') {
         $nested = Join-Path $Root "runtime\$tag\nested"
         if ((Run $sevenZip @('e', '-y', $arc.FullName, "-o$nested", '*.7z', '-r', '-bso0', '-bsp0')) -ne 0) { Fail "не распаковался $($arc.FullName)" }
-        $arc = Get-ChildItem $nested -File -Filter '*.7z' | Sort-Object Length -Descending | Select-Object -First 1      # у 1469 рядом лежит маленькая заплатка
-        if (-not $arc) { Fail "в архиве билда $n нет вложенного .7z" }
+        $in = Get-ChildItem $nested -File -Filter '*.7z' -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 1      # у 1469 рядом лежит маленькая заплатка
+        if ($in) { $arc = $in } else { $nested = $null }      # у 2215 файлы лежат прямо в .rar
     }
     $a = @('x', '-y', $arc.FullName, "-o$to", '-xr!*.exe', '-xr!*.dll', '-xr!*.mdmp', '-bso0', '-bsp0')
     if ($sub) { $a += "$sub\*" }

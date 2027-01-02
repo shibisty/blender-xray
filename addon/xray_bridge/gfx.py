@@ -119,7 +119,7 @@ BUILTIN = {"no-1105": _POST, "no-1125": _POST, "build-1114": _POST, "build-1096"
            "build-1834": _POST, "build-1835": _POST, "build-1844": _POST, "build-1849": _POST,
            "no-1849": _POST, "no-1828": _POST, "no-1840": _POST, "no-1853": _POST,
            "build-1833": _POST, "build-1834-may": _POST, "no-1835": _POST, "build-1842": _POST,
-           "build-1850": _POST, "no-1841": _POST, "build-1865": _POST, "build-1893": _POST, "build-1902": _POST, "build-1911": _POST, "build-1917": _POST, "build-1925": _POST, "build-1935": _POST, "build-1936": _POST, "build-1964": _POST, "build-1971": _POST, "build-1994": _POST, "build-2008": _POST, "build-2212": _POST, "build-2218": _POST, "no-2194": _POST}
+           "build-1850": _POST, "no-1841": _POST, "build-1865": _POST, "build-1893": _POST, "build-1902": _POST, "build-1911": _POST, "build-1917": _POST, "build-1925": _POST, "build-1935": _POST, "build-1936": _POST, "build-1964": _POST, "build-1971": _POST, "build-1994": _POST, "build-2008": _POST, "build-2212": _POST, "build-2218": _POST, "no-2194": _POST, "no-2205-feb": _POST, "no-2205-mar": _POST, "build-2205": _POST, "build-2215": _POST}
 
 LANGS = {"ru": "rus", "uk": "ukr", "de": "ger", "fr": "fra", "es": "spa", "it": "ita", "pl": "pol", "cs": "cze"}
 

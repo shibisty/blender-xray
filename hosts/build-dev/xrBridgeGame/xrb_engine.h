@@ -158,6 +158,14 @@
 #	define XRB_DATE 20050128
 #elif XRB_BUILD == 2194
 #	define XRB_DATE 20050204
+#elif XRB_BUILD == 220502			// 2205-feb и 2205-mar: номер официального билда от 15 апреля
+#	define XRB_DATE 20050215
+#elif XRB_BUILD == 220503
+#	define XRB_DATE 20050315
+#elif XRB_BUILD == 2205
+#	define XRB_DATE 20050415
+#elif XRB_BUILD == 2215
+#	define XRB_DATE 20050425
 #else
 #	error "xrb: add the date of this build"
 #endif

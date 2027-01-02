@@ -352,7 +352,12 @@ void CXrbLevel::OnRender()
 		CHK_DX(HW.pDevice->Clear(0, 0, D3DCLEAR_TARGET, xrb_fog(E), 0, 0));
 	}
 #endif
+#if XRB_DATE >= 20050425			// 2215: небо и облака разделены
+	E.RenderSky			();
+	E.RenderClouds		();
+#else
 	E.RenderFirst		();
+#endif
 #if XRB_DATE >= 20020605			// заслонители HOM загружены от чужого уровня: они скрыли бы сцену Blender
 #if XRB_DATE >= 20030419			// у HOM появился свой выключатель, а без модели он теперь падает
 	BOOL hom = XRB_RENDER.HOM.bEnabled;
@@ -415,6 +420,10 @@ void CXrbLevel::OnRender()
 #endif
 	if (post) g_xrb->post_end	();
 	E.RenderLast		();
+#if XRB_DATE >= 20050215 && XRB_DATE < 20050415	// срезы 2205 пишут поверх кадра «Verts > 500k» и «FPS < 30»; в билде 2205 это осталось только отладочной сборке
+	RCache.stat.verts = RCache.stat.polys = 0;
+	Device.Statistic.fFPS = 1000.f;
+#endif
 }
 
 // ---------------------------------------------------------------------------------------------
