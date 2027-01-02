@@ -109,6 +109,9 @@ $DevTable = @{
     'no-2566'     = @{ Own = '2566'; Res = 'build-2571'; Dx9 = $true; Lua = $true }
     'no-2562'     = @{ Own = '2562'; Res = 'build-2571'; Dx9 = $true; Lua = $true }
     'build-2571'  = @{ Own = '2571'; Res = 'build-2571'; Sub = '2006_03_15'; Dx9 = $true; Lua = $true; Skip = '2006_03_15\gamedata.db1' }     # в .db1 только уровни
+    'build-2559'  = @{ Own = '2559'; Res = 'build-2559'; Sub = ''; Dx9 = $true; Lua = $true; Skip = 'gamedata\sounds', 'gamedata\levels', 'gamedata\spawns', 'bin' }     # ресурсы папками
+    'build-2588'  = @{ Own = '2588'; Res = 'build-2588'; Sub = ''; Dx9 = $true; Lua = $true; Skip = 'Gamedata', 'bin' }     # папка рядом с архивами — только тексты
+    'build-2590'  = @{ Own = '2590'; Res = 'build-2588'; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -440,6 +443,12 @@ if ($DevDll) {
         Copy-Item (Join-Path $tmp 'shaders\xr1\*.s') (Join-Path $to 'shaders') -Force
     }
     foreach ($d in @('ai', 'config', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
+    # движок не запускается с пустым списком уровней (2559: они лежат папками и не распаковываются): пустышка, её никто не открывает
+    if (-not $packs -and -not (Get-ChildItem (Join-Path $to 'levels'))) {
+        $none = Join-Path $to 'levels\none'; New-Item -ItemType Directory -Force $none | Out-Null
+        foreach ($f in @('level', 'level.ltx', 'level.cform')) { New-Item -ItemType File -Force (Join-Path $none $f) | Out-Null }
+        [IO.File]::WriteAllBytes((Join-Path $none 'level.geom'), [byte[]](9,0,0,0, 4,0,0,0, 0,0,0,0, 10,0,0,0, 4,0,0,0, 0,0,0,0))      # fsL_VB и fsL_IB, в каждом ноль буферов
+    }
     foreach ($d in @('logs', 'savedgames', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
     # с октября 2004 (билд 1935) движок ищет эти пути в fsgame.ltx
     $fsName = if (Select-String -Path (Join-Path $DevSrc 'xrCore\LocatorAPI.cpp') -SimpleMatch 'fsgame.ltx' -Quiet) { 'fsgame.ltx' } else { 'fs.ltx' }

@@ -38,6 +38,11 @@ enum
 
 enum { EAX_ENVIRONMENT_GENERIC = 0 };
 
+#ifdef XRB_EAX_AL			// since August 2006 (build 2588) xrSound takes the types of the OpenAL functions from here, not from its own header
+typedef long (__cdecl *EAXSet)(const GUID* set, unsigned long property, unsigned long source, void* value, unsigned long size);
+typedef long (__cdecl *EAXGet)(const GUID* set, unsigned long property, unsigned long source, void* value, unsigned long size);
+#endif
+
 struct EAXLISTENERPROPERTIES
 {
 	long			lRoom, lRoomHF;
