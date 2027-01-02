@@ -57,6 +57,8 @@ def main(archive, out=None, *names):
                 raise ValueError('path outside of the folder: ' + name)
             data = m[ptr:ptr + size]
             os.makedirs(os.path.dirname(path), exist_ok=True)
+            if os.path.exists(path):            # loose files next to the archive may be read-only (build 2217)
+                os.chmod(path, 0o666)
             with open(path, 'wb') as w:
                 w.write(unpack(data, plain, real))
             print(name)

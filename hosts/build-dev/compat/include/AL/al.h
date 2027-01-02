@@ -5,7 +5,7 @@
 typedef int				ALenum, ALint, ALsizei;
 typedef unsigned int	ALuint;
 typedef unsigned char	ALubyte;
-typedef char			ALboolean;
+typedef char			ALboolean, ALchar;		// ALchar since September 2005 (no-2265)
 typedef float			ALfloat;
 typedef void			ALvoid;
 
@@ -36,6 +36,8 @@ static __inline ALenum		alGetError				()										{ return AL_NO_ERROR; }
 static __inline ALubyte*	alGetString				(ALenum)								{ return (ALubyte*)""; }
 static __inline ALboolean	alIsExtensionPresent	(ALubyte*)								{ return AL_FALSE; }
 static __inline ALvoid*		alGetProcAddress		(ALubyte*)								{ return 0; }
+static __inline ALboolean	alIsExtensionPresent	(const ALchar*)							{ return AL_FALSE; }
+static __inline ALvoid*		alGetProcAddress		(const ALchar*)							{ return 0; }
 static __inline void		alListenerf				(ALenum, ALfloat)						{}
 static __inline void		alListener3f			(ALenum, ALfloat, ALfloat, ALfloat)		{}
 static __inline void		alListenerfv			(ALenum, const ALfloat*)				{}

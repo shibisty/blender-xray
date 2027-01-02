@@ -150,9 +150,20 @@ template <class NAMES> static void read_names(CStream* fs, DWORD id, NAMES& dest
 #if XRB_DATE >= 20031028
 // С октября 2003 погода — список состояний на сутки. Берём полдень; у подставки он стоит весь день: два одинаковых
 // состояния движок смешивает без деления на ноль
+#if XRB_DATE >= 20050913			// 2265: цвета карты света у погоды больше нет, а шейдеры R1 (они из билда 2232) на него ещё умножают
+static class xrb_lmap_color : public R_constant_setup
+{
+	virtual void setup(R_constant* C)	{ RCache.set_c(C, 1.f, 1.f, 1.f, 0.f); }
+} g_lmap_color;
+#endif
+
 static void weather_load(CEnvironment& E, bool stage)
 {
 	const float noon = 12 * 3600.f;
+#if XRB_DATE >= 20050913
+	static CResourceManager* known = 0;
+	if (known != Device.Resources) { known = Device.Resources; known->RegisterConstantSetup("L_lmap_color", &g_lmap_color); }
+#endif
 	E.unload();
 	E.load();
 	E.SetGameTime(noon, 1.f);
@@ -160,11 +171,22 @@ static void weather_load(CEnvironment& E, bool stage)
 	CEnvironment::EnvVec& W = *E.CurrentWeather;
 	CEnvDescriptor D = *W[0];
 	for (u32 i = 1; i < W.size(); ++i) if (_abs(W[i]->exec_time - noon) < _abs(D.exec_time - noon)) D = *W[i];
-	D.rain_density = 0; D.thunderbolt = FALSE; D.lens_flare_id = -1;
+	D.rain_density = 0; D.lens_flare_id = -1;
+#if XRB_DATE >= 20050727
+	D.tb_id = -1;
+#else
+	D.thunderbolt = FALSE;
+#endif
 	// статику уже освещают шейдеры: карту света берём как есть, остальной свет сцены в ней запечён
+#if XRB_DATE < 20050913
 	D.lmap_color.set(1, 1, 1);
+#endif
 	D.hemi_color.set(0, 0, 0); D.sun_color.set(0, 0, 0); D.ambient.set(0, 0, 0);
+#if XRB_DATE >= 20050913			// copy сохраняет оба времени: у погоды их теперь два
+	for (u32 i = 0; i < W.size(); ++i) W[i]->copy(D);
+#else
 	for (u32 i = 0; i < W.size(); ++i) { float t = W[i]->exec_time; *W[i] = D; W[i]->exec_time = t; }
+#endif
 }
 #else
 static void weather_load(CEnvironment& E, bool stage)
@@ -433,6 +455,16 @@ extern "C" __declspec(dllexport) DLL_Pure* __cdecl xrFactory_Create(CLASS_ID cls
 	if (cls == CLSID_HUDMANAGER)	return new CXrbHUD();
 #if XRB_DATE >= 20030708
 	if (cls == CLSID_GAME_LEVEL)	return new CXrbLevel();
+#if XRB_DATE >= 20050913			// погоду читает уже конструктор, а погодных эффектов в ресурсах 2232 ещё нет; секции лежат по алфавиту
+	if (cls == CLSID_GAME_PERSISTANT && !pSettings->section_exist("weather_effects"))
+	{
+		CInifile::Root& all = pSettings->sections();
+		CInifile::RootIt at = all.begin();
+		while (at != all.end() && xr_strcmp(*at->Name, "weather_effects") < 0) ++at;
+		CInifile::Sect none; none.Name = "weather_effects";
+		all.insert(at, none);
+	}
+#endif
 	if (cls == CLSID_GAME_PERSISTANT) return new CXrbPersistent();
 #else
 	if (cls == CLSID_LEVEL)			return new CXrbLevel();

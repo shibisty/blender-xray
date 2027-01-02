@@ -441,8 +441,9 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 		DWORD& fvf = *(DWORD*)&swapped[0];
 		DWORD count = ((DWORD*)&swapped[0])[1], stride = D3DXGetFVFVertexSize(fvf);
 		if (nv < 8 + count * stride) { strcpy(err, "bad mesh data"); return 0; }
-		// с конца октября 2003 координаты текстуры — обычные, а карты освещения — во втором наборе (r1_common.h)
-		const float pack = XRB_DATE >= 20031028 ? 1.f : 1024.f;
+		// с конца октября 2003 координаты текстуры — обычные, а карты освещения — во втором наборе (r1_common.h);
+		// шейдеры 2217 снова распаковывают и те и другие
+		const float pack = XRB_DATE >= 20031028 && XRB_DATE < 20050727 ? 1.f : 1024.f;
 		if (XRB_DATE >= 20031017 || lmap || !strstr(sh, "aref"))	// листва до октября рисуется без шейдера, ей нужны обычные
 			for (DWORD k = 0; k < count; ++k)
 			{

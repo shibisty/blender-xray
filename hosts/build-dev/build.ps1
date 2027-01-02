@@ -100,6 +100,10 @@ $DevTable = @{
     'no-2205-mar' = @{ Own = '2205-mar'; Res = 'build-2205'; Dx9 = $true; Lua = $true }
     'build-2205'  = @{ Own = '2205'; Res = 'build-2205'; Sub = ''; Dx9 = $true; Lua = $true }
     'build-2215'  = @{ Own = '2215'; Res = 'build-2215'; Arc = '*build_2215_*.rar'; Sub = 'MODDED.XRAY.ENGINE.BUILD.2215.APR.25.2005'; Dx9 = $true; Lua = $true }
+    'build-2217'  = @{ Own = '2217'; Res = 'build-2217'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-2232'  = @{ Own = '2232'; Res = 'build-2232'; Arc = '*build_2232_*.rar'; Sub = ''; Dx9 = $true; Lua = $true; Skip = 'gamedata\sounds' }
+    'no-2246'     = @{ Own = '2246'; Res = 'build-2232'; Dx9 = $true; Lua = $true }
+    'no-2265'     = @{ Own = '2265'; Res = 'build-2232'; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
