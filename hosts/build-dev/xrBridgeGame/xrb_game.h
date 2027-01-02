@@ -208,7 +208,10 @@ public:
 
 	void			load			(LPCSTR name);		// имя уже проверено (CXrbBridge::load_level)
 	bool			stage			() const						{ return m_stage; }
-	LPCSTR			name			() const						{ return m_name; }
+	LPCSTR			level_name		() const						{ return m_name; }
+#if XRB_DATE >= 20050204
+	virtual shared_str name			() const						{ return m_name; }
+#endif
 #if XRB_DATE >= 20030915
 	CEnvironment&	env				()								{ return g_pGamePersistent->Environment; }
 #elif XRB_DATE >= 20030708

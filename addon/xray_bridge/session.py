@@ -144,6 +144,10 @@ RENDERERS = {
     "build-1964": ("r1",),
     "build-1971": ("r1",),
     "build-1994": ("r1",),
+    "build-2008": ("r1",),
+    "build-2212": ("r1",),
+    "build-2218": ("r1",),
+    "no-2194": ("r1",),
     # X-Ray 2.0 (прототип S.T.A.L.K.E.R. 2, 2011): один рендер, Direct3D 11
     "xray-2.0": ("dx11",),
 }
@@ -164,7 +168,7 @@ DEV_BUILDS = ("build-1097", "build-1098", "no-1102", "no-1105", "no-1125", "buil
               "build-1834", "build-1835", "build-1844", "build-1849",
               "no-1849", "no-1828", "no-1840", "no-1853",
               "build-1833", "build-1834-may", "no-1835", "build-1842",
-              "build-1850", "no-1841", "build-1865", "build-1893", "build-1902", "build-1911", "build-1917", "build-1925", "build-1935", "build-1936", "build-1964", "build-1971", "build-1994")
+              "build-1850", "no-1841", "build-1865", "build-1893", "build-1902", "build-1911", "build-1917", "build-1925", "build-1935", "build-1936", "build-1964", "build-1971", "build-1994", "build-2008", "build-2212", "build-2218", "no-2194")
 
 # профили, которым модели идут обычным OGF (MT_NORMAL/MT_HIERRARHY); остальным — жёсткой моделью ЧН/ЗП (ogf_rigid)
 PLAIN_OGF = SOC_FAMILY + DEV_BUILDS + ("xray-2.0",)

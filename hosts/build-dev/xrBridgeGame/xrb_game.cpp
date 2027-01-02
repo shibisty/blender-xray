@@ -198,6 +198,9 @@ void CXrbLevel::load(LPCSTR name)
 	xrb_path	(fn, XRB_LEVEL_DIR, "level.ltx");
 	pLevel		= XRB_NEW(CInifile)(fn);
 
+#if XRB_DATE >= 20050122			// уровень больше не держит файл открытым (2212), рендер получает его на время загрузки
+	CStream*	LL_Stream;
+#endif
 	if (m_stage)
 	{
 		build_stage	();
@@ -261,11 +264,25 @@ void CXrbLevel::load(LPCSTR name)
 	m_viewer	= new CXrbViewer();
 	SetEntity	(m_viewer);
 #if XRB_DATE >= 20030722
+#if XRB_DATE >= 20050204			// вершины уровня — в отдельном файле level.geom (2194), и подставке он тоже нужен
+	if (m_stage && !FS.exist("$level$", "level.geom"))
+	{
+		IWriter* W	= FS.w_open("$level$", "level.geom");
+		W->open_chunk(fsL_VB); W->w_u32(0); W->close_chunk();
+		W->open_chunk(fsL_IB); W->w_u32(0); W->close_chunk();
+		FS.w_close	(W);
+	}
+#endif
 #if XRB_DATE >= 20040202			// по умолчанию цель постобработки теперь создаётся всегда; как и раньше, её создаёт мост, когда она нужна
 	extern __declspec(dllimport) int ps_r__Supersample;		// xrRender.def
 	ps_r__Supersample = 0;
 #endif
+#if XRB_DATE >= 20050122
+	XRB_RENDER.level_Load		(LL_Stream);
+	FS.r_close					(LL_Stream);
+#else
 	XRB_RENDER.level_Load		();
+#endif
 #if XRB_DATE >= 20031112			// загрузчик откладывает чтение текстур, завершала его игра (CLevel::net_start_client)
 	Device.Resources->DeferredLoad	(FALSE);
 	Device.Resources->DeferredUpload();
@@ -281,6 +298,10 @@ void CXrbLevel::load(LPCSTR name)
 	Device.seqDevCreate.Add		(&XRB_RENDER);
 #endif
 	pApp->LoadEnd				();
+#if XRB_BUILD == 2008				// билд пишет ошибки журнала поверх кадра; к 2212 это осталось только отладочной сборке
+	SetLogCB					(0);
+	Device.Statistic.errors.clear();
+#endif
 
 	bReady						= true;
 #if XRB_DATE < 20030708

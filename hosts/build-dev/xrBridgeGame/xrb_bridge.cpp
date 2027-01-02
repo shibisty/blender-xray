@@ -505,7 +505,7 @@ void CXrbBridge::put_xform(xrb_object* O, const Fmatrix& M)
 	{
 		std::vector<BYTE> world = O->parts[i].lit;
 		if (world.empty()) continue;
-		auto& G = O->parts[i].V->hGeom;
+		auto& G = O->parts[i].V->XRB_GEOM;
 		for (size_t k = 0; k + G->vb_stride <= world.size(); k += G->vb_stride)
 		{
 			Fvector P; memcpy(&P, &world[k], sizeof(P));
@@ -957,7 +957,7 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 	{
 		xrb_json_writer w;
 		w.i("id", id).b("ok", true).s("engine", XRB_ENGINE_NAME).i("proto", XRB_PROTO_VERSION).s("renderer", "r1")
-		 .s("level", ready ? g_xrb_level->name() : "");
+		 .s("level", ready ? g_xrb_level->level_name() : "");
 		w.begin_arr("levels");
 		for (DWORD i = 0; i < pApp->Levels.size(); ++i)
 		{
@@ -972,7 +972,7 @@ void CXrbBridge::dispatch(xrb_server::message* m)
 	else if (!strcmp(cmd, "status"))
 	{
 		xrb_json_writer w;
-		w.i("id", id).b("ok", true).s("level", ready ? g_xrb_level->name() : "").b("level_ready", ready)
+		w.i("id", id).b("ok", true).s("level", ready ? g_xrb_level->level_name() : "").b("level_ready", ready)
 		 .i("frame", int(Device.dwFrame)).i("w", int(Device.dwWidth)).i("h", int(Device.dwHeight))
 		 .i("objects", int(m_objects.size())).i("loads", m_loads);
 		if (ready && !g_xrb_level->stage() && XRB_RENDER.Visuals.size())

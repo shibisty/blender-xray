@@ -150,6 +150,14 @@
 #	define XRB_DATE 20041123
 #elif XRB_BUILD == 1994
 #	define XRB_DATE 20041216
+#elif XRB_BUILD == 2008
+#	define XRB_DATE 20041230
+#elif XRB_BUILD == 2212
+#	define XRB_DATE 20050122
+#elif XRB_BUILD == 2218
+#	define XRB_DATE 20050128
+#elif XRB_BUILD == 2194
+#	define XRB_DATE 20050204
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -416,6 +424,12 @@ inline HRESULT xrb_get_rt	(xrb_surface** rt)		{ return HW.pDevice->GetRenderTarg
 #define g_SpatialSpace		(*g_SpatialSpace)
 #else
 #define XRB_CONSOLE			Console
+#endif
+
+#if XRB_DATE >= 20050204			// 2194: у моделей поля без h: shader, geom
+#define XRB_GEOM			geom
+#else
+#define XRB_GEOM			hGeom
 #endif
 
 // Части рендера: с июля 2003 (1482) — отдельные объекты, созданные рендером вместе с уровнем
