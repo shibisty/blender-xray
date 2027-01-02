@@ -88,6 +88,10 @@ $DevTable = @{
     'build-1917'  = @{ Own = '1917'; Res = 'build-1911'; Dx9 = $true; Lua = $true }     # его архив — показ R2: шейдеров R1 в нём нет
     'build-1925'  = @{ Own = '1925'; Res = 'build-1911'; Dx9 = $true; Lua = $true }     # то же самое
     'build-1935'  = @{ Own = '1935'; Res = 'build-1935'; Sub = ''; Skip = @('gamedata', '*!!!'); Dx9 = $true; Lua = $true }     # gamedata рядом с архивом — мод 2008–2009 годов
+    'build-1936'  = @{ Own = '1936'; Res = 'build-1935'; Dx9 = $true; Lua = $true }     # архив билда 1936 повреждён: gamedata.xp0 не распаковывается
+    'build-1964'  = @{ Own = '1964'; Res = 'build-1964'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1971'  = @{ Own = '1971'; Res = 'build-1971'; Sub = ''; Dx9 = $true; Lua = $true }
+    'build-1994'  = @{ Own = '1994'; Res = 'build-1994'; Sub = ''; Dx9 = $true; Lua = $true }
 }
 $DevInfo    = $DevTable[$DevTag]
 if (-not $DevInfo) { Fail "неизвестный билд разработки: $DevTag" }
@@ -193,6 +197,7 @@ $skipArgs = @()
 foreach ($l in Get-Content (Join-Path $DevOwn 'skip.txt')) { if ($l.Trim() -and -not $l.StartsWith('#')) { $skipArgs += @('--skip', $l.Trim()) } }
 $pipeArgs = @()
 if ($DevInfo.Vc7) { $pipeArgs += @('--vc7', (Join-Path $DevSrc 'xr_3da\xrCPU_Pipe\xrCPU_Pipe.vcproj')) }
+$luaSkip = $skipArgs        # с ноября 2004 luabind собирается внутри xrLUA
 if ($DevInfo.Vc7) { $skipArgs += @('--vc7', (Join-Path $DevSrc 'xr_3da\XR_3DA.vcproj')) }
 $props = Join-Path $DevHost 'compat\xrb.dev.props'
 
@@ -235,7 +240,7 @@ foreach ($l in 'ParticleDLL', 'xrParticles') {       # с апреля 2004 (no-
 }
 # Lua — отдельная dll; движок ссылается на неё, когда из неё берёт luabind (список skip.txt)
 if ($DevInfo.Lua) {
-    Build-Dev 'xrLUA' (Convert-Dsp 'xrLUA' 'xrLUA\xrLUA.vcproj' @()) ($libs | Where-Object { $_ -like '*xrCore*' })
+    Build-Dev 'xrLUA' (Convert-Dsp 'xrLUA' 'xrLUA\xrLUA.vcproj' $luaSkip) ($libs | Where-Object { $_ -like '*xrCore*' })
     $libs += "/p:XrbLuaLib=$DevOut\xrLUA.lib"
 }
 Build-Dev 'XR_3DA' (Convert-Dsp 'XR_3DA' "xr_3da\XR_3DA.$ext" $skipArgs) $libs
@@ -273,14 +278,14 @@ $pathFile = Join-Path $Root 'runtime\dev_archives_path.txt'
 if (-not $DevArchives -and (Test-Path $pathFile)) { $DevArchives = (Get-Content $pathFile -Raw).Trim() }
 # с марта 2003 архивы ресурсов — .xp0, .xp1…; сборка переносит их в packed
 function Test-DevPacked($game) { (Test-Path (Join-Path $game 'gamedata.xp0')) -or (Test-Path (Join-Path $game 'packed\gamedata.xp0')) }
-# где у билда настройки и данные: с октября 2002 всё внутри gamedata, раньше system.ltx лежал рядом с data
+# где у билда настройки и данные: с октября 2002 всё внутри gamedata, раньше system.ltx лежал рядом с data, с ноября 2004 — в gamedata\config
 function Get-DevData($game) {
     if (Test-DevPacked $game) { return 'gamedata' }
     foreach ($d in 'gamedata', 'data') { if (Test-Path (Join-Path $game $d)) { return $d } }
     return 'data'
 }
 function Get-DevLtx($game) {
-    foreach ($f in 'gamedata\system.ltx', 'system.ltx') { if (Test-Path (Join-Path $game $f)) { return (Join-Path $game $f) } }
+    foreach ($f in 'gamedata\system.ltx', 'gamedata\config\system.ltx', 'system.ltx') { if (Test-Path (Join-Path $game $f)) { return (Join-Path $game $f) } }
 }
 # с декабря 2002 настройки могут быть только внутри gamedata.xrp
 function Test-DevGame($game) { (Get-DevLtx $game) -or (Test-Path (Join-Path $game 'gamedata.xrp')) -or (Test-DevPacked $game) }
@@ -415,7 +420,7 @@ if ($DevDll) {
         New-Item -ItemType Directory -Force (Join-Path $to 'shaders') | Out-Null
         Copy-Item (Join-Path $tmp 'shaders\xr1\*.s') (Join-Path $to 'shaders') -Force
     }
-    foreach ($d in @('ai', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
+    foreach ($d in @('ai', 'config', 'levels', 'meshes', 'shaders', 'sounds', 'textures')) { New-Item -ItemType Directory -Force (Join-Path $to $d) | Out-Null }
     foreach ($d in @('logs', 'screenshots')) { New-Item -ItemType Directory -Force (Join-Path $DevGame $d) | Out-Null }
     # с октября 2004 (билд 1935) движок ищет эти пути в fsgame.ltx
     $fsName = if (Select-String -Path (Join-Path $DevSrc 'xrCore\LocatorAPI.cpp') -SimpleMatch 'fsgame.ltx' -Quiet) { 'fsgame.ltx' } else { 'fs.ltx' }

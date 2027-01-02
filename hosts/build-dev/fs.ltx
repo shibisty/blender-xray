@@ -3,6 +3,8 @@
 ; packed\gamedata.xp0 is the archive, packed\gamedata is a link to gamedata
 $fs_root$ = true, false, packed\
 $game_data$ = false, false, $fs_root$, gamedata\
+; settings: since November 2004 (build 1971) in a folder of their own
+$game_config$ = false, false, $game_data$, config\
 $game_ai$ = false, false, $game_data$, ai\
 $game_levels$ = false, false, $game_data$, levels\
 $game_meshes$ = false, false, $game_data$, meshes\

@@ -74,6 +74,7 @@ public:
 class CXrbLit : public IRenderable
 {
 	CLightTrack*	pLights;
+	float			m_ambient;
 #if XRB_DATE >= 20031028			// лампа трека — ссылка на объект рендера: параметры своих мост хранит сам
 	std::vector<xrLIGHT>	m_lamps;
 #endif
@@ -88,7 +89,7 @@ public:
 		D3DMATERIAL9 M; ZeroMemory(&M, sizeof(M));
 		M.Diffuse.r = M.Diffuse.g = M.Diffuse.b = M.Diffuse.a = 1.f; M.Ambient = M.Diffuse;
 		CHK_DX(HW.pDevice->SetMaterial(&M));
-		int a = int(pLights->ambient) / 2;
+		int a = int(m_ambient) / 2;
 		CHK_DX(HW.pDevice->SetRenderState(D3DRS_AMBIENT, D3DCOLOR_XRGB(a, a, a)));
 		for (int k = 0; k < 8; ++k)
 		{
@@ -129,7 +130,13 @@ public:
 #if XRB_DATE >= 20031028
 		m_lamps.clear();
 #endif
-		pLights->lights.clear(); pLights->ambient = ambient; pLights->dwFrame = 0; pLights->Shadowed_dwFrame = DWORD(-1); pLights->Shadowed_Slot = 0;
+#if XRB_DATE >= 20030708
+		m_ambient = ambient;
+#endif
+#if XRB_DATE < 20041216
+		pLights->ambient = ambient;
+#endif
+		pLights->lights.clear(); pLights->dwFrame = 0; pLights->Shadowed_dwFrame = DWORD(-1); pLights->Shadowed_Slot = 0;
 	}
 	void			add				(const xrLIGHT& L)
 	{
@@ -156,8 +163,13 @@ public:
 class CXrbPersistent : public IGame_Persistant
 {
 public:
+#if XRB_DATE >= 20041216
+	virtual void	OnAppStart		()						{}
+	virtual void	OnAppEnd		()						{}
+#else
 	virtual void	OnAppCycleStart	()						{}
 	virtual void	OnAppCycleEnd	()						{}
+#endif
 #if XRB_DATE >= 20031028			// погода идёт и без уровня, а молния ищет землю лучом по его столкновениям
 	virtual void	OnFrame			()						{ if (g_pGameLevel) IGame_Persistent::OnFrame(); }
 #endif
@@ -166,6 +178,9 @@ public:
 #endif
 #if XRB_DATE >= 20040809
 	virtual void	Statistics		(CGameFont*)			{}
+#endif
+#if XRB_DATE >= 20041116			// прозрачность материала для бликов солнца
+	virtual float	MtlTransparent	(u32)					{ return 1.f; }
 #endif
 };
 #endif

@@ -142,6 +142,14 @@
 #	define XRB_DATE 20041008
 #elif XRB_BUILD == 1935
 #	define XRB_DATE 20041018
+#elif XRB_BUILD == 1936
+#	define XRB_DATE 20041019
+#elif XRB_BUILD == 1964
+#	define XRB_DATE 20041116
+#elif XRB_BUILD == 1971
+#	define XRB_DATE 20041123
+#elif XRB_BUILD == 1994
+#	define XRB_DATE 20041216
 #else
 #	error "xrb: add the date of this build"
 #endif
@@ -260,6 +268,11 @@ typedef Flight				xrLIGHT;
 #include "FBasicVisual.h"
 #if XRB_DATE >= 20030408
 #include "xrRender_R1/LightTrack.h"
+#if XRB_DATE >= 20041216			// 1994: прежний CLightTrack; своего окружающего света у него больше нет
+typedef CROS_impl	CLightTrack;
+#define Shadowed_dwFrame	shadow_recv_frame
+#define Shadowed_Slot	shadow_recv_slot
+#endif
 #else
 #include "LightTrack.h"
 #endif

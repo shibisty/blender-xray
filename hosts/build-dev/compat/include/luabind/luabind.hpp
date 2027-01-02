@@ -254,6 +254,7 @@ namespace luabind
 
 	inline void					open		(lua_State*)			{ }
 	inline void					set_error_callback	(error_callback f)	{ detail::on_error() = f;		}
+	inline error_callback		get_error_callback	()					{ return detail::on_error();	}
 
 	template <class... A>
 	void						function	(lua_State* L, const char* name, void (*f)(A...))

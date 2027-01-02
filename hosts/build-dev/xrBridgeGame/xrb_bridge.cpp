@@ -425,8 +425,10 @@ static Fvisual* load_part(const BYTE* data, DWORD size, char* err)
 		float* f = (float*)&swapped[8];
 		for (DWORD k = ((DWORD*)v)[1]; k; --k, f += 7) { std::swap(f[3], f[5]); std::swap(f[4], f[6]); }
 		v = &swapped[0];
-#else
+#elif XRB_DATE < 20041116
 		sprintf(both, "%.120s,%.120s", tex, lmap);
+#else									// с ноября 2004 (1964) третья — карта полусферы; небо у моста не светит, подойдёт любая
+		sprintf(both, "%.80s,%.80s,%.80s", tex, lmap, lmap);
 #endif
 		strcpy(tex, both);
 	}
